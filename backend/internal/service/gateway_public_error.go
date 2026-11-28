@@ -40,7 +40,16 @@ func newGatewayPublicError(status int, raw []byte, diagnostic string) gatewayPub
 		switch code {
 		case "content_policy_violation", "cyber_policy":
 			return gatewayPublicError{Type: "invalid_request_error", Message: "The request was blocked by the content policy.", Code: "content_policy_violation"}
+		case "invalid_encrypted_content":
+			return gatewayPublicError{Type: "invalid_request_error", Message: "The encrypted content could not be verified.", Code: "invalid_encrypted_content"}
+		case "previous_response_not_found":
+			return gatewayPublicError{Type: "invalid_request_error", Message: "The previous response is unavailable. Start a new conversation and retry.", Code: "previous_response_not_found"}
+		case "workspace_suspended", "organization_deactivated", "account_deactivated":
+			return gatewayPublicError{Type: "server_error", Message: "The service is temporarily unavailable. Try again later.", Code: "server_error"}
 		}
+	}
+	if isOpenAIRequestScopedCapacityShed(message, raw) || isOpenAICapacityShedMessage(diagnostic) {
+		return gatewayPublicError{Type: "server_error", Message: "The service is busy. Try again later.", Code: "server_error"}
 	}
 	if status == http.StatusBadRequest || status == http.StatusRequestEntityTooLarge {
 		for _, candidate := range []string{message, diagnostic} {
