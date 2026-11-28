@@ -466,6 +466,40 @@
         </div>
       </div>
 
+      <!-- 账号级自动停调阈值覆盖（可选）：留空/100 表示跟随系统平台阈值 -->
+      <div
+        v-if="supportsCreateSchedulingThresholdOverride"
+        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        data-testid="create-account-scheduling-threshold"
+      >
+        <div class="mb-2 flex items-center justify-between">
+          <div>
+            <label class="input-label mb-0">{{ t('admin.accounts.accountSchedulingThresholdOverride') }}</label>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {{ t('admin.accounts.cnProviders.schedulingThresholdCreateHint') }}
+            </p>
+          </div>
+          <input
+            v-model="createSchedulingThresholdOverrideEnabled"
+            data-testid="create-account-scheduling-threshold-enabled"
+            type="checkbox"
+            class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+          />
+        </div>
+        <div v-if="createSchedulingThresholdOverrideEnabled">
+          <label class="input-label">{{ t('admin.accounts.accountSchedulingThresholdOverrideValue') }}</label>
+          <input
+            v-model.number="createSchedulingThresholdOverrideValue"
+            data-testid="create-account-scheduling-threshold-value"
+            type="number"
+            min="1"
+            max="100"
+            class="input"
+          />
+          <p class="input-hint">{{ t('admin.accounts.accountSchedulingThresholdOverrideDisabledHint') }}</p>
+        </div>
+      </div>
+
       <!-- Account Mode Selection (Kimi / Zhipu / DeepSeek) -->
       <div v-if="isCNPlatform">
         <label class="input-label">{{ t('admin.accounts.cnProviders.accountMode.title') }}</label>
@@ -3955,6 +3989,7 @@ import {
 } from '@/composables/useModelWhitelist'
 import { useAuthStore } from '@/stores/auth'
 import { adminAPI } from '@/api/admin'
+import { SCHEDULING_THRESHOLD_PLATFORMS } from '@/api/admin/settings'
 import { useQuotaNotifyState } from '@/composables/useQuotaNotifyState'
 import {
   useAccountOAuth,
@@ -4215,6 +4250,14 @@ const adaptiveBaseUrls = ref<Record<CnNativeApiProtocol, string>>({
   responses: ''
 })
 const isCNPlatform = computed(() => isCNProviderPlatform(form.platform))
+// 账号级自动停调阈值覆盖（创建时可选）：写入 credentials.account_scheduling_threshold。
+// 仅对后端白名单平台显示；关闭/留空 = 跟随系统平台阈值。
+const ACCOUNT_SCHEDULING_THRESHOLD_CREDENTIAL_KEY = 'account_scheduling_threshold'
+const createSchedulingThresholdOverrideEnabled = ref(false)
+const createSchedulingThresholdOverrideValue = ref(100)
+const supportsCreateSchedulingThresholdOverride = computed(() =>
+  (SCHEDULING_THRESHOLD_PLATFORMS as readonly string[]).includes(form.platform)
+)
 // CnBaseUrlPresets 的 platform prop 是平台字面量联合类型，模板里不能写
 // `as` 断言（其中的 `|` 会被 eslint 误判为 Vue2 filter 语法），经此 computed 传递。
 const cnPresetPlatform = computed<CnProviderPlatform>(() => {
@@ -5853,6 +5896,17 @@ const handleSubmit = async () => {
       if (zhipuOrganization.value.trim()) credentials.zhipu_organization = zhipuOrganization.value.trim()
       if (zhipuProject.value.trim()) credentials.zhipu_project = zhipuProject.value.trim()
     }
+  }
+
+  // 账号级自动停调阈值覆盖：仅白名单平台、勾选且值在 1..99 时写入
+  // （100 = 禁用当前账号自动停调，不写则跟随系统平台阈值）。
+  if (
+    supportsCreateSchedulingThresholdOverride.value &&
+    createSchedulingThresholdOverrideEnabled.value
+  ) {
+    const numeric = Math.trunc(Number(createSchedulingThresholdOverrideValue.value) || 100)
+    const clamped = Math.min(100, Math.max(1, numeric))
+    credentials[ACCOUNT_SCHEDULING_THRESHOLD_CREDENTIAL_KEY] = clamped
   }
 
   // Add model mapping if configured（OpenAI 开启自动透传时不应用）
