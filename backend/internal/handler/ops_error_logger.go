@@ -1075,6 +1075,14 @@ func (state *opsCaptureWriterState) shouldCapture() bool {
 // - It buffers response bodies only for status >= 400 or terminal SSE frames.
 // - Streaming errors after the response has started (SSE) may still need explicit logging.
 func OpsErrorLoggerMiddleware(ops *service.OpsService) gin.HandlerFunc {
+	return opsErrorLoggerMiddleware(ops, (*gin.Context).Next)
+}
+
+func GatewayOpsErrorLoggerMiddleware(ops *service.OpsService, maxLineSize int) gin.HandlerFunc {
+	return opsErrorLoggerMiddleware(ops, GatewayPublicErrors(maxLineSize))
+}
+
+func opsErrorLoggerMiddleware(ops *service.OpsService, next gin.HandlerFunc) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		originalWriter := c.Writer
 		w := acquireOpsCaptureWriter(originalWriter)
@@ -1088,7 +1096,7 @@ func OpsErrorLoggerMiddleware(ops *service.OpsService) gin.HandlerFunc {
 			releaseOpsCaptureWriter(w)
 		}()
 		c.Writer = w
-		c.Next()
+		next(c)
 		w.finalizeCapture()
 
 		if _, rejected := middleware2.GetIngressRejectReason(c); rejected {

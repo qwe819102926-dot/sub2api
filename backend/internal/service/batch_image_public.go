@@ -1200,12 +1200,25 @@ func BatchImageItemToPublic(item *BatchImageItem) BatchImagePublicItem {
 		out.Status = "succeeded"
 		return out
 	}
-	out.Error = &BatchImagePublicError{
-		Code:    batchImageDerefString(item.ErrorCode),
-		Message: sanitizeBatchImagePublicMessage(batchImageDerefString(item.ErrorMessage)),
-		Source:  batchImageItemErrorSource(item),
-	}
+	public := publicBatchImageItemError(item)
+	out.Error = &public
 	return out
+}
+
+func publicBatchImageItemError(item *BatchImageItem) BatchImagePublicError {
+	const generic = "Image generation failed."
+	code := batchImageDerefString(item.ErrorCode)
+	source := batchImageItemErrorSource(item)
+	switch code {
+	case "EMPTY_IMAGE_OUTPUT":
+		return BatchImagePublicError{Code: code, Message: "Image generation returned no image.", Source: source}
+	case "SAFETY_BLOCKED", "SAFETY":
+		return BatchImagePublicError{Code: "SAFETY_BLOCKED", Message: "Image generation was blocked by the content policy.", Source: source}
+	case "INDEX_OUTPUT_MISSING", "INDEX_PARSE_FAILED", "DUPLICATE_CUSTOM_ID_IN_OUTPUT":
+		return BatchImagePublicError{Code: code, Message: generic, Source: source}
+	default:
+		return BatchImagePublicError{Code: "IMAGE_GENERATION_FAILED", Message: generic, Source: source}
+	}
 }
 
 func batchImageItemErrorSource(item *BatchImageItem) string {

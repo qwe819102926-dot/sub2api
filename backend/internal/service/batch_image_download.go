@@ -634,10 +634,11 @@ func batchImageZipErrorsFromItems(items []*BatchImageItem) []batchImageZipError 
 		if item == nil {
 			continue
 		}
+		public := publicBatchImageItemError(item)
 		out = append(out, batchImageZipError{
 			CustomID: item.CustomID,
-			Code:     batchImageDerefString(item.ErrorCode),
-			Message:  sanitizeBatchImagePublicMessage(batchImageDerefString(item.ErrorMessage)),
+			Code:     public.Code,
+			Message:  public.Message,
 		})
 	}
 	return out

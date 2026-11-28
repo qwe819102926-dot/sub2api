@@ -915,6 +915,9 @@ func writeUpstreamResponse(c *gin.Context, res *service.UpstreamHTTPResult) {
 	if contentType == "" {
 		contentType = "application/json"
 	}
+	if res.StatusCode >= http.StatusBadRequest {
+		service.SetOpsUpstreamError(c, res.StatusCode, service.ExtractUpstreamErrorMessage(res.Body), "")
+	}
 	c.Data(res.StatusCode, contentType, res.Body)
 }
 

@@ -41,7 +41,7 @@ func RegisterGatewayRoutes(
 		}
 	}
 	clientRequestID := middleware.ClientRequestID()
-	opsErrorLogger := handler.OpsErrorLoggerMiddleware(opsService)
+	opsErrorLogger := handler.GatewayOpsErrorLoggerMiddleware(opsService, cfg.Gateway.MaxLineSize)
 	endpointNorm := handler.InboundEndpointMiddleware()
 	fixedSourceRouting := middleware.NewFixedSourceRoutingMiddleware(settingService, cfg)
 	compositeTarget := compositeTargetPlatformMiddleware(compositeResolver)

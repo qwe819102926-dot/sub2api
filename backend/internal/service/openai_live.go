@@ -550,7 +550,11 @@ func (s *OpenAIGatewayService) ProxyLiveSideband(
 				errCh <- liveSidebandReadError(readErr)
 				return
 			}
-			if writeErr := downstream.Write(proxyCtx, messageType, payload); writeErr != nil {
+			publicPayload := payload
+			if messageType == coderws.MessageText {
+				publicPayload, _ = PublicGatewayStreamError(payload, "")
+			}
+			if writeErr := downstream.Write(proxyCtx, messageType, publicPayload); writeErr != nil {
 				errCh <- writeErr
 				return
 			}

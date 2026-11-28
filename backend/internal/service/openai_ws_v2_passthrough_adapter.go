@@ -651,6 +651,7 @@ func (c *openAIWSClientFrameConn) WriteFrame(ctx context.Context, msgType coderw
 		if c.restoreToolNames != nil {
 			payload = c.restoreToolNames(payload)
 		}
+		payload, _ = PublicGatewayStreamError(payload, "")
 	}
 	return c.conn.Write(ctx, msgType, payload)
 }

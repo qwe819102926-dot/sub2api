@@ -239,6 +239,19 @@ func imageTaskToPublic(task *ImageTaskRecord) *ImageTask {
 	if task == nil {
 		return nil
 	}
+	var publicError json.RawMessage
+	if len(task.Error) != 0 {
+		public := newGatewayPublicError(task.HTTPStatus, task.Error, "")
+		switch extractUpstreamErrorMessage(task.Error) {
+		case "upstream returned a non-JSON image response":
+			public.Message = "The service returned a non-JSON image response."
+		case "failed to store generated image to object storage":
+			public.Message = "Failed to store the generated image in object storage."
+		case "image generation task timed out":
+			public = gatewayPublicError{Type: "timeout_error", Message: "Image generation timed out. Try again later."}
+		}
+		publicError, _ = json.Marshal(public)
+	}
 	return &ImageTask{
 		ID:          task.ID,
 		TaskID:      task.ID,
@@ -247,7 +260,7 @@ func imageTaskToPublic(task *ImageTaskRecord) *ImageTask {
 		HTTPStatus:  task.HTTPStatus,
 		ImageURL:    firstImageTaskURL(task.Result),
 		Result:      task.Result,
-		Error:       task.Error,
+		Error:       publicError,
 		CreatedAt:   task.CreatedAt,
 		CompletedAt: task.CompletedAt,
 		ExpiresAt:   task.ExpiresAt,
