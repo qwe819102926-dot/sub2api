@@ -162,10 +162,10 @@ func (w *gatewayPublicErrorWriter) writeEvent(frame []byte) (int, error) {
 					continue
 				}
 				if joined.Len() == 0 {
-					joined.Write(payload)
+					_, _ = joined.Write(payload) // bytes.Buffer writes never return an error.
 				}
-				joined.WriteByte('\n')
-				joined.Write(value)
+				_ = joined.WriteByte('\n')
+				_, _ = joined.Write(value)
 			}
 		}
 	}
@@ -182,10 +182,10 @@ func (w *gatewayPublicErrorWriter) writeEvent(frame []byte) (int, error) {
 	var output bytes.Buffer
 	switch event {
 	case "error", "response.failed":
-		output.WriteString("event: " + event + "\n")
+		_, _ = output.WriteString("event: " + event + "\n")
 	}
-	output.WriteString("data: ")
-	output.Write(replacement)
-	output.WriteString("\n\n")
+	_, _ = output.WriteString("data: ")
+	_, _ = output.Write(replacement)
+	_, _ = output.WriteString("\n\n")
 	return w.ResponseWriter.Write(output.Bytes())
 }
