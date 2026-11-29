@@ -60,6 +60,7 @@ func bodyLimitTestAccount(id int64, priority int, baseURL string) service.Accoun
 	return service.Account{
 		ID: id, Platform: service.PlatformOpenAI, Type: service.AccountTypeAPIKey,
 		Status: service.StatusActive, Schedulable: true, Priority: priority,
+		GroupIDs:    []int64{3131},
 		Credentials: map[string]any{"api_key": "test-key", "base_url": baseURL},
 		Extra:       map[string]any{"openai_responses_supported": true},
 	}
@@ -98,15 +99,16 @@ func TestBodyLimitFailoverStateReleasesSkippedSlotAndIsRequestLocal(t *testing.T
 	releaseCalls := 0
 	selection := &service.AccountSelectionResult{Account: &sameRoute, ReleaseFunc: func() { releaseCalls++ }}
 	excluded := make(map[int64]struct{})
-	require.True(t, state.skip(selection, excluded))
+	groupID := int64(3131)
+	require.True(t, state.skip(selection, excluded, &groupID))
 	require.Contains(t, excluded, sameRoute.ID)
 	require.Equal(t, 1, releaseCalls)
 	require.Nil(t, selection.ReleaseFunc)
 
 	nextRequest := make(openAIRequestBodyFailoverState)
-	require.False(t, nextRequest.skip(selection, make(map[int64]struct{})))
+	require.False(t, nextRequest.skip(selection, make(map[int64]struct{}), &groupID))
 	otherRoute := bodyLimitTestAccount(2163, 3, "https://api.cicadas.top/")
-	require.False(t, state.skip(&service.AccountSelectionResult{Account: &otherRoute}, excluded))
+	require.False(t, state.skip(&service.AccountSelectionResult{Account: &otherRoute}, excluded, &groupID))
 	state.record(&otherRoute, &service.UpstreamFailoverError{StatusCode: http.StatusBadGateway})
-	require.False(t, state.skip(&service.AccountSelectionResult{Account: &otherRoute}, excluded), "unrelated failures must retain the normal account policy")
+	require.False(t, state.skip(&service.AccountSelectionResult{Account: &otherRoute}, excluded, &groupID), "unrelated failures must retain the normal account policy")
 }

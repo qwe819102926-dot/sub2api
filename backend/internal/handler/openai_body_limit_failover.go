@@ -13,7 +13,7 @@ import (
 type openAIRequestBodyFailoverState map[string]struct{}
 
 func openAIRequestBodyUpstreamKey(account *service.Account) string {
-	if account == nil || !account.IsOpenAIApiKey() {
+	if account == nil || account.Type != service.AccountTypeAPIKey || (!account.IsOpenAI() && !account.IsCNProvider()) {
 		return ""
 	}
 	baseURL, err := url.Parse(strings.TrimSpace(account.GetOpenAIBaseURL()))
@@ -33,12 +33,13 @@ func (s openAIRequestBodyFailoverState) record(account *service.Account, err *se
 	}
 }
 
-func (s openAIRequestBodyFailoverState) skip(selection *service.AccountSelectionResult, excludedIDs map[int64]struct{}) bool {
+func (s openAIRequestBodyFailoverState) skip(selection *service.AccountSelectionResult, excludedIDs map[int64]struct{}, groupID *int64) bool {
 	if selection == nil || selection.Account == nil || len(s) == 0 || excludedIDs == nil {
 		return false
 	}
 	key := openAIRequestBodyUpstreamKey(selection.Account)
-	if _, limited := s[key]; !limited || key == "" {
+	_, limited := s[key]
+	if (!limited || key == "") && selection.Account.IsSchedulable() && bodyFailoverAccountMatchesGroup(selection.Account, groupID) {
 		return false
 	}
 	excludedIDs[selection.Account.ID] = struct{}{}
@@ -47,4 +48,23 @@ func (s openAIRequestBodyFailoverState) skip(selection *service.AccountSelection
 		selection.ReleaseFunc = nil
 	}
 	return true
+}
+
+// Enforce the original request group even if a stale snapshot or simple-mode
+// scheduler returns a broader pool. Missing membership is never a match.
+func bodyFailoverAccountMatchesGroup(account *service.Account, groupID *int64) bool {
+	if groupID == nil {
+		return len(account.GroupIDs) == 0 && len(account.AccountGroups) == 0
+	}
+	for _, id := range account.GroupIDs {
+		if id == *groupID {
+			return true
+		}
+	}
+	for _, group := range account.AccountGroups {
+		if group.GroupID == *groupID {
+			return true
+		}
+	}
+	return false
 }

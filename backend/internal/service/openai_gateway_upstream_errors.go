@@ -302,7 +302,12 @@ func isOpenAIRequestBodyTooLargeError(statusCode int, upstreamMsg string, upstre
 		}
 	}
 	matchMessage := func(message string) bool {
-		switch strings.TrimRight(strings.ToLower(strings.TrimSpace(message)), ".!") {
+		message = strings.ToLower(strings.TrimSpace(message))
+		if (strings.HasPrefix(message, "codearts 请求约 ") && strings.Contains(message, "mib，超过上游 10 mib 上限；")) ||
+			message == "请求体超过 10 mib 上限，请压缩上下文或新建会话后重试。" {
+			return true
+		}
+		switch strings.TrimRight(message, ".!") {
 		case "request payload is too large", "request payload too large",
 			"request body is too large", "request body too large",
 			"request entity too large", "payload too large":
@@ -322,6 +327,41 @@ func isOpenAIRequestBodyTooLargeError(statusCode int, upstreamMsg string, upstre
 	return !gjson.ValidBytes(upstreamBody) && matchMessage(string(upstreamBody))
 }
 
+const codeArtsRequestBodyLimitBytes = 10 << 20
+
+// The provider's generic parameter error is ambiguous for small requests. Only
+// treat it as a body limit when the actual outbound payload reaches the observed
+// limit and structured error fields identify this exact CodeArts rejection.
+func isCodeArtsLargeRequestParameterError(statusCode int, body []byte, requestBytes int) bool {
+	if statusCode != http.StatusBadRequest || requestBytes < codeArtsRequestBodyLimitBytes || isOpenAIContextWindowError("", body) {
+		return false
+	}
+	if hit, _, _ := detectOpenAICyberPolicy(body); hit {
+		return false
+	}
+	for _, prefix := range []string{"error.", "response.error.", ""} {
+		if gjson.GetBytes(body, prefix+"code").String() != "codearts_parameter_rejected" {
+			continue
+		}
+		message := strings.ToLower(strings.TrimSpace(gjson.GetBytes(body, prefix+"message").String()))
+		if strings.HasPrefix(message, "上游返回（inferhub.001001005.400）：") &&
+			strings.TrimSpace(strings.TrimPrefix(message, "上游返回（inferhub.001001005.400）：")) == "the request param is invalid, please check it" {
+			return true
+		}
+	}
+	return false
+}
+
+func markOpenAIRequestBodyTooLarge(failoverErr *UpstreamFailoverError) {
+	failoverErr.RetryableOnSameAccount = false
+	failoverErr.RequestScopedTransient = false
+	failoverErr.Scope = GatewayFailureScopeAccount
+	failoverErr.Reason = openAIRequestBodyTooLargeReason
+	failoverErr.NextAccountAction = NextAccountRetry
+	failoverErr.ClientStatusCode = http.StatusRequestEntityTooLarge
+	failoverErr.ClientMessage = OpenAIRequestBodyTooLargeClientMessage
+}
+
 func newOpenAIUpstreamFailoverError(
 	statusCode int,
 	responseHeaders http.Header,
@@ -338,13 +378,7 @@ func newOpenAIUpstreamFailoverError(
 		RequestScopedTransient: requestScopedCapacity,
 	}
 	if isOpenAIRequestBodyTooLargeError(statusCode, upstreamMsg, responseBody) {
-		failoverErr.RetryableOnSameAccount = false
-		failoverErr.RequestScopedTransient = false
-		failoverErr.Scope = GatewayFailureScopeAccount
-		failoverErr.Reason = openAIRequestBodyTooLargeReason
-		failoverErr.NextAccountAction = NextAccountRetry
-		failoverErr.ClientStatusCode = http.StatusRequestEntityTooLarge
-		failoverErr.ClientMessage = OpenAIRequestBodyTooLargeClientMessage
+		markOpenAIRequestBodyTooLarge(failoverErr)
 	}
 	if isOpenAIHTTPUpstreamAccessStateError(statusCode, upstreamMsg, responseBody) {
 		failoverErr.RetryableOnSameAccount = false
