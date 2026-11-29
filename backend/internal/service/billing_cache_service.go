@@ -1018,6 +1018,15 @@ func (s *BillingCacheService) checkBalanceEligibility(ctx context.Context, userI
 
 // checkSubscriptionEligibility 检查订阅模式资格
 func (s *BillingCacheService) checkSubscriptionEligibility(ctx context.Context, userID int64, group *Group, subscription *UserSubscription) error {
+	if group.HasTokenLimits() {
+		fresh, err := s.subRepo.GetActiveByUserIDAndGroupID(ctx, userID, group.ID)
+		if err != nil {
+			return ErrBillingServiceUnavailable.WithCause(err)
+		}
+		if err := fresh.CheckTokenLimits(group); err != nil {
+			return err
+		}
+	}
 	// 获取订阅缓存数据
 	subData, err := s.GetSubscriptionStatus(ctx, userID, group.ID)
 	if err != nil {

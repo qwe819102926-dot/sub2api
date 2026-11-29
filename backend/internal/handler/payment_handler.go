@@ -235,8 +235,10 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 			RateMultiplier:  gi.RateMultiplier,
 			PeakRateEnabled: gi.PeakRateEnabled, PeakStart: gi.PeakStart,
 			PeakEnd: gi.PeakEnd, PeakRateMultiplier: gi.PeakRateMultiplier,
-			DailyLimitUSD:  gi.DailyLimitUSD,
-			WeeklyLimitUSD: gi.WeeklyLimitUSD, MonthlyLimitUSD: gi.MonthlyLimitUSD,
+			DailyLimitUSD:   gi.DailyLimitUSD,
+			DailyTokenLimit: gi.DailyTokenLimit,
+			WeeklyLimitUSD:  gi.WeeklyLimitUSD, MonthlyLimitUSD: gi.MonthlyLimitUSD,
+			WeeklyTokenLimit: gi.WeeklyTokenLimit, MonthlyTokenLimit: gi.MonthlyTokenLimit,
 			ModelScopes: gi.ModelScopes,
 			Name:        p.Name, Description: p.Description, Price: p.Price, OriginalPrice: p.OriginalPrice,
 			Currency:     p.Currency,
@@ -293,8 +295,11 @@ type checkoutPlan struct {
 	PeakEnd            string   `json:"peak_end"`
 	PeakRateMultiplier float64  `json:"peak_rate_multiplier"`
 	DailyLimitUSD      *float64 `json:"daily_limit_usd"`
+	DailyTokenLimit    *int64   `json:"daily_token_limit"`
 	WeeklyLimitUSD     *float64 `json:"weekly_limit_usd"`
+	WeeklyTokenLimit   *int64   `json:"weekly_token_limit"`
 	MonthlyLimitUSD    *float64 `json:"monthly_limit_usd"`
+	MonthlyTokenLimit  *int64   `json:"monthly_token_limit"`
 	ModelScopes        []string `json:"supported_model_scopes"`
 	Name               string   `json:"name"`
 	Description        string   `json:"description"`

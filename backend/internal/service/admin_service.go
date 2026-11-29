@@ -222,8 +222,11 @@ type CreateGroupInput struct {
 	IsExclusive               bool
 	SubscriptionType          string   // standard/subscription
 	DailyLimitUSD             *float64 // 日限额 (USD)
+	DailyTokenLimit           *int64
 	WeeklyLimitUSD            *float64 // 周限额 (USD)
+	WeeklyTokenLimit          *int64
 	MonthlyLimitUSD           *float64 // 月限额 (USD)
+	MonthlyTokenLimit         *int64
 	LongContextPricingEnabled bool
 	ModelPricing              []ChannelModelPricing
 	// 图片生成计费配置（仅 antigravity 平台使用）
@@ -304,8 +307,11 @@ type UpdateGroupInput struct {
 	Status                    string
 	SubscriptionType          string   // standard/subscription
 	DailyLimitUSD             *float64 // 日限额 (USD)
+	DailyTokenLimit           *int64
 	WeeklyLimitUSD            *float64 // 周限额 (USD)
+	WeeklyTokenLimit          *int64
 	MonthlyLimitUSD           *float64 // 月限额 (USD)
+	MonthlyTokenLimit         *int64
 	LongContextPricingEnabled *bool
 	ModelPricing              *[]ChannelModelPricing
 	// 图片生成计费配置（仅 antigravity 平台使用）

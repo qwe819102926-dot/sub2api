@@ -184,8 +184,8 @@ func (r *usageBillingRepository) applyBatchImageBalanceHold(
 }
 
 func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, tx *sql.Tx, cmd *service.UsageBillingCommand, result *service.UsageBillingApplyResult) error {
-	if cmd.SubscriptionCost > 0 && cmd.SubscriptionID != nil {
-		if err := incrementUsageBillingSubscription(ctx, tx, *cmd.SubscriptionID, cmd.SubscriptionCost); err != nil {
+	if cmd.SubscriptionID != nil && (cmd.SubscriptionCost > 0 || cmd.TotalTokens() > 0) {
+		if err := incrementUsageBillingSubscription(ctx, tx, *cmd.SubscriptionID, cmd.SubscriptionCost, cmd.TotalTokens()); err != nil {
 			return err
 		}
 	}
@@ -249,13 +249,20 @@ func (r *usageBillingRepository) bonusBalanceConsumptionRate(ctx context.Context
 	return rate
 }
 
-func incrementUsageBillingSubscription(ctx context.Context, tx *sql.Tx, subscriptionID int64, costUSD float64) error {
+func incrementUsageBillingSubscription(ctx context.Context, tx *sql.Tx, subscriptionID int64, costUSD float64, tokens ...int64) error {
+	tokenUsage := int64(0)
+	if len(tokens) > 0 {
+		tokenUsage = max(tokens[0], 0)
+	}
 	const updateSQL = `
 		UPDATE user_subscriptions us
 		SET
 			daily_usage_usd = us.daily_usage_usd + $1,
 			weekly_usage_usd = us.weekly_usage_usd + $1,
 			monthly_usage_usd = us.monthly_usage_usd + $1,
+			daily_token_usage = us.daily_token_usage + $3,
+			weekly_token_usage = us.weekly_token_usage + $3,
+			monthly_token_usage = us.monthly_token_usage + $3,
 			updated_at = NOW()
 		FROM groups g
 		WHERE us.id = $2
@@ -263,7 +270,7 @@ func incrementUsageBillingSubscription(ctx context.Context, tx *sql.Tx, subscrip
 			AND us.group_id = g.id
 			AND g.deleted_at IS NULL
 	`
-	res, err := tx.ExecContext(ctx, updateSQL, costUSD, subscriptionID)
+	res, err := tx.ExecContext(ctx, updateSQL, costUSD, subscriptionID, tokenUsage)
 	if err != nil {
 		return err
 	}

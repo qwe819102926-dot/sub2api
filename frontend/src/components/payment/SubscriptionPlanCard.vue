@@ -39,6 +39,9 @@
         <span v-if="plan.daily_limit_usd != null">{{ t('payment.planCard.dailyLimit') }}: ${{ plan.daily_limit_usd }}</span>
         <span v-else-if="plan.weekly_limit_usd != null">{{ t('payment.planCard.weeklyLimit') }}: ${{ plan.weekly_limit_usd }}</span>
         <span v-else-if="plan.monthly_limit_usd != null">{{ t('payment.planCard.monthlyLimit') }}: ${{ plan.monthly_limit_usd }}</span>
+        <span v-else-if="(plan.daily_token_limit ?? 0) > 0">{{ t('admin.groups.subscription.dailyTokenLimit') }}: {{ plan.daily_token_limit?.toLocaleString() }}</span>
+        <span v-else-if="(plan.weekly_token_limit ?? 0) > 0">{{ t('admin.groups.subscription.weeklyTokenLimit') }}: {{ plan.weekly_token_limit?.toLocaleString() }}</span>
+        <span v-else-if="(plan.monthly_token_limit ?? 0) > 0">{{ t('admin.groups.subscription.monthlyTokenLimit') }}: {{ plan.monthly_token_limit?.toLocaleString() }}</span>
         <span v-else>{{ t('payment.planCard.quota') }}: {{ t('payment.planCard.unlimited') }}</span>
         <span class="text-gray-500 dark:text-gray-400">{{ t('payment.planCard.rate') }} {{ rateDisplay }}</span>
       </div>
@@ -56,6 +59,12 @@
           <span :class="['text-base font-bold leading-none', iconClass]">✓</span>
           <span>{{ t('payment.planCard.monthlyLimit') }}: ${{ plan.monthly_limit_usd }}</span>
         </div>
+        <template v-for="window in subscriptionTokenWindows" :key="window.key">
+          <div v-if="(plan[window.limit] ?? 0) > 0" class="flex items-center gap-2">
+            <span :class="['text-base font-bold leading-none', iconClass]">✓</span>
+            <span>{{ t(`admin.groups.subscription.${window.key}TokenLimit`) }}: {{ plan[window.limit]?.toLocaleString() }}</span>
+          </div>
+        </template>
         <div v-if="hasPeakRate" class="flex items-start gap-2">
           <span :class="['text-base font-bold leading-none', iconClass]">✓</span>
           <span>{{ t('payment.planCard.peakRate') }}: {{ peakRateDisplay }}</span>
@@ -87,6 +96,7 @@
 </template>
 
 <script setup lang="ts">
+import { subscriptionTokenWindows } from "@/utils/subscriptionTokenQuota"
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { SubscriptionPlan } from '@/types/payment'

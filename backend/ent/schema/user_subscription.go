@@ -61,6 +61,9 @@ func (UserSubscription) Fields() []ent.Field {
 			Nillable().
 			SchemaType(map[string]string{dialect.Postgres: "timestamptz"}),
 
+		field.Int64("daily_token_usage").Default(0).NonNegative(),
+		field.Int64("weekly_token_usage").Default(0).NonNegative(),
+		field.Int64("monthly_token_usage").Default(0).NonNegative(),
 		field.Float("daily_usage_usd").
 			SchemaType(map[string]string{dialect.Postgres: "decimal(20,10)"}).
 			Default(0),

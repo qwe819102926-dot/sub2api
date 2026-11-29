@@ -103,6 +103,9 @@ func mustCreateGroup(t *testing.T, client *dbent.Client, g *service.Group) *serv
 	if g.DailyLimitUSD != nil {
 		create.SetDailyLimitUsd(*g.DailyLimitUSD)
 	}
+	create.SetNillableDailyTokenLimit(g.DailyTokenLimit).
+		SetNillableWeeklyTokenLimit(g.WeeklyTokenLimit).
+		SetNillableMonthlyTokenLimit(g.MonthlyTokenLimit)
 	if g.WeeklyLimitUSD != nil {
 		create.SetWeeklyLimitUsd(*g.WeeklyLimitUSD)
 	}
@@ -406,6 +409,9 @@ func mustCreateSubscription(t *testing.T, client *dbent.Client, s *service.UserS
 		SetAssignedAt(s.AssignedAt).
 		SetNotes(s.Notes).
 		SetDailyUsageUsd(s.DailyUsageUSD).
+		SetDailyTokenUsage(s.DailyTokenUsage).
+		SetWeeklyTokenUsage(s.WeeklyTokenUsage).
+		SetMonthlyTokenUsage(s.MonthlyTokenUsage).
 		SetWeeklyUsageUsd(s.WeeklyUsageUSD).
 		SetMonthlyUsageUsd(s.MonthlyUsageUSD)
 

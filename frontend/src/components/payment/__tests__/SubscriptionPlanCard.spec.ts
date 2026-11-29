@@ -52,6 +52,13 @@ const mountPlanCard = (groupPlatform: string, overrides: Partial<SubscriptionPla
   });
 
 describe("SubscriptionPlanCard", () => {
+  it("shows token-only quotas without an unlimited badge", () => {
+    const wrapper = mountPlanCard("openai", { daily_token_limit: 1000000, weekly_token_limit: 5000000, monthly_token_limit: 20000000 });
+    expect(wrapper.text()).toContain("1,000,000");
+    expect(wrapper.text()).toContain("5,000,000");
+    expect(wrapper.text()).toContain("20,000,000");
+    expect(wrapper.text()).not.toContain("payment.planCard.unlimited");
+  });
   it("does not show Antigravity model scopes for OpenAI plans", () => {
     const text = mountPlanCard("openai").text();
 

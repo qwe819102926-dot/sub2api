@@ -71,8 +71,11 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetStatus(groupIn.Status).
 		SetSubscriptionType(groupIn.SubscriptionType).
 		SetNillableDailyLimitUsd(groupIn.DailyLimitUSD).
+		SetNillableDailyTokenLimit(groupIn.DailyTokenLimit).
 		SetNillableWeeklyLimitUsd(groupIn.WeeklyLimitUSD).
+		SetNillableWeeklyTokenLimit(groupIn.WeeklyTokenLimit).
 		SetNillableMonthlyLimitUsd(groupIn.MonthlyLimitUSD).
+		SetNillableMonthlyTokenLimit(groupIn.MonthlyTokenLimit).
 		SetAllowImageGeneration(groupIn.AllowImageGeneration).
 		SetAllowBatchImageGeneration(groupIn.AllowBatchImageGeneration).
 		SetImageRateIndependent(groupIn.ImageRateIndependent).
@@ -260,8 +263,11 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetStatus(groupIn.Status).
 		SetSubscriptionType(groupIn.SubscriptionType).
 		SetNillableDailyLimitUsd(groupIn.DailyLimitUSD).
+		SetNillableDailyTokenLimit(groupIn.DailyTokenLimit).
 		SetNillableWeeklyLimitUsd(groupIn.WeeklyLimitUSD).
+		SetNillableWeeklyTokenLimit(groupIn.WeeklyTokenLimit).
 		SetNillableMonthlyLimitUsd(groupIn.MonthlyLimitUSD).
+		SetNillableMonthlyTokenLimit(groupIn.MonthlyTokenLimit).
 		SetAllowImageGeneration(groupIn.AllowImageGeneration).
 		SetAllowBatchImageGeneration(groupIn.AllowBatchImageGeneration).
 		SetImageRateIndependent(groupIn.ImageRateIndependent).
@@ -312,15 +318,30 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 	} else {
 		builder = builder.ClearDailyLimitUsd()
 	}
+	if groupIn.DailyTokenLimit != nil {
+		builder = builder.SetDailyTokenLimit(*groupIn.DailyTokenLimit)
+	} else {
+		builder = builder.ClearDailyTokenLimit()
+	}
 	if groupIn.WeeklyLimitUSD != nil {
 		builder = builder.SetWeeklyLimitUsd(*groupIn.WeeklyLimitUSD)
 	} else {
 		builder = builder.ClearWeeklyLimitUsd()
 	}
+	if groupIn.WeeklyTokenLimit != nil {
+		builder = builder.SetWeeklyTokenLimit(*groupIn.WeeklyTokenLimit)
+	} else {
+		builder = builder.ClearWeeklyTokenLimit()
+	}
 	if groupIn.MonthlyLimitUSD != nil {
 		builder = builder.SetMonthlyLimitUsd(*groupIn.MonthlyLimitUSD)
 	} else {
 		builder = builder.ClearMonthlyLimitUsd()
+	}
+	if groupIn.MonthlyTokenLimit != nil {
+		builder = builder.SetMonthlyTokenLimit(*groupIn.MonthlyTokenLimit)
+	} else {
+		builder = builder.ClearMonthlyTokenLimit()
 	}
 	if groupIn.ImagePrice1K != nil {
 		builder = builder.SetImagePrice1k(*groupIn.ImagePrice1K)

@@ -235,6 +235,69 @@ func (_u *UserSubscriptionUpdate) ClearMonthlyWindowStart() *UserSubscriptionUpd
 	return _u
 }
 
+// SetDailyTokenUsage sets the "daily_token_usage" field.
+func (_u *UserSubscriptionUpdate) SetDailyTokenUsage(v int64) *UserSubscriptionUpdate {
+	_u.mutation.ResetDailyTokenUsage()
+	_u.mutation.SetDailyTokenUsage(v)
+	return _u
+}
+
+// SetNillableDailyTokenUsage sets the "daily_token_usage" field if the given value is not nil.
+func (_u *UserSubscriptionUpdate) SetNillableDailyTokenUsage(v *int64) *UserSubscriptionUpdate {
+	if v != nil {
+		_u.SetDailyTokenUsage(*v)
+	}
+	return _u
+}
+
+// AddDailyTokenUsage adds value to the "daily_token_usage" field.
+func (_u *UserSubscriptionUpdate) AddDailyTokenUsage(v int64) *UserSubscriptionUpdate {
+	_u.mutation.AddDailyTokenUsage(v)
+	return _u
+}
+
+// SetWeeklyTokenUsage sets the "weekly_token_usage" field.
+func (_u *UserSubscriptionUpdate) SetWeeklyTokenUsage(v int64) *UserSubscriptionUpdate {
+	_u.mutation.ResetWeeklyTokenUsage()
+	_u.mutation.SetWeeklyTokenUsage(v)
+	return _u
+}
+
+// SetNillableWeeklyTokenUsage sets the "weekly_token_usage" field if the given value is not nil.
+func (_u *UserSubscriptionUpdate) SetNillableWeeklyTokenUsage(v *int64) *UserSubscriptionUpdate {
+	if v != nil {
+		_u.SetWeeklyTokenUsage(*v)
+	}
+	return _u
+}
+
+// AddWeeklyTokenUsage adds value to the "weekly_token_usage" field.
+func (_u *UserSubscriptionUpdate) AddWeeklyTokenUsage(v int64) *UserSubscriptionUpdate {
+	_u.mutation.AddWeeklyTokenUsage(v)
+	return _u
+}
+
+// SetMonthlyTokenUsage sets the "monthly_token_usage" field.
+func (_u *UserSubscriptionUpdate) SetMonthlyTokenUsage(v int64) *UserSubscriptionUpdate {
+	_u.mutation.ResetMonthlyTokenUsage()
+	_u.mutation.SetMonthlyTokenUsage(v)
+	return _u
+}
+
+// SetNillableMonthlyTokenUsage sets the "monthly_token_usage" field if the given value is not nil.
+func (_u *UserSubscriptionUpdate) SetNillableMonthlyTokenUsage(v *int64) *UserSubscriptionUpdate {
+	if v != nil {
+		_u.SetMonthlyTokenUsage(*v)
+	}
+	return _u
+}
+
+// AddMonthlyTokenUsage adds value to the "monthly_token_usage" field.
+func (_u *UserSubscriptionUpdate) AddMonthlyTokenUsage(v int64) *UserSubscriptionUpdate {
+	_u.mutation.AddMonthlyTokenUsage(v)
+	return _u
+}
+
 // SetDailyUsageUsd sets the "daily_usage_usd" field.
 func (_u *UserSubscriptionUpdate) SetDailyUsageUsd(v float64) *UserSubscriptionUpdate {
 	_u.mutation.ResetDailyUsageUsd()
@@ -489,6 +552,21 @@ func (_u *UserSubscriptionUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.DailyTokenUsage(); ok {
+		if err := usersubscription.DailyTokenUsageValidator(v); err != nil {
+			return &ValidationError{Name: "daily_token_usage", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.daily_token_usage": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.WeeklyTokenUsage(); ok {
+		if err := usersubscription.WeeklyTokenUsageValidator(v); err != nil {
+			return &ValidationError{Name: "weekly_token_usage", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.weekly_token_usage": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MonthlyTokenUsage(); ok {
+		if err := usersubscription.MonthlyTokenUsageValidator(v); err != nil {
+			return &ValidationError{Name: "monthly_token_usage", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.monthly_token_usage": %w`, err)}
+		}
+	}
 	if _u.mutation.UserCleared() && len(_u.mutation.UserIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "UserSubscription.user"`)
 	}
@@ -560,6 +638,24 @@ func (_u *UserSubscriptionUpdate) sqlSave(ctx context.Context) (_node int, err e
 	}
 	if _u.mutation.MonthlyWindowStartCleared() {
 		_spec.ClearField(usersubscription.FieldMonthlyWindowStart, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DailyTokenUsage(); ok {
+		_spec.SetField(usersubscription.FieldDailyTokenUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedDailyTokenUsage(); ok {
+		_spec.AddField(usersubscription.FieldDailyTokenUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.WeeklyTokenUsage(); ok {
+		_spec.SetField(usersubscription.FieldWeeklyTokenUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedWeeklyTokenUsage(); ok {
+		_spec.AddField(usersubscription.FieldWeeklyTokenUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.MonthlyTokenUsage(); ok {
+		_spec.SetField(usersubscription.FieldMonthlyTokenUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMonthlyTokenUsage(); ok {
+		_spec.AddField(usersubscription.FieldMonthlyTokenUsage, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.DailyUsageUsd(); ok {
 		_spec.SetField(usersubscription.FieldDailyUsageUsd, field.TypeFloat64, value)
@@ -944,6 +1040,69 @@ func (_u *UserSubscriptionUpdateOne) ClearMonthlyWindowStart() *UserSubscription
 	return _u
 }
 
+// SetDailyTokenUsage sets the "daily_token_usage" field.
+func (_u *UserSubscriptionUpdateOne) SetDailyTokenUsage(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.ResetDailyTokenUsage()
+	_u.mutation.SetDailyTokenUsage(v)
+	return _u
+}
+
+// SetNillableDailyTokenUsage sets the "daily_token_usage" field if the given value is not nil.
+func (_u *UserSubscriptionUpdateOne) SetNillableDailyTokenUsage(v *int64) *UserSubscriptionUpdateOne {
+	if v != nil {
+		_u.SetDailyTokenUsage(*v)
+	}
+	return _u
+}
+
+// AddDailyTokenUsage adds value to the "daily_token_usage" field.
+func (_u *UserSubscriptionUpdateOne) AddDailyTokenUsage(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.AddDailyTokenUsage(v)
+	return _u
+}
+
+// SetWeeklyTokenUsage sets the "weekly_token_usage" field.
+func (_u *UserSubscriptionUpdateOne) SetWeeklyTokenUsage(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.ResetWeeklyTokenUsage()
+	_u.mutation.SetWeeklyTokenUsage(v)
+	return _u
+}
+
+// SetNillableWeeklyTokenUsage sets the "weekly_token_usage" field if the given value is not nil.
+func (_u *UserSubscriptionUpdateOne) SetNillableWeeklyTokenUsage(v *int64) *UserSubscriptionUpdateOne {
+	if v != nil {
+		_u.SetWeeklyTokenUsage(*v)
+	}
+	return _u
+}
+
+// AddWeeklyTokenUsage adds value to the "weekly_token_usage" field.
+func (_u *UserSubscriptionUpdateOne) AddWeeklyTokenUsage(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.AddWeeklyTokenUsage(v)
+	return _u
+}
+
+// SetMonthlyTokenUsage sets the "monthly_token_usage" field.
+func (_u *UserSubscriptionUpdateOne) SetMonthlyTokenUsage(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.ResetMonthlyTokenUsage()
+	_u.mutation.SetMonthlyTokenUsage(v)
+	return _u
+}
+
+// SetNillableMonthlyTokenUsage sets the "monthly_token_usage" field if the given value is not nil.
+func (_u *UserSubscriptionUpdateOne) SetNillableMonthlyTokenUsage(v *int64) *UserSubscriptionUpdateOne {
+	if v != nil {
+		_u.SetMonthlyTokenUsage(*v)
+	}
+	return _u
+}
+
+// AddMonthlyTokenUsage adds value to the "monthly_token_usage" field.
+func (_u *UserSubscriptionUpdateOne) AddMonthlyTokenUsage(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.AddMonthlyTokenUsage(v)
+	return _u
+}
+
 // SetDailyUsageUsd sets the "daily_usage_usd" field.
 func (_u *UserSubscriptionUpdateOne) SetDailyUsageUsd(v float64) *UserSubscriptionUpdateOne {
 	_u.mutation.ResetDailyUsageUsd()
@@ -1211,6 +1370,21 @@ func (_u *UserSubscriptionUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.DailyTokenUsage(); ok {
+		if err := usersubscription.DailyTokenUsageValidator(v); err != nil {
+			return &ValidationError{Name: "daily_token_usage", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.daily_token_usage": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.WeeklyTokenUsage(); ok {
+		if err := usersubscription.WeeklyTokenUsageValidator(v); err != nil {
+			return &ValidationError{Name: "weekly_token_usage", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.weekly_token_usage": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MonthlyTokenUsage(); ok {
+		if err := usersubscription.MonthlyTokenUsageValidator(v); err != nil {
+			return &ValidationError{Name: "monthly_token_usage", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.monthly_token_usage": %w`, err)}
+		}
+	}
 	if _u.mutation.UserCleared() && len(_u.mutation.UserIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "UserSubscription.user"`)
 	}
@@ -1299,6 +1473,24 @@ func (_u *UserSubscriptionUpdateOne) sqlSave(ctx context.Context) (_node *UserSu
 	}
 	if _u.mutation.MonthlyWindowStartCleared() {
 		_spec.ClearField(usersubscription.FieldMonthlyWindowStart, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DailyTokenUsage(); ok {
+		_spec.SetField(usersubscription.FieldDailyTokenUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedDailyTokenUsage(); ok {
+		_spec.AddField(usersubscription.FieldDailyTokenUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.WeeklyTokenUsage(); ok {
+		_spec.SetField(usersubscription.FieldWeeklyTokenUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedWeeklyTokenUsage(); ok {
+		_spec.AddField(usersubscription.FieldWeeklyTokenUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.MonthlyTokenUsage(); ok {
+		_spec.SetField(usersubscription.FieldMonthlyTokenUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMonthlyTokenUsage(); ok {
+		_spec.AddField(usersubscription.FieldMonthlyTokenUsage, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.DailyUsageUsd(); ok {
 		_spec.SetField(usersubscription.FieldDailyUsageUsd, field.TypeFloat64, value)

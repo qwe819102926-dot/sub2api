@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 25 // v25: per-user group concurrency limit
+const apiKeyAuthSnapshotVersion = 26
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -387,8 +387,11 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			SubscriptionType:                apiKey.Group.SubscriptionType,
 			RateMultiplier:                  apiKey.Group.RateMultiplier,
 			DailyLimitUSD:                   apiKey.Group.DailyLimitUSD,
+			DailyTokenLimit:                 apiKey.Group.DailyTokenLimit,
 			WeeklyLimitUSD:                  apiKey.Group.WeeklyLimitUSD,
+			WeeklyTokenLimit:                apiKey.Group.WeeklyTokenLimit,
 			MonthlyLimitUSD:                 apiKey.Group.MonthlyLimitUSD,
+			MonthlyTokenLimit:               apiKey.Group.MonthlyTokenLimit,
 			AllowImageGeneration:            apiKey.Group.AllowImageGeneration,
 			AllowBatchImageGeneration:       apiKey.Group.AllowBatchImageGeneration,
 			ImageRateIndependent:            apiKey.Group.ImageRateIndependent,
@@ -490,8 +493,11 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			SubscriptionType:                snapshot.Group.SubscriptionType,
 			RateMultiplier:                  snapshot.Group.RateMultiplier,
 			DailyLimitUSD:                   snapshot.Group.DailyLimitUSD,
+			DailyTokenLimit:                 snapshot.Group.DailyTokenLimit,
 			WeeklyLimitUSD:                  snapshot.Group.WeeklyLimitUSD,
+			WeeklyTokenLimit:                snapshot.Group.WeeklyTokenLimit,
 			MonthlyLimitUSD:                 snapshot.Group.MonthlyLimitUSD,
+			MonthlyTokenLimit:               snapshot.Group.MonthlyTokenLimit,
 			AllowImageGeneration:            snapshot.Group.AllowImageGeneration,
 			AllowBatchImageGeneration:       snapshot.Group.AllowBatchImageGeneration,
 			ImageRateIndependent:            snapshot.Group.ImageRateIndependent,

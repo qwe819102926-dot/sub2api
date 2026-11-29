@@ -238,9 +238,14 @@
                     }}</span
                   >
                 </div>
-                <span v-else class="text-gray-400 dark:text-gray-500">{{
+                <span v-else-if="!hasSubscriptionTokenLimits(row)" class="text-gray-400 dark:text-gray-500">{{
                   t("admin.groups.subscription.noLimit")
                 }}</span>
+                <template v-for="window in subscriptionTokenWindows" :key="window.key">
+                  <div v-if="(row[window.limit] ?? 0) > 0">
+                    {{ t(`admin.groups.subscription.${window.key}TokenLimit`) }}: {{ row[window.limit]?.toLocaleString() }}
+                  </div>
+                </template>
                 <div class="text-gray-400 dark:text-gray-500">
                   {{ t("admin.groups.usageTotal") }}
                   <span class="ml-1 font-medium text-gray-600 dark:text-gray-300"
@@ -787,6 +792,20 @@
                 :placeholder="t('admin.groups.subscription.noLimit')"
               />
             </div>
+            <div v-for="window in subscriptionTokenWindows" :key="window.key">
+              <label class="input-label" :for="'createForm-' + window.limit">{{ t(`admin.groups.subscription.${window.key}TokenLimit`) }}</label>
+              <input
+                :id="'createForm-' + window.limit"
+                v-model.number="createForm[window.limit]"
+                type="number"
+                step="1"
+                min="0"
+                max="9007199254740991"
+                class="input"
+                :placeholder="t('admin.groups.subscription.noLimit')"
+              />
+            </div>
+            <p class="input-hint">{{ t('admin.groups.subscription.tokenLimitHint') }}</p>
           </div>
         </div>
 
@@ -2645,6 +2664,20 @@
                 :placeholder="t('admin.groups.subscription.noLimit')"
               />
             </div>
+            <div v-for="window in subscriptionTokenWindows" :key="window.key">
+              <label class="input-label" :for="'editForm-' + window.limit">{{ t(`admin.groups.subscription.${window.key}TokenLimit`) }}</label>
+              <input
+                :id="'editForm-' + window.limit"
+                v-model.number="editForm[window.limit]"
+                type="number"
+                step="1"
+                min="0"
+                max="9007199254740991"
+                class="input"
+                :placeholder="t('admin.groups.subscription.noLimit')"
+              />
+            </div>
+            <p class="input-hint">{{ t('admin.groups.subscription.tokenLimitHint') }}</p>
           </div>
         </div>
 
@@ -4671,6 +4704,7 @@
 </template>
 
 <script setup lang="ts">
+import { subscriptionTokenWindows, normalizeSubscriptionTokenLimit, hasSubscriptionTokenLimits } from "@/utils/subscriptionTokenQuota";
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/app";
@@ -5351,8 +5385,11 @@ const createForm = reactive({
   is_exclusive: false,
   subscription_type: "standard" as SubscriptionType,
   daily_limit_usd: null as number | null,
+  daily_token_limit: null as number | string | null,
   weekly_limit_usd: null as number | null,
+  weekly_token_limit: null as number | string | null,
   monthly_limit_usd: null as number | null,
+  monthly_token_limit: null as number | string | null,
   long_context_pricing_enabled: true,
   force_openai_fast: false,
   free_openai_fast: false,
@@ -5716,8 +5753,11 @@ const editForm = reactive({
   status: "active" as "active" | "inactive",
   subscription_type: "standard" as SubscriptionType,
   daily_limit_usd: null as number | null,
+  daily_token_limit: null as number | string | null,
   weekly_limit_usd: null as number | null,
+  weekly_token_limit: null as number | string | null,
   monthly_limit_usd: null as number | null,
+  monthly_token_limit: null as number | string | null,
   long_context_pricing_enabled: true,
   force_openai_fast: false,
   free_openai_fast: false,
@@ -6179,8 +6219,11 @@ const closeCreateModal = () => {
   createForm.is_exclusive = false;
   createForm.subscription_type = "standard";
   createForm.daily_limit_usd = null;
+  createForm.daily_token_limit = null;
   createForm.weekly_limit_usd = null;
+  createForm.weekly_token_limit = null;
   createForm.monthly_limit_usd = null;
+  createForm.monthly_token_limit = null;
   createForm.allow_image_generation = false;
   createForm.allow_batch_image_generation = false;
   createForm.image_rate_independent = false;
@@ -6274,6 +6317,16 @@ const validateProfitControlForm = (form: ProfitControlFormState): boolean => {
   return true;
 };
 
+const validateTokenQuotaForm = (form: { daily_token_limit: number | string | null; weekly_token_limit: number | string | null; monthly_token_limit: number | string | null }) => {
+  try {
+    subscriptionTokenWindows.forEach(window => normalizeSubscriptionTokenLimit(form[window.limit]));
+    return true;
+  } catch {
+    appStore.showError(t("admin.groups.subscription.invalidTokenLimit"));
+    return false;
+  }
+};
+
 const handleCreateGroup = async () => {
   if (!createForm.name.trim()) {
     appStore.showError(t("admin.groups.nameRequired"));
@@ -6286,6 +6339,7 @@ const handleCreateGroup = async () => {
   ) {
     return;
   }
+  if (!validateTokenQuotaForm(createForm)) return;
   if (!validateProfitControlForm(createForm)) {
     return;
   }
@@ -6333,6 +6387,9 @@ const handleCreateGroup = async () => {
       monthly_limit_usd: normalizeOptionalLimit(
         createForm.monthly_limit_usd as number | string | null,
       ),
+      daily_token_limit: normalizeSubscriptionTokenLimit(createForm.daily_token_limit),
+      weekly_token_limit: normalizeSubscriptionTokenLimit(createForm.weekly_token_limit),
+      monthly_token_limit: normalizeSubscriptionTokenLimit(createForm.monthly_token_limit),
       ...(Object.keys(videoModelPrices).length > 0
         ? { video_model_prices: videoModelPrices }
         : {}),
@@ -6446,8 +6503,11 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.status = group.status;
   editForm.subscription_type = group.subscription_type || "standard";
   editForm.daily_limit_usd = group.daily_limit_usd;
+  editForm.daily_token_limit = group.daily_token_limit ?? null;
   editForm.weekly_limit_usd = group.weekly_limit_usd;
+  editForm.weekly_token_limit = group.weekly_token_limit ?? null;
   editForm.monthly_limit_usd = group.monthly_limit_usd;
+  editForm.monthly_token_limit = group.monthly_token_limit ?? null;
   editForm.long_context_pricing_enabled =
     group.long_context_pricing_enabled ?? true;
   editForm.force_openai_fast = group.force_openai_fast ?? false;
@@ -6614,6 +6674,7 @@ const handleUpdateGroup = async () => {
   ) {
     return;
   }
+  if (!validateTokenQuotaForm(editForm)) return;
   if (!validateProfitControlForm(editForm)) {
     return;
   }
@@ -6663,6 +6724,9 @@ const handleUpdateGroup = async () => {
       monthly_limit_usd: normalizeOptionalLimit(
         editForm.monthly_limit_usd as number | string | null,
       ),
+      daily_token_limit: normalizeSubscriptionTokenLimit(editForm.daily_token_limit),
+      weekly_token_limit: normalizeSubscriptionTokenLimit(editForm.weekly_token_limit),
+      monthly_token_limit: normalizeSubscriptionTokenLimit(editForm.monthly_token_limit),
       video_model_prices: serializeVideoModelPrices(
         editForm.video_model_prices,
       ),

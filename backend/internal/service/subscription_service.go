@@ -409,8 +409,11 @@ func renewedSubscriptionTerm(existingSub *UserSubscription, notes string, starts
 	renewed.WeeklyWindowStart = &periodicWindowStart
 	renewed.MonthlyWindowStart = &periodicWindowStart
 	renewed.DailyUsageUSD = 0
+	renewed.DailyTokenUsage = 0
 	renewed.WeeklyUsageUSD = 0
+	renewed.WeeklyTokenUsage = 0
 	renewed.MonthlyUsageUSD = 0
+	renewed.MonthlyTokenUsage = 0
 	renewed.Notes = appendSubscriptionNotes(existingSub.Notes, notes)
 	return &renewed
 }
@@ -857,16 +860,19 @@ func normalizeExpiredWindowsAt(subs []UserSubscription, now time.Time) {
 		if sub.canAutomaticallyResetDailyAt(now) {
 			sub.DailyWindowStart = nil
 			sub.DailyUsageUSD = 0
+			sub.DailyTokenUsage = 0
 		}
 		// 周窗口过期：清零展示数据
 		if sub.canAutomaticallyResetWeeklyAt(now) {
 			sub.WeeklyWindowStart = nil
 			sub.WeeklyUsageUSD = 0
+			sub.WeeklyTokenUsage = 0
 		}
 		// 月窗口过期：清零展示数据
 		if sub.canAutomaticallyResetMonthlyAt(now) {
 			sub.MonthlyWindowStart = nil
 			sub.MonthlyUsageUSD = 0
+			sub.MonthlyTokenUsage = 0
 		}
 	}
 }
@@ -942,6 +948,7 @@ func (s *SubscriptionService) CheckAndResetWindows(ctx context.Context, sub *Use
 		}
 		sub.DailyWindowStart = &windowStart
 		sub.DailyUsageUSD = 0
+		sub.DailyTokenUsage = 0
 		needsInvalidateCache = true
 	}
 
@@ -953,6 +960,7 @@ func (s *SubscriptionService) CheckAndResetWindows(ctx context.Context, sub *Use
 		}
 		sub.WeeklyWindowStart = &windowStart
 		sub.WeeklyUsageUSD = 0
+		sub.WeeklyTokenUsage = 0
 		needsInvalidateCache = true
 	}
 
@@ -964,6 +972,7 @@ func (s *SubscriptionService) CheckAndResetWindows(ctx context.Context, sub *Use
 		}
 		sub.MonthlyWindowStart = &windowStart
 		sub.MonthlyUsageUSD = 0
+		sub.MonthlyTokenUsage = 0
 		needsInvalidateCache = true
 	}
 
@@ -1007,6 +1016,9 @@ func (s *SubscriptionService) EnsureWindowMaintenance(ctx context.Context, sub *
 // CheckUsageLimits 检查使用限额（返回错误如果超限）
 // 用于中间件的快速预检查，additionalCost 通常为 0
 func (s *SubscriptionService) CheckUsageLimits(ctx context.Context, sub *UserSubscription, group *Group, additionalCost float64) error {
+	if err := sub.CheckTokenLimits(group); err != nil {
+		return err
+	}
 	if !sub.CheckDailyLimit(group, additionalCost) {
 		return ErrDailyLimitExceeded
 	}
@@ -1039,14 +1051,17 @@ func (s *SubscriptionService) ValidateAndCheckLimits(sub *UserSubscription, grou
 	//    调用方随后同步推进 DB 窗口，并用回读快照重新校验。
 	if sub.canAutomaticallyResetDailyAt(now) {
 		sub.DailyUsageUSD = 0
+		sub.DailyTokenUsage = 0
 		needsMaintenance = true
 	}
 	if sub.canAutomaticallyResetWeeklyAt(now) {
 		sub.WeeklyUsageUSD = 0
+		sub.WeeklyTokenUsage = 0
 		needsMaintenance = true
 	}
 	if sub.canAutomaticallyResetMonthlyAt(now) {
 		sub.MonthlyUsageUSD = 0
+		sub.MonthlyTokenUsage = 0
 		needsMaintenance = true
 	}
 	if !sub.IsWindowActivated() {
@@ -1064,7 +1079,7 @@ func (s *SubscriptionService) ValidateAndCheckLimits(sub *UserSubscription, grou
 		return needsMaintenance, ErrMonthlyLimitExceeded
 	}
 
-	return needsMaintenance, nil
+	return needsMaintenance, sub.CheckTokenLimits(group)
 }
 
 // DoWindowMaintenance 异步执行窗口维护（激活+重置）
@@ -1116,6 +1131,9 @@ func (s *SubscriptionService) RecordUsage(ctx context.Context, subscriptionID in
 
 // SubscriptionProgress 订阅进度
 type SubscriptionProgress struct {
+	DailyTokens   *TokenWindowProgress `json:"daily_tokens,omitempty"`
+	WeeklyTokens  *TokenWindowProgress `json:"weekly_tokens,omitempty"`
+	MonthlyTokens *TokenWindowProgress `json:"monthly_tokens,omitempty"`
 	ID            int64                `json:"id"`
 	GroupName     string               `json:"group_name"`
 	ExpiresAt     time.Time            `json:"expires_at"`
@@ -1157,6 +1175,9 @@ func (s *SubscriptionService) GetSubscriptionProgress(ctx context.Context, subsc
 // calculateProgress 根据已加载的订阅和分组数据计算使用进度（纯内存计算，无 DB 查询）
 func (s *SubscriptionService) calculateProgress(sub *UserSubscription, group *Group) *SubscriptionProgress {
 	progress := &SubscriptionProgress{
+		DailyTokens:   tokenWindowProgress(group.DailyTokenLimit, sub.DailyTokenUsage, sub.DailyResetTime()),
+		WeeklyTokens:  tokenWindowProgress(group.WeeklyTokenLimit, sub.WeeklyTokenUsage, sub.WeeklyResetTime()),
+		MonthlyTokens: tokenWindowProgress(group.MonthlyTokenLimit, sub.MonthlyTokenUsage, sub.MonthlyResetTime()),
 		ID:            sub.ID,
 		GroupName:     group.Name,
 		ExpiresAt:     sub.ExpiresAt,

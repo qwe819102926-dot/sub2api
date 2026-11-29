@@ -433,6 +433,31 @@ func (s *UserSubscriptionRepoSuite) TestIncrementUsage() {
 	s.Require().InDelta(1.25, got.MonthlyUsageUSD, 1e-6)
 }
 
+func (s *UserSubscriptionRepoSuite) TestTokenUsageAndSelectiveReset() {
+	user := s.mustCreateUser("token-quota@test.com", service.RoleUser)
+	group := s.mustCreateGroup("g-token-quota")
+	sub := s.mustCreateSubscription(user.ID, group.ID, nil)
+	s.Require().NoError(s.repo.IncrementUsage(s.ctx, sub.ID, 0, 100))
+	got, err := s.repo.GetByID(s.ctx, sub.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(int64(100), got.DailyTokenUsage)
+	s.Require().Equal(int64(100), got.WeeklyTokenUsage)
+	s.Require().Equal(int64(100), got.MonthlyTokenUsage)
+	s.Require().Zero(got.DailyUsageUSD)
+	now := time.Now()
+	s.Require().NoError(s.repo.ResetUsageWindows(s.ctx, sub.ID, true, false, false, now, now))
+	got, err = s.repo.GetByID(s.ctx, sub.ID)
+	s.Require().NoError(err)
+	s.Require().Zero(got.DailyTokenUsage)
+	s.Require().Equal(int64(100), got.WeeklyTokenUsage)
+	s.Require().Equal(int64(100), got.MonthlyTokenUsage)
+	s.Require().NoError(s.repo.ResetUsageWindows(s.ctx, sub.ID, false, true, true, now, now))
+	got, err = s.repo.GetByID(s.ctx, sub.ID)
+	s.Require().NoError(err)
+	s.Require().Zero(got.WeeklyTokenUsage)
+	s.Require().Zero(got.MonthlyTokenUsage)
+}
+
 func (s *UserSubscriptionRepoSuite) TestIncrementUsage_Accumulates() {
 	user := s.mustCreateUser("accum@test.com", service.RoleUser)
 	group := s.mustCreateGroup("g-accum")

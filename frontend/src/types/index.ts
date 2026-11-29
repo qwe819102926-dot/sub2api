@@ -592,8 +592,11 @@ export interface Group {
   status: 'active' | 'inactive'
   subscription_type: SubscriptionType
   daily_limit_usd: number | null
+  daily_token_limit?: number | null
   weekly_limit_usd: number | null
+  weekly_token_limit?: number | null
   monthly_limit_usd: number | null
+  monthly_token_limit?: number | null
   long_context_pricing_enabled: boolean
   // 图片生成计费配置
   allow_image_generation: boolean
@@ -813,8 +816,11 @@ export interface CreateGroupRequest {
   is_exclusive?: boolean
   subscription_type?: SubscriptionType
   daily_limit_usd?: number | null
+  daily_token_limit?: number | null
   weekly_limit_usd?: number | null
+  weekly_token_limit?: number | null
   monthly_limit_usd?: number | null
+  monthly_token_limit?: number | null
   long_context_pricing_enabled?: boolean
   force_openai_fast?: boolean
   free_openai_fast?: boolean
@@ -880,8 +886,11 @@ export interface UpdateGroupRequest {
   status?: 'active' | 'inactive'
   subscription_type?: SubscriptionType
   daily_limit_usd?: number | null
+  daily_token_limit?: number | null
   weekly_limit_usd?: number | null
+  weekly_token_limit?: number | null
   monthly_limit_usd?: number | null
+  monthly_token_limit?: number | null
   long_context_pricing_enabled?: boolean
   force_openai_fast?: boolean
   free_openai_fast?: boolean
@@ -2067,8 +2076,11 @@ export interface UserSubscription {
   status: 'active' | 'expired' | 'revoked' | 'suspended'
   starts_at: string
   daily_usage_usd: number
+  daily_token_usage?: number
   weekly_usage_usd: number
+  weekly_token_usage?: number
   monthly_usage_usd: number
+  monthly_token_usage?: number
   daily_window_start: string | null
   weekly_window_start: string | null
   monthly_window_start: string | null

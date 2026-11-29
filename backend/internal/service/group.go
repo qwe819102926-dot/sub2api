@@ -36,8 +36,11 @@ type Group struct {
 
 	SubscriptionType    string
 	DailyLimitUSD       *float64
+	DailyTokenLimit     *int64
 	WeeklyLimitUSD      *float64
+	WeeklyTokenLimit    *int64
 	MonthlyLimitUSD     *float64
+	MonthlyTokenLimit   *int64
 	DefaultValidityDays int
 
 	// 图片生成计费配置（antigravity 和 gemini 平台使用）

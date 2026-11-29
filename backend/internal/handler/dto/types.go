@@ -102,8 +102,11 @@ type Group struct {
 
 	SubscriptionType          string   `json:"subscription_type"`
 	DailyLimitUSD             *float64 `json:"daily_limit_usd"`
+	DailyTokenLimit           *int64   `json:"daily_token_limit"`
 	WeeklyLimitUSD            *float64 `json:"weekly_limit_usd"`
+	WeeklyTokenLimit          *int64   `json:"weekly_token_limit"`
 	MonthlyLimitUSD           *float64 `json:"monthly_limit_usd"`
+	MonthlyTokenLimit         *int64   `json:"monthly_token_limit"`
 	LongContextPricingEnabled bool     `json:"long_context_pricing_enabled"`
 
 	// 图片生成计费配置（仅 antigravity 平台使用）
@@ -760,9 +763,12 @@ type UserSubscription struct {
 	WeeklyWindowStart  *time.Time `json:"weekly_window_start"`
 	MonthlyWindowStart *time.Time `json:"monthly_window_start"`
 
-	DailyUsageUSD   float64 `json:"daily_usage_usd"`
-	WeeklyUsageUSD  float64 `json:"weekly_usage_usd"`
-	MonthlyUsageUSD float64 `json:"monthly_usage_usd"`
+	DailyUsageUSD     float64 `json:"daily_usage_usd"`
+	WeeklyUsageUSD    float64 `json:"weekly_usage_usd"`
+	MonthlyUsageUSD   float64 `json:"monthly_usage_usd"`
+	DailyTokenUsage   int64   `json:"daily_token_usage"`
+	WeeklyTokenUsage  int64   `json:"weekly_token_usage"`
+	MonthlyTokenUsage int64   `json:"monthly_token_usage"`
 
 	CreatedAt time.Time  `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`

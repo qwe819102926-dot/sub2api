@@ -41,6 +41,12 @@ const (
 	FieldWeeklyWindowStart = "weekly_window_start"
 	// FieldMonthlyWindowStart holds the string denoting the monthly_window_start field in the database.
 	FieldMonthlyWindowStart = "monthly_window_start"
+	// FieldDailyTokenUsage holds the string denoting the daily_token_usage field in the database.
+	FieldDailyTokenUsage = "daily_token_usage"
+	// FieldWeeklyTokenUsage holds the string denoting the weekly_token_usage field in the database.
+	FieldWeeklyTokenUsage = "weekly_token_usage"
+	// FieldMonthlyTokenUsage holds the string denoting the monthly_token_usage field in the database.
+	FieldMonthlyTokenUsage = "monthly_token_usage"
 	// FieldDailyUsageUsd holds the string denoting the daily_usage_usd field in the database.
 	FieldDailyUsageUsd = "daily_usage_usd"
 	// FieldWeeklyUsageUsd holds the string denoting the weekly_usage_usd field in the database.
@@ -109,6 +115,9 @@ var Columns = []string{
 	FieldDailyWindowStart,
 	FieldWeeklyWindowStart,
 	FieldMonthlyWindowStart,
+	FieldDailyTokenUsage,
+	FieldWeeklyTokenUsage,
+	FieldMonthlyTokenUsage,
 	FieldDailyUsageUsd,
 	FieldWeeklyUsageUsd,
 	FieldMonthlyUsageUsd,
@@ -147,6 +156,18 @@ var (
 	DefaultStatus string
 	// StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	StatusValidator func(string) error
+	// DefaultDailyTokenUsage holds the default value on creation for the "daily_token_usage" field.
+	DefaultDailyTokenUsage int64
+	// DailyTokenUsageValidator is a validator for the "daily_token_usage" field. It is called by the builders before save.
+	DailyTokenUsageValidator func(int64) error
+	// DefaultWeeklyTokenUsage holds the default value on creation for the "weekly_token_usage" field.
+	DefaultWeeklyTokenUsage int64
+	// WeeklyTokenUsageValidator is a validator for the "weekly_token_usage" field. It is called by the builders before save.
+	WeeklyTokenUsageValidator func(int64) error
+	// DefaultMonthlyTokenUsage holds the default value on creation for the "monthly_token_usage" field.
+	DefaultMonthlyTokenUsage int64
+	// MonthlyTokenUsageValidator is a validator for the "monthly_token_usage" field. It is called by the builders before save.
+	MonthlyTokenUsageValidator func(int64) error
 	// DefaultDailyUsageUsd holds the default value on creation for the "daily_usage_usd" field.
 	DefaultDailyUsageUsd float64
 	// DefaultWeeklyUsageUsd holds the default value on creation for the "weekly_usage_usd" field.
@@ -228,6 +249,21 @@ func ByWeeklyWindowStart(opts ...sql.OrderTermOption) OrderOption {
 // ByMonthlyWindowStart orders the results by the monthly_window_start field.
 func ByMonthlyWindowStart(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMonthlyWindowStart, opts...).ToFunc()
+}
+
+// ByDailyTokenUsage orders the results by the daily_token_usage field.
+func ByDailyTokenUsage(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDailyTokenUsage, opts...).ToFunc()
+}
+
+// ByWeeklyTokenUsage orders the results by the weekly_token_usage field.
+func ByWeeklyTokenUsage(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWeeklyTokenUsage, opts...).ToFunc()
+}
+
+// ByMonthlyTokenUsage orders the results by the monthly_token_usage field.
+func ByMonthlyTokenUsage(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMonthlyTokenUsage, opts...).ToFunc()
 }
 
 // ByDailyUsageUsd orders the results by the daily_usage_usd field.

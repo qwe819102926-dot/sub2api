@@ -103,8 +103,11 @@ type CreateGroupRequest struct {
 	IsExclusive               bool                          `json:"is_exclusive"`
 	SubscriptionType          string                        `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`
 	DailyLimitUSD             optionalLimitField            `json:"daily_limit_usd"`
+	DailyTokenLimit           optionalTokenLimitField       `json:"daily_token_limit"`
 	WeeklyLimitUSD            optionalLimitField            `json:"weekly_limit_usd"`
+	WeeklyTokenLimit          optionalTokenLimitField       `json:"weekly_token_limit"`
 	MonthlyLimitUSD           optionalLimitField            `json:"monthly_limit_usd"`
+	MonthlyTokenLimit         optionalTokenLimitField       `json:"monthly_token_limit"`
 	LongContextPricingEnabled bool                          `json:"long_context_pricing_enabled"`
 	ModelPricing              []service.ChannelModelPricing `json:"model_pricing"`
 	// 图片生成计费配置（antigravity 和 gemini 平台使用，负数表示清除配置）
@@ -179,8 +182,11 @@ type UpdateGroupRequest struct {
 	Status                    string                         `json:"status" binding:"omitempty,oneof=active inactive"`
 	SubscriptionType          string                         `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`
 	DailyLimitUSD             optionalLimitField             `json:"daily_limit_usd"`
+	DailyTokenLimit           optionalTokenLimitField        `json:"daily_token_limit"`
 	WeeklyLimitUSD            optionalLimitField             `json:"weekly_limit_usd"`
+	WeeklyTokenLimit          optionalTokenLimitField        `json:"weekly_token_limit"`
 	MonthlyLimitUSD           optionalLimitField             `json:"monthly_limit_usd"`
+	MonthlyTokenLimit         optionalTokenLimitField        `json:"monthly_token_limit"`
 	LongContextPricingEnabled *bool                          `json:"long_context_pricing_enabled"`
 	ModelPricing              *[]service.ChannelModelPricing `json:"model_pricing"`
 	// 图片生成计费配置（antigravity 和 gemini 平台使用，负数表示清除配置）
@@ -524,8 +530,11 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		IsExclusive:                     req.IsExclusive,
 		SubscriptionType:                req.SubscriptionType,
 		DailyLimitUSD:                   req.DailyLimitUSD.ToServiceInput(),
+		DailyTokenLimit:                 req.DailyTokenLimit.ToServiceInput(),
 		WeeklyLimitUSD:                  req.WeeklyLimitUSD.ToServiceInput(),
+		WeeklyTokenLimit:                req.WeeklyTokenLimit.ToServiceInput(),
 		MonthlyLimitUSD:                 req.MonthlyLimitUSD.ToServiceInput(),
+		MonthlyTokenLimit:               req.MonthlyTokenLimit.ToServiceInput(),
 		LongContextPricingEnabled:       req.LongContextPricingEnabled,
 		ModelPricing:                    req.ModelPricing,
 		AllowImageGeneration:            req.AllowImageGeneration,
@@ -658,8 +667,11 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		Status:                          req.Status,
 		SubscriptionType:                req.SubscriptionType,
 		DailyLimitUSD:                   req.DailyLimitUSD.ToServiceInput(),
+		DailyTokenLimit:                 req.DailyTokenLimit.ToServiceInput(),
 		WeeklyLimitUSD:                  req.WeeklyLimitUSD.ToServiceInput(),
+		WeeklyTokenLimit:                req.WeeklyTokenLimit.ToServiceInput(),
 		MonthlyLimitUSD:                 req.MonthlyLimitUSD.ToServiceInput(),
+		MonthlyTokenLimit:               req.MonthlyTokenLimit.ToServiceInput(),
 		LongContextPricingEnabled:       req.LongContextPricingEnabled,
 		ModelPricing:                    req.ModelPricing,
 		AllowImageGeneration:            req.AllowImageGeneration,

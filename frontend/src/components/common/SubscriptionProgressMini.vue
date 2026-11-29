@@ -57,6 +57,7 @@
               </span>
             </div>
 
+            <SubscriptionTokenUsage :subscription="subscription" />
             <!-- Progress bars or Unlimited badge -->
             <div class="space-y-1.5">
               <!-- Unlimited subscription badge -->
@@ -178,6 +179,8 @@
 </template>
 
 <script setup lang="ts">
+import SubscriptionTokenUsage from "@/components/common/SubscriptionTokenUsage.vue"
+import { hasSubscriptionTokenLimits, subscriptionTokenUsageRows } from "@/utils/subscriptionTokenQuota"
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
@@ -215,6 +218,7 @@ function getMaxUsagePercentage(sub: UserSubscription): number {
   if (sub.group?.monthly_limit_usd) {
     percentages.push(((sub.monthly_usage_usd || 0) / sub.group.monthly_limit_usd) * 100)
   }
+  percentages.push(...subscriptionTokenUsageRows(sub).map(row => row.percentage))
   return percentages.length > 0 ? Math.max(...percentages) : 0
 }
 
@@ -222,7 +226,7 @@ function isUnlimited(sub: UserSubscription): boolean {
   return (
     !sub.group?.daily_limit_usd &&
     !sub.group?.weekly_limit_usd &&
-    !sub.group?.monthly_limit_usd
+    !sub.group?.monthly_limit_usd && !hasSubscriptionTokenLimits(sub.group)
   )
 }
 

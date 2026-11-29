@@ -45,6 +45,12 @@ type UserSubscription struct {
 	WeeklyWindowStart *time.Time `json:"weekly_window_start,omitempty"`
 	// MonthlyWindowStart holds the value of the "monthly_window_start" field.
 	MonthlyWindowStart *time.Time `json:"monthly_window_start,omitempty"`
+	// DailyTokenUsage holds the value of the "daily_token_usage" field.
+	DailyTokenUsage int64 `json:"daily_token_usage,omitempty"`
+	// WeeklyTokenUsage holds the value of the "weekly_token_usage" field.
+	WeeklyTokenUsage int64 `json:"weekly_token_usage,omitempty"`
+	// MonthlyTokenUsage holds the value of the "monthly_token_usage" field.
+	MonthlyTokenUsage int64 `json:"monthly_token_usage,omitempty"`
 	// DailyUsageUsd holds the value of the "daily_usage_usd" field.
 	DailyUsageUsd float64 `json:"daily_usage_usd,omitempty"`
 	// WeeklyUsageUsd holds the value of the "weekly_usage_usd" field.
@@ -127,7 +133,7 @@ func (*UserSubscription) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case usersubscription.FieldDailyUsageUsd, usersubscription.FieldWeeklyUsageUsd, usersubscription.FieldMonthlyUsageUsd:
 			values[i] = new(sql.NullFloat64)
-		case usersubscription.FieldID, usersubscription.FieldUserID, usersubscription.FieldGroupID, usersubscription.FieldBaseValidityDays, usersubscription.FieldSourcePlanID, usersubscription.FieldAssignedBy:
+		case usersubscription.FieldID, usersubscription.FieldUserID, usersubscription.FieldGroupID, usersubscription.FieldBaseValidityDays, usersubscription.FieldSourcePlanID, usersubscription.FieldDailyTokenUsage, usersubscription.FieldWeeklyTokenUsage, usersubscription.FieldMonthlyTokenUsage, usersubscription.FieldAssignedBy:
 			values[i] = new(sql.NullInt64)
 		case usersubscription.FieldStatus, usersubscription.FieldNotes:
 			values[i] = new(sql.NullString)
@@ -236,6 +242,24 @@ func (_m *UserSubscription) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.MonthlyWindowStart = new(time.Time)
 				*_m.MonthlyWindowStart = value.Time
+			}
+		case usersubscription.FieldDailyTokenUsage:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field daily_token_usage", values[i])
+			} else if value.Valid {
+				_m.DailyTokenUsage = value.Int64
+			}
+		case usersubscription.FieldWeeklyTokenUsage:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field weekly_token_usage", values[i])
+			} else if value.Valid {
+				_m.WeeklyTokenUsage = value.Int64
+			}
+		case usersubscription.FieldMonthlyTokenUsage:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field monthly_token_usage", values[i])
+			} else if value.Valid {
+				_m.MonthlyTokenUsage = value.Int64
 			}
 		case usersubscription.FieldDailyUsageUsd:
 			if value, ok := values[i].(*sql.NullFloat64); !ok {
@@ -379,6 +403,15 @@ func (_m *UserSubscription) String() string {
 		builder.WriteString("monthly_window_start=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("daily_token_usage=")
+	builder.WriteString(fmt.Sprintf("%v", _m.DailyTokenUsage))
+	builder.WriteString(", ")
+	builder.WriteString("weekly_token_usage=")
+	builder.WriteString(fmt.Sprintf("%v", _m.WeeklyTokenUsage))
+	builder.WriteString(", ")
+	builder.WriteString("monthly_token_usage=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MonthlyTokenUsage))
 	builder.WriteString(", ")
 	builder.WriteString("daily_usage_usd=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DailyUsageUsd))

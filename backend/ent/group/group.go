@@ -46,6 +46,12 @@ const (
 	FieldPlatform = "platform"
 	// FieldSubscriptionType holds the string denoting the subscription_type field in the database.
 	FieldSubscriptionType = "subscription_type"
+	// FieldDailyTokenLimit holds the string denoting the daily_token_limit field in the database.
+	FieldDailyTokenLimit = "daily_token_limit"
+	// FieldWeeklyTokenLimit holds the string denoting the weekly_token_limit field in the database.
+	FieldWeeklyTokenLimit = "weekly_token_limit"
+	// FieldMonthlyTokenLimit holds the string denoting the monthly_token_limit field in the database.
+	FieldMonthlyTokenLimit = "monthly_token_limit"
 	// FieldDailyLimitUsd holds the string denoting the daily_limit_usd field in the database.
 	FieldDailyLimitUsd = "daily_limit_usd"
 	// FieldWeeklyLimitUsd holds the string denoting the weekly_limit_usd field in the database.
@@ -240,6 +246,9 @@ var Columns = []string{
 	FieldDuplicateOperationID,
 	FieldPlatform,
 	FieldSubscriptionType,
+	FieldDailyTokenLimit,
+	FieldWeeklyTokenLimit,
+	FieldMonthlyTokenLimit,
 	FieldDailyLimitUsd,
 	FieldWeeklyLimitUsd,
 	FieldMonthlyLimitUsd,
@@ -359,6 +368,12 @@ var (
 	DefaultSubscriptionType string
 	// SubscriptionTypeValidator is a validator for the "subscription_type" field. It is called by the builders before save.
 	SubscriptionTypeValidator func(string) error
+	// DailyTokenLimitValidator is a validator for the "daily_token_limit" field. It is called by the builders before save.
+	DailyTokenLimitValidator func(int64) error
+	// WeeklyTokenLimitValidator is a validator for the "weekly_token_limit" field. It is called by the builders before save.
+	WeeklyTokenLimitValidator func(int64) error
+	// MonthlyTokenLimitValidator is a validator for the "monthly_token_limit" field. It is called by the builders before save.
+	MonthlyTokenLimitValidator func(int64) error
 	// DefaultDefaultValidityDays holds the default value on creation for the "default_validity_days" field.
 	DefaultDefaultValidityDays int
 	// DefaultAllowImageGeneration holds the default value on creation for the "allow_image_generation" field.
@@ -524,6 +539,21 @@ func ByPlatform(opts ...sql.OrderTermOption) OrderOption {
 // BySubscriptionType orders the results by the subscription_type field.
 func BySubscriptionType(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSubscriptionType, opts...).ToFunc()
+}
+
+// ByDailyTokenLimit orders the results by the daily_token_limit field.
+func ByDailyTokenLimit(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDailyTokenLimit, opts...).ToFunc()
+}
+
+// ByWeeklyTokenLimit orders the results by the weekly_token_limit field.
+func ByWeeklyTokenLimit(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWeeklyTokenLimit, opts...).ToFunc()
+}
+
+// ByMonthlyTokenLimit orders the results by the monthly_token_limit field.
+func ByMonthlyTokenLimit(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMonthlyTokenLimit, opts...).ToFunc()
 }
 
 // ByDailyLimitUsd orders the results by the daily_limit_usd field.

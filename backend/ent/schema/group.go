@@ -82,6 +82,9 @@ func (Group) Fields() []ent.Field {
 		field.String("subscription_type").
 			MaxLen(20).
 			Default(domain.SubscriptionTypeStandard),
+		field.Int64("daily_token_limit").Optional().Nillable().NonNegative(),
+		field.Int64("weekly_token_limit").Optional().Nillable().NonNegative(),
+		field.Int64("monthly_token_limit").Optional().Nillable().NonNegative(),
 		field.Float("daily_limit_usd").
 			Optional().
 			Nillable().

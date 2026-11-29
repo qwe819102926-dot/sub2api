@@ -247,7 +247,8 @@
 
           <template #cell-usage="{ row }">
             <div class="subscription-usage space-y-2">
-              <!-- Daily Usage -->
+              <SubscriptionTokenUsage :subscription="row" />
+            <!-- Daily Usage -->
               <div v-if="row.group?.daily_limit_usd" class="usage-row">
                 <div class="flex items-center gap-2">
                   <span class="usage-label">{{ t('admin.subscriptions.daily') }}</span>
@@ -363,7 +364,7 @@
                 v-if="
                   !row.group?.daily_limit_usd &&
                   !row.group?.weekly_limit_usd &&
-                  !row.group?.monthly_limit_usd
+                  !row.group?.monthly_limit_usd && !hasSubscriptionTokenLimits(row.group)
                 "
                 class="flex items-center gap-2 rounded-lg bg-gradient-to-r from-emerald-50 to-teal-50 px-3 py-2 dark:from-emerald-900/20 dark:to-teal-900/20"
               >
@@ -840,6 +841,8 @@
 </template>
 
 <script setup lang="ts">
+import SubscriptionTokenUsage from "@/components/common/SubscriptionTokenUsage.vue"
+import { hasSubscriptionTokenLimits } from "@/utils/subscriptionTokenQuota"
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

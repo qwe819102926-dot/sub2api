@@ -83,8 +83,11 @@ type PlanGroupInfo struct {
 	PeakEnd            string   `json:"peak_end"`
 	PeakRateMultiplier float64  `json:"peak_rate_multiplier"`
 	DailyLimitUSD      *float64 `json:"daily_limit_usd"`
+	DailyTokenLimit    *int64   `json:"daily_token_limit"`
 	WeeklyLimitUSD     *float64 `json:"weekly_limit_usd"`
+	WeeklyTokenLimit   *int64   `json:"weekly_token_limit"`
 	MonthlyLimitUSD    *float64 `json:"monthly_limit_usd"`
+	MonthlyTokenLimit  *int64   `json:"monthly_token_limit"`
 	ModelScopes        []string `json:"supported_model_scopes"`
 }
 
@@ -116,8 +119,11 @@ func (s *PaymentConfigService) GetGroupInfoMap(ctx context.Context, plans []*dbe
 			PeakEnd:            g.PeakEnd,
 			PeakRateMultiplier: g.PeakRateMultiplier,
 			DailyLimitUSD:      g.DailyLimitUsd,
+			DailyTokenLimit:    g.DailyTokenLimit,
 			WeeklyLimitUSD:     g.WeeklyLimitUsd,
+			WeeklyTokenLimit:   g.WeeklyTokenLimit,
 			MonthlyLimitUSD:    g.MonthlyLimitUsd,
+			MonthlyTokenLimit:  g.MonthlyTokenLimit,
 			ModelScopes:        g.SupportedModelScopes,
 		}
 	}

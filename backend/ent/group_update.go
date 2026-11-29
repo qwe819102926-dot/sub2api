@@ -237,6 +237,87 @@ func (_u *GroupUpdate) SetNillableSubscriptionType(v *string) *GroupUpdate {
 	return _u
 }
 
+// SetDailyTokenLimit sets the "daily_token_limit" field.
+func (_u *GroupUpdate) SetDailyTokenLimit(v int64) *GroupUpdate {
+	_u.mutation.ResetDailyTokenLimit()
+	_u.mutation.SetDailyTokenLimit(v)
+	return _u
+}
+
+// SetNillableDailyTokenLimit sets the "daily_token_limit" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableDailyTokenLimit(v *int64) *GroupUpdate {
+	if v != nil {
+		_u.SetDailyTokenLimit(*v)
+	}
+	return _u
+}
+
+// AddDailyTokenLimit adds value to the "daily_token_limit" field.
+func (_u *GroupUpdate) AddDailyTokenLimit(v int64) *GroupUpdate {
+	_u.mutation.AddDailyTokenLimit(v)
+	return _u
+}
+
+// ClearDailyTokenLimit clears the value of the "daily_token_limit" field.
+func (_u *GroupUpdate) ClearDailyTokenLimit() *GroupUpdate {
+	_u.mutation.ClearDailyTokenLimit()
+	return _u
+}
+
+// SetWeeklyTokenLimit sets the "weekly_token_limit" field.
+func (_u *GroupUpdate) SetWeeklyTokenLimit(v int64) *GroupUpdate {
+	_u.mutation.ResetWeeklyTokenLimit()
+	_u.mutation.SetWeeklyTokenLimit(v)
+	return _u
+}
+
+// SetNillableWeeklyTokenLimit sets the "weekly_token_limit" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableWeeklyTokenLimit(v *int64) *GroupUpdate {
+	if v != nil {
+		_u.SetWeeklyTokenLimit(*v)
+	}
+	return _u
+}
+
+// AddWeeklyTokenLimit adds value to the "weekly_token_limit" field.
+func (_u *GroupUpdate) AddWeeklyTokenLimit(v int64) *GroupUpdate {
+	_u.mutation.AddWeeklyTokenLimit(v)
+	return _u
+}
+
+// ClearWeeklyTokenLimit clears the value of the "weekly_token_limit" field.
+func (_u *GroupUpdate) ClearWeeklyTokenLimit() *GroupUpdate {
+	_u.mutation.ClearWeeklyTokenLimit()
+	return _u
+}
+
+// SetMonthlyTokenLimit sets the "monthly_token_limit" field.
+func (_u *GroupUpdate) SetMonthlyTokenLimit(v int64) *GroupUpdate {
+	_u.mutation.ResetMonthlyTokenLimit()
+	_u.mutation.SetMonthlyTokenLimit(v)
+	return _u
+}
+
+// SetNillableMonthlyTokenLimit sets the "monthly_token_limit" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableMonthlyTokenLimit(v *int64) *GroupUpdate {
+	if v != nil {
+		_u.SetMonthlyTokenLimit(*v)
+	}
+	return _u
+}
+
+// AddMonthlyTokenLimit adds value to the "monthly_token_limit" field.
+func (_u *GroupUpdate) AddMonthlyTokenLimit(v int64) *GroupUpdate {
+	_u.mutation.AddMonthlyTokenLimit(v)
+	return _u
+}
+
+// ClearMonthlyTokenLimit clears the value of the "monthly_token_limit" field.
+func (_u *GroupUpdate) ClearMonthlyTokenLimit() *GroupUpdate {
+	_u.mutation.ClearMonthlyTokenLimit()
+	return _u
+}
+
 // SetDailyLimitUsd sets the "daily_limit_usd" field.
 func (_u *GroupUpdate) SetDailyLimitUsd(v float64) *GroupUpdate {
 	_u.mutation.ResetDailyLimitUsd()
@@ -1534,6 +1615,21 @@ func (_u *GroupUpdate) check() error {
 			return &ValidationError{Name: "subscription_type", err: fmt.Errorf(`ent: validator failed for field "Group.subscription_type": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.DailyTokenLimit(); ok {
+		if err := group.DailyTokenLimitValidator(v); err != nil {
+			return &ValidationError{Name: "daily_token_limit", err: fmt.Errorf(`ent: validator failed for field "Group.daily_token_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.WeeklyTokenLimit(); ok {
+		if err := group.WeeklyTokenLimitValidator(v); err != nil {
+			return &ValidationError{Name: "weekly_token_limit", err: fmt.Errorf(`ent: validator failed for field "Group.weekly_token_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MonthlyTokenLimit(); ok {
+		if err := group.MonthlyTokenLimitValidator(v); err != nil {
+			return &ValidationError{Name: "monthly_token_limit", err: fmt.Errorf(`ent: validator failed for field "Group.monthly_token_limit": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.SearchPricePer1k(); ok {
 		if err := group.SearchPricePer1kValidator(v); err != nil {
 			return &ValidationError{Name: "search_price_per_1k", err: fmt.Errorf(`ent: validator failed for field "Group.search_price_per_1k": %w`, err)}
@@ -1642,6 +1738,33 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.SubscriptionType(); ok {
 		_spec.SetField(group.FieldSubscriptionType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DailyTokenLimit(); ok {
+		_spec.SetField(group.FieldDailyTokenLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedDailyTokenLimit(); ok {
+		_spec.AddField(group.FieldDailyTokenLimit, field.TypeInt64, value)
+	}
+	if _u.mutation.DailyTokenLimitCleared() {
+		_spec.ClearField(group.FieldDailyTokenLimit, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.WeeklyTokenLimit(); ok {
+		_spec.SetField(group.FieldWeeklyTokenLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedWeeklyTokenLimit(); ok {
+		_spec.AddField(group.FieldWeeklyTokenLimit, field.TypeInt64, value)
+	}
+	if _u.mutation.WeeklyTokenLimitCleared() {
+		_spec.ClearField(group.FieldWeeklyTokenLimit, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.MonthlyTokenLimit(); ok {
+		_spec.SetField(group.FieldMonthlyTokenLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMonthlyTokenLimit(); ok {
+		_spec.AddField(group.FieldMonthlyTokenLimit, field.TypeInt64, value)
+	}
+	if _u.mutation.MonthlyTokenLimitCleared() {
+		_spec.ClearField(group.FieldMonthlyTokenLimit, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.DailyLimitUsd(); ok {
 		_spec.SetField(group.FieldDailyLimitUsd, field.TypeFloat64, value)
@@ -2460,6 +2583,87 @@ func (_u *GroupUpdateOne) SetNillableSubscriptionType(v *string) *GroupUpdateOne
 	if v != nil {
 		_u.SetSubscriptionType(*v)
 	}
+	return _u
+}
+
+// SetDailyTokenLimit sets the "daily_token_limit" field.
+func (_u *GroupUpdateOne) SetDailyTokenLimit(v int64) *GroupUpdateOne {
+	_u.mutation.ResetDailyTokenLimit()
+	_u.mutation.SetDailyTokenLimit(v)
+	return _u
+}
+
+// SetNillableDailyTokenLimit sets the "daily_token_limit" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableDailyTokenLimit(v *int64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetDailyTokenLimit(*v)
+	}
+	return _u
+}
+
+// AddDailyTokenLimit adds value to the "daily_token_limit" field.
+func (_u *GroupUpdateOne) AddDailyTokenLimit(v int64) *GroupUpdateOne {
+	_u.mutation.AddDailyTokenLimit(v)
+	return _u
+}
+
+// ClearDailyTokenLimit clears the value of the "daily_token_limit" field.
+func (_u *GroupUpdateOne) ClearDailyTokenLimit() *GroupUpdateOne {
+	_u.mutation.ClearDailyTokenLimit()
+	return _u
+}
+
+// SetWeeklyTokenLimit sets the "weekly_token_limit" field.
+func (_u *GroupUpdateOne) SetWeeklyTokenLimit(v int64) *GroupUpdateOne {
+	_u.mutation.ResetWeeklyTokenLimit()
+	_u.mutation.SetWeeklyTokenLimit(v)
+	return _u
+}
+
+// SetNillableWeeklyTokenLimit sets the "weekly_token_limit" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableWeeklyTokenLimit(v *int64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetWeeklyTokenLimit(*v)
+	}
+	return _u
+}
+
+// AddWeeklyTokenLimit adds value to the "weekly_token_limit" field.
+func (_u *GroupUpdateOne) AddWeeklyTokenLimit(v int64) *GroupUpdateOne {
+	_u.mutation.AddWeeklyTokenLimit(v)
+	return _u
+}
+
+// ClearWeeklyTokenLimit clears the value of the "weekly_token_limit" field.
+func (_u *GroupUpdateOne) ClearWeeklyTokenLimit() *GroupUpdateOne {
+	_u.mutation.ClearWeeklyTokenLimit()
+	return _u
+}
+
+// SetMonthlyTokenLimit sets the "monthly_token_limit" field.
+func (_u *GroupUpdateOne) SetMonthlyTokenLimit(v int64) *GroupUpdateOne {
+	_u.mutation.ResetMonthlyTokenLimit()
+	_u.mutation.SetMonthlyTokenLimit(v)
+	return _u
+}
+
+// SetNillableMonthlyTokenLimit sets the "monthly_token_limit" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableMonthlyTokenLimit(v *int64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetMonthlyTokenLimit(*v)
+	}
+	return _u
+}
+
+// AddMonthlyTokenLimit adds value to the "monthly_token_limit" field.
+func (_u *GroupUpdateOne) AddMonthlyTokenLimit(v int64) *GroupUpdateOne {
+	_u.mutation.AddMonthlyTokenLimit(v)
+	return _u
+}
+
+// ClearMonthlyTokenLimit clears the value of the "monthly_token_limit" field.
+func (_u *GroupUpdateOne) ClearMonthlyTokenLimit() *GroupUpdateOne {
+	_u.mutation.ClearMonthlyTokenLimit()
 	return _u
 }
 
@@ -3773,6 +3977,21 @@ func (_u *GroupUpdateOne) check() error {
 			return &ValidationError{Name: "subscription_type", err: fmt.Errorf(`ent: validator failed for field "Group.subscription_type": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.DailyTokenLimit(); ok {
+		if err := group.DailyTokenLimitValidator(v); err != nil {
+			return &ValidationError{Name: "daily_token_limit", err: fmt.Errorf(`ent: validator failed for field "Group.daily_token_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.WeeklyTokenLimit(); ok {
+		if err := group.WeeklyTokenLimitValidator(v); err != nil {
+			return &ValidationError{Name: "weekly_token_limit", err: fmt.Errorf(`ent: validator failed for field "Group.weekly_token_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MonthlyTokenLimit(); ok {
+		if err := group.MonthlyTokenLimitValidator(v); err != nil {
+			return &ValidationError{Name: "monthly_token_limit", err: fmt.Errorf(`ent: validator failed for field "Group.monthly_token_limit": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.SearchPricePer1k(); ok {
 		if err := group.SearchPricePer1kValidator(v); err != nil {
 			return &ValidationError{Name: "search_price_per_1k", err: fmt.Errorf(`ent: validator failed for field "Group.search_price_per_1k": %w`, err)}
@@ -3898,6 +4117,33 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.SubscriptionType(); ok {
 		_spec.SetField(group.FieldSubscriptionType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DailyTokenLimit(); ok {
+		_spec.SetField(group.FieldDailyTokenLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedDailyTokenLimit(); ok {
+		_spec.AddField(group.FieldDailyTokenLimit, field.TypeInt64, value)
+	}
+	if _u.mutation.DailyTokenLimitCleared() {
+		_spec.ClearField(group.FieldDailyTokenLimit, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.WeeklyTokenLimit(); ok {
+		_spec.SetField(group.FieldWeeklyTokenLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedWeeklyTokenLimit(); ok {
+		_spec.AddField(group.FieldWeeklyTokenLimit, field.TypeInt64, value)
+	}
+	if _u.mutation.WeeklyTokenLimitCleared() {
+		_spec.ClearField(group.FieldWeeklyTokenLimit, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.MonthlyTokenLimit(); ok {
+		_spec.SetField(group.FieldMonthlyTokenLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMonthlyTokenLimit(); ok {
+		_spec.AddField(group.FieldMonthlyTokenLimit, field.TypeInt64, value)
+	}
+	if _u.mutation.MonthlyTokenLimitCleared() {
+		_spec.ClearField(group.FieldMonthlyTokenLimit, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.DailyLimitUsd(); ok {
 		_spec.SetField(group.FieldDailyLimitUsd, field.TypeFloat64, value)

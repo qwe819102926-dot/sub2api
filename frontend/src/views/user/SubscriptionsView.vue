@@ -227,12 +227,13 @@
               </p>
             </div>
 
+            <SubscriptionTokenUsage :subscription="subscription" />
             <!-- No limits configured - Unlimited badge -->
             <div
               v-if="
                 !subscription.group?.daily_limit_usd &&
                 !subscription.group?.weekly_limit_usd &&
-                !subscription.group?.monthly_limit_usd
+                !subscription.group?.monthly_limit_usd && !hasSubscriptionTokenLimits(subscription.group)
               "
               class="flex items-center justify-center rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 py-6 dark:from-emerald-900/20 dark:to-teal-900/20"
             >
@@ -256,6 +257,8 @@
 </template>
 
 <script setup lang="ts">
+import SubscriptionTokenUsage from "@/components/common/SubscriptionTokenUsage.vue"
+import { hasSubscriptionTokenLimits } from "@/utils/subscriptionTokenQuota"
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'

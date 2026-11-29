@@ -1768,6 +1768,12 @@ func (h *GatewayHandler) usageUnrestricted(c *gin.Context, ctx context.Context, 
 			remaining := h.calculateSubscriptionRemaining(apiKey.Group, subscription)
 			resp["remaining"] = remaining
 			resp["subscription"] = gin.H{
+				"daily_token_usage":   subscription.DailyTokenUsage,
+				"weekly_token_usage":  subscription.WeeklyTokenUsage,
+				"monthly_token_usage": subscription.MonthlyTokenUsage,
+				"daily_token_limit":   apiKey.Group.DailyTokenLimit,
+				"weekly_token_limit":  apiKey.Group.WeeklyTokenLimit,
+				"monthly_token_limit": apiKey.Group.MonthlyTokenLimit,
 				"daily_usage_usd":     subscription.DailyUsageUSD,
 				"weekly_usage_usd":    subscription.WeeklyUsageUSD,
 				"monthly_usage_usd":   subscription.MonthlyUsageUSD,

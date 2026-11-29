@@ -316,6 +316,9 @@ func validateGroupUserConcurrencyLimit(limit int) error {
 }
 
 func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupInput) (*Group, error) {
+	if err := validateSubscriptionTokenLimits(input.DailyTokenLimit, input.WeeklyTokenLimit, input.MonthlyTokenLimit); err != nil {
+		return nil, err
+	}
 	if err := validateGroupUserConcurrencyLimit(input.UserConcurrencyLimit); err != nil {
 		return nil, err
 	}
@@ -353,8 +356,11 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 
 	// 限额字段：nil/负数 表示"无限制"，0 表示"不允许用量"，正数表示具体限额
 	dailyLimit := normalizeLimit(input.DailyLimitUSD)
+	dailyTokenLimit := normalizeTokenLimit(input.DailyTokenLimit)
 	weeklyLimit := normalizeLimit(input.WeeklyLimitUSD)
+	weeklyTokenLimit := normalizeTokenLimit(input.WeeklyTokenLimit)
 	monthlyLimit := normalizeLimit(input.MonthlyLimitUSD)
+	monthlyTokenLimit := normalizeTokenLimit(input.MonthlyTokenLimit)
 
 	// 图片价格：负数表示清除（使用默认价格），0 保留（表示免费）
 	imagePrice1K := normalizePrice(input.ImagePrice1K)
@@ -499,8 +505,11 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		Status:                          StatusActive,
 		SubscriptionType:                subscriptionType,
 		DailyLimitUSD:                   dailyLimit,
+		DailyTokenLimit:                 dailyTokenLimit,
 		WeeklyLimitUSD:                  weeklyLimit,
+		WeeklyTokenLimit:                weeklyTokenLimit,
 		MonthlyLimitUSD:                 monthlyLimit,
+		MonthlyTokenLimit:               monthlyTokenLimit,
 		LongContextPricingEnabled:       input.LongContextPricingEnabled,
 		ModelPricing:                    modelPricing,
 		AllowImageGeneration:            allowImageGeneration,
@@ -682,6 +691,9 @@ func (s *adminServiceImpl) validateFallbackGroupOnInvalidRequest(ctx context.Con
 }
 
 func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *UpdateGroupInput) (*Group, error) {
+	if err := validateSubscriptionTokenLimits(input.DailyTokenLimit, input.WeeklyTokenLimit, input.MonthlyTokenLimit); err != nil {
+		return nil, err
+	}
 	group, err := s.groupRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -730,11 +742,20 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if input.DailyLimitUSD != nil {
 		group.DailyLimitUSD = normalizeLimit(input.DailyLimitUSD)
 	}
+	if input.DailyTokenLimit != nil {
+		group.DailyTokenLimit = normalizeTokenLimit(input.DailyTokenLimit)
+	}
 	if input.WeeklyLimitUSD != nil {
 		group.WeeklyLimitUSD = normalizeLimit(input.WeeklyLimitUSD)
 	}
+	if input.WeeklyTokenLimit != nil {
+		group.WeeklyTokenLimit = normalizeTokenLimit(input.WeeklyTokenLimit)
+	}
 	if input.MonthlyLimitUSD != nil {
 		group.MonthlyLimitUSD = normalizeLimit(input.MonthlyLimitUSD)
+	}
+	if input.MonthlyTokenLimit != nil {
+		group.MonthlyTokenLimit = normalizeTokenLimit(input.MonthlyTokenLimit)
 	}
 	// 图片生成计费配置：负数表示清除（使用默认价格）
 	if input.AllowImageGeneration != nil {

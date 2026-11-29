@@ -173,7 +173,7 @@ func (userSubRepoNoop) ResetWeeklyUsage(context.Context, int64, *time.Time, time
 func (userSubRepoNoop) ResetMonthlyUsage(context.Context, int64, *time.Time, time.Time) error {
 	panic("unexpected ResetMonthlyUsage call")
 }
-func (userSubRepoNoop) IncrementUsage(context.Context, int64, float64) error {
+func (userSubRepoNoop) IncrementUsage(context.Context, int64, float64, ...int64) error {
 	panic("unexpected IncrementUsage call")
 }
 func (userSubRepoNoop) BatchUpdateExpiredStatus(context.Context) (int64, error) {
