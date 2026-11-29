@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/payment"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/Wei-Shaw/sub2api/migrations"
 	"github.com/stretchr/testify/require"
@@ -76,6 +77,8 @@ func TestBonusBalanceAudit_RecordsActualWalletUnitsAndActivitySources(t *testing
 		_, _ = client.ExecContext(ctx, `DELETE FROM signup_promotions WHERE user_id=$1`, u.ID)
 		_, _ = client.ExecContext(ctx, `DELETE FROM users WHERE id=$1`, u.ID)
 	}()
+	cleanupRecharge := seedBonusAuditCheckinRecharge(t, ctx, u)
+	defer cleanupRecharge()
 	users := NewUserRepository(client, integrationDB).(service.BonusBalanceStore)
 	_, err := users.AdjustBonusBalance(ctx, u.ID, 10)
 	require.NoError(t, err)
@@ -148,6 +151,8 @@ func TestBonusBalanceAudit_NewPeriodCheckinIsIdempotent(t *testing.T) {
 	client := integrationEntClient
 	u := mustCreateUser(t, client, &service.User{Email: fmt.Sprintf("new-bonus-checkin-%d@example.com", time.Now().UnixNano()), PasswordHash: "hash", Role: service.RoleUser, Status: service.StatusActive, Concurrency: 1})
 	defer func() { _, _ = client.ExecContext(ctx, `DELETE FROM users WHERE id=$1`, u.ID) }()
+	cleanupRecharge := seedBonusAuditCheckinRecharge(t, ctx, u)
+	defer cleanupRecharge()
 	payments := service.NewPaymentService(client, nil, nil, nil, nil, nil, nil, nil, nil)
 	first, err := payments.ClaimDailyCheckin(ctx, u.ID)
 	require.NoError(t, err)
@@ -162,4 +167,25 @@ func TestBonusBalanceAudit_NewPeriodCheckinIsIdempotent(t *testing.T) {
 	require.EqualValues(t, 1, report.Total)
 	require.Len(t, report.Sources, 1)
 	require.Equal(t, report.Sources[0].Amount, report.Summary.Issued)
+}
+
+// These audit tests exercise check-in credits rather than payment fulfilment.
+// Seed the completed CNY order required by the current eligibility policy.
+func seedBonusAuditCheckinRecharge(t *testing.T, ctx context.Context, user *service.User) func() {
+	t.Helper()
+	paidAt := time.Now().Add(-time.Minute)
+	tradeNo := fmt.Sprintf("bonus-audit-checkin-%d", user.ID)
+	order, err := integrationEntClient.PaymentOrder.Create().
+		SetUserID(user.ID).SetUserEmail(user.Email).SetUserName("bonus-audit").
+		SetAmount(9.90).SetPayAmount(9.90).SetRechargeCode(tradeNo).
+		SetPaymentType(payment.TypeAlipay).SetPaymentTradeNo(tradeNo).
+		SetOrderType(payment.OrderTypeBalance).SetStatus(payment.OrderStatusCompleted).
+		SetProviderSnapshot(map[string]any{"currency": payment.DefaultPaymentCurrency}).
+		SetPaidAt(paidAt).SetCompletedAt(paidAt).
+		SetClientIP("127.0.0.1").SetSrcHost("example.com").
+		SetExpiresAt(time.Now().Add(time.Hour)).Save(ctx)
+	require.NoError(t, err)
+	return func() {
+		require.NoError(t, integrationEntClient.PaymentOrder.DeleteOneID(order.ID).Exec(ctx))
+	}
 }
