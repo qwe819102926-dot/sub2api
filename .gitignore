@@ -144,6 +144,7 @@ docs/*
 !docs/channel-monitor-v2-safe-defaults.md
 !docs/registration-abuse-protection.md
 !docs/subscription-token-quotas.md
+!docs/recharge-subscription-campaigns.md
 !docs/legal/
 !docs/legal/*.md
 !docs/screenshots/

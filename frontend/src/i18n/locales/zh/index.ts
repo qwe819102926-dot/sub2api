@@ -1,4 +1,5 @@
 import schedulingDiagnostics from './schedulingDiagnostics'
+import rechargeSubscription from './rechargeSubscription'
 import registrationIPMonitor from './registrationIPMonitor'
 import inviteRewards from './inviteRewards'
 import bonusBalanceAdmin from './bonusBalanceAdmin'
@@ -12,6 +13,7 @@ import misc from './misc'
 import imageGeneration from './imageGeneration'
 
 export default {
+  ...rechargeSubscription,
   ...schedulingDiagnostics,
   ...registrationIPMonitor,
   ...inviteRewards,

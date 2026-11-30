@@ -93,6 +93,7 @@ describe('AdminPaymentPlansView', () => {
           GroupBadge: true,
           Icon: true,
           PlanEditDialog: true,
+          RechargeSubscriptionRewardAdmin: true,
         },
       },
     })

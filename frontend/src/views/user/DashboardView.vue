@@ -6,6 +6,7 @@
         <DashboardContactQr />
         <UserDashboardStats :stats="stats" :balance="user?.balance || 0" :bonus-balance="bonusBalance" :is-simple="authStore.isSimpleMode" />
         <RewardCampaignCard @claimed="loadStats" />
+        <RechargeSubscriptionRewardCard />
         <UserDashboardCharts v-model:startDate="startDate" v-model:endDate="endDate" v-model:granularity="granularity" :loading="loadingCharts" :trend="trendData" :models="modelStats" @dateRangeChange="loadCharts" @granularityChange="loadCharts" @refresh="refreshAll" />
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div class="lg:col-span-2"><UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" /></div>
@@ -29,6 +30,7 @@ import { paymentAPI } from '@/api/payment'
 import { formatDateLocalInput } from '@/utils/format'
 import RechargeLotteryCard from '@/components/payment/RechargeLotteryCard.vue'
 import RewardCampaignCard from '@/components/payment/RewardCampaignCard.vue'
+import RechargeSubscriptionRewardCard from '@/components/payment/RechargeSubscriptionRewardCard.vue'
 
 const showLottery = ref(false)
 const route = useRoute()

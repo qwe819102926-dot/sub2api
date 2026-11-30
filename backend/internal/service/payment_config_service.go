@@ -89,10 +89,11 @@ type PaymentConfig struct {
 	// Force Alipay mobile users to use QR code instead of mobile redirect
 	AlipayForceQRCode bool `json:"alipay_force_qrcode"`
 	// Use Alipay face-to-face precreate and an app deep link on mobile clients.
-	AlipayMobilePrecreateDeepLink bool                  `json:"alipay_mobile_precreate_deep_link"`
-	RechargeLottery               RechargeLotteryConfig `json:"recharge_lottery"`
-	RechargeBonus                 TieredRewardConfig    `json:"recharge_bonus"`
-	ConsumptionReward             TieredRewardConfig    `json:"consumption_reward"`
+	AlipayMobilePrecreateDeepLink      bool                  `json:"alipay_mobile_precreate_deep_link"`
+	RechargeLottery                    RechargeLotteryConfig `json:"recharge_lottery"`
+	RechargeBonus                      TieredRewardConfig    `json:"recharge_bonus"`
+	ConsumptionReward                  TieredRewardConfig    `json:"consumption_reward"`
+	RechargeSubscriptionRewardsEnabled bool                  `json:"recharge_subscription_rewards_enabled"`
 }
 
 // RechargeLotteryPrize is a balance prize with its configured chance in percent.
@@ -275,6 +276,7 @@ func (s *PaymentConfigService) GetPaymentConfig(ctx context.Context) (*PaymentCo
 		SettingRechargeLotteryEnabled, SettingRechargeLotteryThreshold, SettingRechargeLotteryPrizes,
 		SettingRechargeBonusEnabled, SettingRechargeBonusTiers,
 		SettingConsumptionRewardEnabled, SettingConsumptionRewardTiers,
+		SettingRechargeSubscriptionRewardsEnabled,
 		SettingBonusBalanceConsumptionRate,
 		SettingPaymentVisibleMethodAlipayEnabled, SettingPaymentVisibleMethodAlipaySource,
 		SettingPaymentVisibleMethodWxpayEnabled, SettingPaymentVisibleMethodWxpaySource,
@@ -330,6 +332,7 @@ func (s *PaymentConfigService) parsePaymentConfig(vals map[string]string) *Payme
 	_ = json.Unmarshal([]byte(vals[SettingRechargeLotteryPrizes]), &cfg.RechargeLottery.Prizes)
 	_ = json.Unmarshal([]byte(vals[SettingRechargeBonusTiers]), &cfg.RechargeBonus.Tiers)
 	_ = json.Unmarshal([]byte(vals[SettingConsumptionRewardTiers]), &cfg.ConsumptionReward.Tiers)
+	cfg.RechargeSubscriptionRewardsEnabled = vals[SettingRechargeSubscriptionRewardsEnabled] == "true"
 	cfg.AlipayMobilePrecreateDeepLink = pcEnvBoolOverride(
 		SettingAlipayMobilePrecreateDeepLink,
 		cfg.AlipayMobilePrecreateDeepLink,

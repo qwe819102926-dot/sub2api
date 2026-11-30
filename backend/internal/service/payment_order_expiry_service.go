@@ -17,7 +17,7 @@ const (
 	// that only one instance issues the upstream payment-provider calls per cycle.
 	paymentOrderExpiryLeaderLockKey = "payment:order:expiry:leader"
 	// paymentOrderExpiryLeaderLockTTL must exceed the combined reconcile + expiry
-	// timeouts (3 * expiryCheckTimeout) so the lock never expires mid-run.
+	// timeouts (4 * expiryCheckTimeout) so the lock never expires mid-run.
 	paymentOrderExpiryLeaderLockTTL = 3 * time.Minute
 )
 
@@ -111,6 +111,14 @@ func (s *PaymentOrderExpiryService) runOnce() {
 		slog.Warn("[PaymentOrderExpiry] failed to reconcile pending payment orders", "error", err)
 	} else if recovered > 0 {
 		slog.Info("[PaymentOrderExpiry] reconciled paid orders", "count", recovered)
+	}
+	rewardCtx, rewardCancel := context.WithTimeout(context.Background(), expiryCheckTimeout)
+	granted, rewardErr := s.paymentSvc.ReconcileRechargeSubscriptionRewards(rewardCtx)
+	rewardCancel()
+	if rewardErr != nil {
+		slog.Error("[RechargeSubscriptionReward] automatic recovery failed", "error", rewardErr)
+	} else if granted > 0 {
+		slog.Info("[RechargeSubscriptionReward] automatically granted subscriptions", "count", granted)
 	}
 
 	expireCtx, cancel := context.WithTimeout(context.Background(), expiryCheckTimeout)

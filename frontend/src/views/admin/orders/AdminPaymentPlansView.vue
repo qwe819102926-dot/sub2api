@@ -1,6 +1,7 @@
 <template>
   <AppLayout>
     <div class="space-y-4">
+      <RechargeSubscriptionRewardAdmin :groups="groups" :plans="plans" />
       <section v-if="bonusConsumptionRate !== null" class="rounded-lg border border-sky-200 bg-sky-50/50 p-5 shadow-sm dark:border-sky-900/50 dark:bg-dark-800">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -176,6 +177,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import RewardTierEditor from '@/components/payment/RewardTierEditor.vue'
+import RechargeSubscriptionRewardAdmin from '@/components/payment/RechargeSubscriptionRewardAdmin.vue'
 import PlanEditDialog from './PlanEditDialog.vue'
 import { currencySymbol } from '@/components/payment/currency'
 import { platformTextClass } from '@/utils/platformColors'

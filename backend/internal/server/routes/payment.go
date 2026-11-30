@@ -47,6 +47,7 @@ func RegisterPaymentRoutes(
 		authenticated.GET("/lottery", paymentHandler.GetRechargeLottery)
 		authenticated.POST("/lottery/draw", paymentHandler.DrawRechargeLottery)
 		authenticated.GET("/rewards", paymentHandler.GetRewardCampaigns)
+		authenticated.GET("/rewards/recharge-subscription", paymentHandler.GetRechargeSubscriptionRewards)
 		authenticated.POST("/rewards/consumption/claim", paymentHandler.ClaimConsumptionReward)
 		authenticated.GET("/checkin", paymentHandler.GetDailyCheckin)
 		authenticated.POST("/checkin", paymentHandler.ClaimDailyCheckin)
@@ -96,6 +97,9 @@ func RegisterPaymentRoutes(
 		// Config
 		adminGroup.GET("/config", adminPaymentHandler.GetConfig)
 		adminGroup.PUT("/config", adminPaymentHandler.UpdateConfig)
+		adminGroup.GET("/rewards/recharge-subscription", adminPaymentHandler.ListRechargeSubscriptionCampaigns)
+		adminGroup.PUT("/rewards/recharge-subscription", adminPaymentHandler.SaveRechargeSubscriptionCampaign)
+		adminGroup.GET("/rewards/recharge-subscription/:id/report", adminPaymentHandler.GetRechargeSubscriptionReport)
 
 		// Orders
 		adminOrders := adminGroup.Group("/orders")
