@@ -776,54 +776,99 @@ func decodeCachedAccount(val any) (*service.Account, error) {
 	return &account, nil
 }
 
+// writeAccountIDs keeps the existing bucket lifecycle and metadata projections.
+// Compare each bounded chunk against Redis before queuing writes; unchanged
+// accounts still participate in the snapshot, and read failures fall back to SET.
 func (c *schedulerCache) writeAccountIDs(ctx context.Context, accounts []service.Account) ([]int64, error) {
 	if len(accounts) == 0 {
 		return nil, nil
 	}
-
-	pipe := c.rdb.Pipeline()
+	type accountWrite struct {
+		id string
+		full, meta []byte
+	}
+	chunkSize := c.writeChunkSize
+	if chunkSize <= 0 {
+		chunkSize = defaultSchedulerSnapshotWriteChunkSize
+	}
+	writes := make([]accountWrite, 0, min(len(accounts), chunkSize))
 	accountIDs := make([]int64, 0, len(accounts))
-	pending := 0
 	flush := func() error {
-		if pending == 0 {
+		if len(writes) == 0 {
 			return nil
 		}
-		if _, err := pipe.Exec(ctx); err != nil {
-			return err
+		keys := make([]string, 0, len(writes)*2)
+		for _, write := range writes {
+			keys = append(keys, schedulerAccountKey(write.id), schedulerAccountMetaKey(write.id))
 		}
-		pipe = c.rdb.Pipeline()
-		pending = 0
+		previous, readErr := c.mgetChunked(ctx, keys)
+		if readErr == nil && len(previous) != len(keys) {
+			readErr = fmt.Errorf("scheduler cache returned %d payloads for %d keys", len(previous), len(keys))
+		}
+		if readErr != nil {
+			slog.Warn("scheduler cache falls back to unconditional account writes", "error", readErr)
+		}
+		pipe := c.rdb.Pipeline()
+		queued := false
+		effective := make(map[string]accountWrite, len(writes))
+		for i, write := range writes {
+			fullEqual, metaEqual := false, false
+			if prior, ok := effective[write.id]; ok {
+				fullEqual = string(prior.full) == string(write.full)
+				metaEqual = string(prior.meta) == string(write.meta)
+			} else if readErr == nil {
+				fullEqual = schedulerCachedPayloadEqual(previous[i*2], write.full)
+				metaEqual = schedulerCachedPayloadEqual(previous[i*2+1], write.meta)
+			}
+			if !fullEqual {
+				pipe.Set(ctx, keys[i*2], write.full, 0)
+				queued = true
+			}
+			if !metaEqual {
+				pipe.Set(ctx, keys[i*2+1], write.meta, 0)
+				queued = true
+			}
+			effective[write.id] = write
+		}
+		if queued {
+			if _, err := pipe.Exec(ctx); err != nil {
+				return err
+			}
+		}
+		clear(writes)
+		writes = writes[:0]
 		return nil
 	}
-
 	for _, account := range accounts {
 		fullPayload, metaPayload, err := marshalSchedulerCacheAccount(account)
 		if err != nil {
-			slog.Warn("scheduler cache skips account with unencodable payload",
-				"account_id", account.ID,
-				"error", err,
-			)
+			slog.Warn("scheduler cache skips account with unencodable payload", "account_id", account.ID, "error", err)
 			continue
 		}
-
-		id := strconv.FormatInt(account.ID, 10)
-		pipe.Set(ctx, schedulerAccountKey(id), fullPayload, 0)
-		pipe.Set(ctx, schedulerAccountMetaKey(id), metaPayload, 0)
-		// Keep the hot LastUsedAt side key untouched: a lagging snapshot rebuild
-		// must not overwrite a newer scheduler update.
+		writes = append(writes, accountWrite{id: strconv.FormatInt(account.ID, 10), full: fullPayload, meta: metaPayload})
+		// Preserve order and duplicates, and never overwrite the hot LastUsedAt side key.
 		accountIDs = append(accountIDs, account.ID)
-		pending++
-		if pending >= c.writeChunkSize {
+		if len(writes) >= chunkSize {
 			if err := flush(); err != nil {
 				return nil, err
 			}
 		}
 	}
-
 	if err := flush(); err != nil {
 		return nil, err
 	}
 	return accountIDs, nil
+}
+
+func schedulerCachedPayloadEqual(cached any, payload []byte) bool {
+	switch value := cached.(type) {
+	case string:
+		return value == string(payload)
+	case []byte:
+		return string(value) == string(payload)
+	default:
+		return false
+	}
 }
 
 func marshalSchedulerCacheAccount(account service.Account) ([]byte, []byte, error) {
