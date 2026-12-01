@@ -179,6 +179,28 @@ NETWORK="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}
 docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$ACTIVE_CONTAINER" > "$WORKDIR/green.env"
 chmod 600 "$WORKDIR/green.env"
 
+# Carry the explicitly configured group body limits into the new container.
+# The remainder of the application environment still comes from the active
+# container; do not source the host environment file as executable shell code.
+python3 - "$ENV_FILE" "$WORKDIR/green.env" <<'PY'
+from pathlib import Path
+import sys
+
+key = "GATEWAY_GROUP_BODY_LIMITS"
+override = None
+for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    name, separator, value = line.partition("=")
+    if separator and name.strip() == key:
+        override = value.strip()
+        if len(override) >= 2 and override[0] == override[-1] and override[0] in "\"'":
+            override = override[1:-1]
+if override is not None:
+    target = Path(sys.argv[2])
+    lines = [line for line in target.read_text(encoding="utf-8").splitlines() if not line.startswith(key + "=")]
+    lines.append(key + "=" + override)
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
+
 rollback() {
   status=$?
   trap - EXIT

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"compress/zlib"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -21,6 +22,25 @@ const (
 	// to prevent decompression bomb attacks.
 	maxDecompressedBodySize = 64 << 20
 )
+
+type requestBodyLimitKey struct{}
+
+// WithRequestBodyLimit bounds wire bytes, decompressed bytes and later JSON
+// normalization for this request. Nested limits can only become tighter.
+func WithRequestBodyLimit(req *http.Request, limit int64) *http.Request {
+	if current := requestBodyLimit(req); current > 0 && current < limit {
+		limit = current
+	}
+	return req.WithContext(context.WithValue(req.Context(), requestBodyLimitKey{}, limit))
+}
+
+func requestBodyLimit(req *http.Request) int64 {
+	if req == nil {
+		return 0
+	}
+	limit, _ := req.Context().Value(requestBodyLimitKey{}).(int64)
+	return limit
+}
 
 // PrereadBody 回填已读取完成的请求体：作为 io.ReadCloser 可被再次顺序消费
 // （multipart 流式解析），同时暴露 Bytes() 让 ReadRequestBodyWithPrealloc
@@ -68,7 +88,17 @@ func ReadRequestBodyWithPrealloc(req *http.Request) ([]byte, error) {
 		return nil, nil
 	}
 	if preread, ok := req.Body.(*PrereadBody); ok {
+		if limit := requestBodyLimit(req); limit > 0 && int64(len(preread.Bytes())) > limit {
+			return nil, &http.MaxBytesError{Limit: limit}
+		}
 		return preread.Bytes(), nil
+	}
+	limit := requestBodyLimit(req)
+	if limit > 0 {
+		if req.ContentLength > limit {
+			return nil, &http.MaxBytesError{Limit: limit}
+		}
+		req.Body = http.MaxBytesReader(nil, req.Body, limit)
 	}
 
 	capHint := requestBodyReadInitCap
@@ -94,7 +124,7 @@ func ReadRequestBodyWithPrealloc(req *http.Request) ([]byte, error) {
 		return raw, nil
 	}
 
-	decoded, err := decompressRequestBody(enc, raw)
+	decoded, err := decompressRequestBodyLimited(enc, raw, limit)
 	if err != nil {
 		return nil, fmt.Errorf("decode Content-Encoding %q: %w", enc, err)
 	}
@@ -109,6 +139,9 @@ func ReadRequestBodyWithPrealloc(req *http.Request) ([]byte, error) {
 // ReadLenientJSONRequestBodyWithPrealloc reads a request body and normalizes
 // JSON string control bytes before strict validation.
 func ReadLenientJSONRequestBodyWithPrealloc(req *http.Request, maxNormalizedBytes int64) ([]byte, error) {
+	if limit := requestBodyLimit(req); limit > 0 && (maxNormalizedBytes <= 0 || limit < maxNormalizedBytes) {
+		maxNormalizedBytes = limit
+	}
 	body, err := ReadRequestBodyWithPrealloc(req)
 	if err != nil {
 		return nil, err
@@ -116,7 +149,20 @@ func ReadLenientJSONRequestBodyWithPrealloc(req *http.Request, maxNormalizedByte
 	return NormalizeLenientJSONRequestBody(body, maxNormalizedBytes)
 }
 
-func decompressRequestBody(encoding string, raw []byte) ([]byte, error) {
+func decompressRequestBodyLimited(encoding string, raw []byte, limit int64) ([]byte, error) {
+	readDecoded := func(reader io.Reader) ([]byte, error) {
+		if limit <= 0 {
+			return io.ReadAll(io.LimitReader(reader, maxDecompressedBodySize))
+		}
+		if limit > maxDecompressedBodySize {
+			limit = maxDecompressedBodySize
+		}
+		body, err := io.ReadAll(io.LimitReader(reader, limit+1))
+		if err == nil && int64(len(body)) > limit {
+			return nil, &http.MaxBytesError{Limit: limit}
+		}
+		return body, err
+	}
 	switch encoding {
 	case "zstd":
 		dec, err := zstd.NewReader(bytes.NewReader(raw))
@@ -124,21 +170,21 @@ func decompressRequestBody(encoding string, raw []byte) ([]byte, error) {
 			return nil, err
 		}
 		defer dec.Close()
-		return io.ReadAll(io.LimitReader(dec, maxDecompressedBodySize))
+		return readDecoded(dec)
 	case "gzip", "x-gzip":
 		gr, err := gzip.NewReader(bytes.NewReader(raw))
 		if err != nil {
 			return nil, err
 		}
 		defer func() { _ = gr.Close() }()
-		return io.ReadAll(io.LimitReader(gr, maxDecompressedBodySize))
+		return readDecoded(gr)
 	case "deflate":
 		zr, err := zlib.NewReader(bytes.NewReader(raw))
 		if err != nil {
 			return nil, err
 		}
 		defer func() { _ = zr.Close() }()
-		return io.ReadAll(io.LimitReader(zr, maxDecompressedBodySize))
+		return readDecoded(zr)
 	default:
 		return nil, errors.New("unsupported Content-Encoding")
 	}
