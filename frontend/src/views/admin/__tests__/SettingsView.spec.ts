@@ -543,6 +543,7 @@ const baseSettingsResponse = {
   balance_low_notify_threshold: 0,
   balance_low_notify_recharge_url: "",
   subscription_expiry_notify_enabled: true,
+  subscription_quota_notify_enabled: true,
   balance_recharge_success_notify_enabled: false,
   subscription_purchase_success_notify_enabled: false,
   account_quota_notify_enabled: false,
@@ -2105,6 +2106,35 @@ describe("admin SettingsView platform quota matrix", () => {
     // 不管输入是什么，提交值应为 null（而非 "" 或 NaN）
     expect(quotas["anthropic"]?.["daily"]).toBe(null);
   });
+  it("loads and saves the subscription quota reminder independently", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      subscription_quota_notify_enabled: false,
+      subscription_expiry_notify_enabled: true,
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    const emailTab = wrapper.findAll("button").find(node => node.text().includes("admin.settings.tabs.email"));
+    await emailTab!.trigger("click");
+    await flushPromises();
+    const toggle = wrapper.get('[data-testid="subscription-quota-email-toggle"]');
+    expect((toggle.element as HTMLInputElement).checked).toBe(false);
+    await toggle.setValue(true);
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings.mock.calls.at(-1)![0]).toMatchObject({
+      subscription_quota_notify_enabled: true,
+      subscription_expiry_notify_enabled: true,
+    });
+    await toggle.setValue(false);
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings.mock.calls.at(-1)![0]).toMatchObject({
+      subscription_quota_notify_enabled: false,
+      subscription_expiry_notify_enabled: true,
+    });
+  });
+
   it("saves payment success email switches independently and defaults them off", async () => {
     const wrapper=mountView();await flushPromises();
     const emailTab=wrapper.findAll('button').find(node=>node.text().includes('admin.settings.tabs.email'));

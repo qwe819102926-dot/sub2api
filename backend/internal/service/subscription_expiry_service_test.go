@@ -177,13 +177,13 @@ func TestSubscriptionExpiryService_ExpiryReminderEnabledDefaultsToTrue(t *testin
 func TestSubscriptionExpiryService_ExpiryReminderDisabledSkipsSubscriptionScan(t *testing.T) {
 	repo := &subscriptionExpiryRepoStub{}
 	settingRepo := &subscriptionExpirySettingRepoStub{
-		values: map[string]string{SettingKeySubscriptionExpiryNotifyEnabled: "false"},
+		values: map[string]string{SettingKeySubscriptionExpiryNotifyEnabled: "false", SettingKeySubscriptionQuotaNotifyEnabled: "false"},
 	}
 	svc := NewSubscriptionExpiryService(repo, time.Minute)
 	svc.SetSettingRepository(settingRepo)
 	svc.SetNotificationEmailService(NewNotificationEmailService(settingRepo, nil))
 
-	svc.sendExpiryReminders(context.Background())
+	svc.sendReminders(context.Background())
 
 	require.Zero(t, repo.listCalls)
 }
@@ -213,8 +213,8 @@ func TestSubscriptionExpiryService_MissingSMTPSkipsReminderScanAndLogsOncePerInt
 		log.SetFlags(previousFlags)
 	})
 
-	svc.sendExpiryReminders(context.Background())
-	svc.sendExpiryReminders(context.Background())
+	svc.sendReminders(context.Background())
+	svc.sendReminders(context.Background())
 
 	require.Zero(t, repo.listCalls)
 	require.Equal(t, 1, bytes.Count(logs.Bytes(), []byte("SMTP is not configured")))
@@ -231,7 +231,7 @@ func TestSubscriptionExpiryService_SMTPConfigReadErrorSkipsReminderScan(t *testi
 	svc.SetSettingRepository(settingRepo)
 	svc.SetNotificationEmailService(NewNotificationEmailService(settingRepo, emailService))
 
-	svc.sendExpiryReminders(context.Background())
+	svc.sendReminders(context.Background())
 
 	require.Zero(t, repo.listCalls)
 }

@@ -353,6 +353,7 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		BalanceLowNotifyThreshold:                              settings.BalanceLowNotifyThreshold,
 		BalanceLowNotifyRechargeURL:                            settings.BalanceLowNotifyRechargeURL,
 		SubscriptionExpiryNotifyEnabled:                        settings.SubscriptionExpiryNotifyEnabled,
+		SubscriptionQuotaNotifyEnabled:                         settings.SubscriptionQuotaNotifyEnabled,
 		BalanceRechargeSuccessNotifyEnabled:                    settings.BalanceRechargeSuccessNotifyEnabled,
 		SubscriptionPurchaseSuccessNotifyEnabled:               settings.SubscriptionPurchaseSuccessNotifyEnabled,
 		AccountQuotaNotifyEnabled:                              settings.AccountQuotaNotifyEnabled,

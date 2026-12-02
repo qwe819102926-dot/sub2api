@@ -365,6 +365,11 @@ const eventDisplayMeta: Record<string, EventDisplayMeta> = {
     timing: "后台任务在订阅仍有效且距离到期剩余 7 天、3 天、1 天时各发送一次，可通过邮件设置中的开关关闭。",
     categoryLabel: "订阅",
   },
+  "subscription.quota_low": {
+    label: "订阅额度不足提醒",
+    timing: "每分钟检查一次，日、周或月额度剩余不超过 10% 时发送；金额和 Token 额度分别按周期去重，可在邮件设置中关闭或通过邮件退订。",
+    categoryLabel: "订阅",
+  },
   "balance.low": {
     label: "余额不足提醒",
     timing: "用户余额低于全局或个人配置的提醒阈值时发送。",
@@ -426,6 +431,11 @@ const eventDisplayMetaEn: Record<string, EventDisplayMeta> = {
   "subscription.expiry_reminder": {
     label: "Subscription Expiry Reminder",
     timing: "Sent by the background job when an active subscription has 7, 3, or 1 day remaining. It can be disabled in Email settings.",
+    categoryLabel: "Subscription",
+  },
+  "subscription.quota_low": {
+    label: "Low Subscription Quota Reminder",
+    timing: "Checked every minute. Sent at 10% or less remaining, once per daily, weekly, or monthly USD/token quota window. Can be disabled in Email settings or unsubscribed.",
     categoryLabel: "Subscription",
   },
   "balance.low": {

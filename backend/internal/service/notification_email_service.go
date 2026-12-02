@@ -25,6 +25,7 @@ const (
 	NotificationEmailEventNotificationEmailVerifyCode = "notification_email.verify_code"
 	NotificationEmailEventSubscriptionPurchaseSuccess = "subscription.purchase_success"
 	NotificationEmailEventSubscriptionExpiryReminder  = "subscription.expiry_reminder"
+	NotificationEmailEventSubscriptionQuotaLow        = "subscription.quota_low"
 	NotificationEmailEventBalanceLow                  = "balance.low"
 	NotificationEmailEventBalanceRechargeSuccess      = "balance.recharge_success"
 	NotificationEmailEventAccountQuotaAlert           = "account.quota_alert"
@@ -538,6 +539,17 @@ func (s *NotificationEmailService) sampleVariables(ctx context.Context, event, l
 	for key, value := range notificationEmailSampleVariables(locale) {
 		variables[key] = value
 	}
+	if event == NotificationEmailEventSubscriptionQuotaLow {
+		variables["quota_period"] = "Daily quota"
+		if locale == notificationEmailLocaleChinese {
+			variables["quota_period"] = "日额度"
+		}
+		variables["quota_used"] = "$90.0000"
+		variables["quota_limit"] = "$100.0000"
+		variables["quota_remaining"] = "$10.0000"
+		variables["remaining_percent"] = "10.0%"
+		variables["reset_time"] = "2026-12-03 00:00 CST"
+	}
 	variables["site_name"] = s.siteName(ctx)
 	if variables["unsubscribe_url"] == "" && info.Optional {
 		variables["unsubscribe_url"] = "https://example.com/unsubscribe"
@@ -1047,6 +1059,7 @@ var notificationEmailEventOrder = []string{
 	NotificationEmailEventNotificationEmailVerifyCode,
 	NotificationEmailEventSubscriptionPurchaseSuccess,
 	NotificationEmailEventSubscriptionExpiryReminder,
+	NotificationEmailEventSubscriptionQuotaLow,
 	NotificationEmailEventBalanceLow,
 	NotificationEmailEventBalanceRechargeSuccess,
 	NotificationEmailEventAccountQuotaAlert,
@@ -1097,6 +1110,14 @@ var notificationEmailEventDefinitions = map[string]NotificationEmailEventInfo{
 		Category:     "subscription",
 		Optional:     true,
 		Placeholders: append(append([]string{}, notificationEmailCommonPlaceholders...), "subscription_group", "expiry_time", "days_remaining", "unsubscribe_url"),
+	},
+	NotificationEmailEventSubscriptionQuotaLow: {
+		Event:        NotificationEmailEventSubscriptionQuotaLow,
+		Label:        "Low subscription quota reminder",
+		Description:  "Optional reminder when a daily, weekly, or monthly USD/token quota has 10% or less remaining, once per quota window.",
+		Category:     "subscription",
+		Optional:     true,
+		Placeholders: append(append([]string{}, notificationEmailCommonPlaceholders...), "subscription_group", "quota_period", "quota_used", "quota_limit", "quota_remaining", "remaining_percent", "reset_time", "unsubscribe_url"),
 	},
 	NotificationEmailEventBalanceLow: {
 		Event:        NotificationEmailEventBalanceLow,
@@ -1273,6 +1294,28 @@ var notificationEmailOfficialTemplates = map[string]map[string]notificationEmail
 <p>您的 <strong>{{subscription_group}}</strong> 订阅将在 <strong>{{days_remaining}}</strong> 天后到期。</p>
 <p>到期时间：<strong>{{expiry_time}}</strong></p>
 <p class="muted"><a href="{{unsubscribe_url}}">退订此类订阅提醒</a></p>`),
+		},
+	},
+	NotificationEmailEventSubscriptionQuotaLow: {
+		notificationEmailDefaultLocale: {
+			Subject: "[{{site_name}}] Subscription quota low: {{remaining_percent}} remaining",
+			HTML: notificationEmailCard("#f97316", "Low subscription quota", `
+<p>Hello {{recipient_name}},</p>
+<p>Your <strong>{{subscription_group}}</strong> subscription's <strong>{{quota_period}}</strong> has <strong>{{remaining_percent}}</strong> remaining.</p>
+<p>Remaining: <strong>{{quota_remaining}}</strong><br>Used: {{quota_used}} / {{quota_limit}}</p>
+<p>Quota reset / subscription expiry: <strong>{{reset_time}}</strong></p>
+<p>This reminder is sent once per quota window.</p>
+<p class="muted"><a href="{{unsubscribe_url}}">Unsubscribe from low subscription quota reminders</a></p>`),
+		},
+		notificationEmailLocaleChinese: {
+			Subject: "[{{site_name}}] 订阅额度不足：剩余 {{remaining_percent}}",
+			HTML: notificationEmailCard("#f97316", "订阅额度不足提醒", `
+<p>{{recipient_name}}，您好：</p>
+<p>您的 <strong>{{subscription_group}}</strong> 订阅的<strong>{{quota_period}}</strong>仅剩 <strong>{{remaining_percent}}</strong>。</p>
+<p>剩余额度：<strong>{{quota_remaining}}</strong><br>已用额度：{{quota_used}} / {{quota_limit}}</p>
+<p>额度重置／订阅到期时间：<strong>{{reset_time}}</strong></p>
+<p>每项额度在同一周期内仅提醒一次。</p>
+<p class="muted"><a href="{{unsubscribe_url}}">退订订阅额度不足提醒</a></p>`),
 		},
 	},
 	NotificationEmailEventBalanceLow: {

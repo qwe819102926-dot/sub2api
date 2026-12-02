@@ -730,6 +730,7 @@ export interface SystemSettings {
   balance_low_notify_threshold: number;
   balance_low_notify_recharge_url: string;
   subscription_expiry_notify_enabled: boolean;
+  subscription_quota_notify_enabled: boolean;
   balance_recharge_success_notify_enabled: boolean;
   subscription_purchase_success_notify_enabled: boolean;
   account_quota_notify_enabled: boolean;
@@ -1042,6 +1043,7 @@ export interface UpdateSettingsRequest {
   balance_low_notify_threshold?: number;
   balance_low_notify_recharge_url?: string;
   subscription_expiry_notify_enabled?: boolean;
+  subscription_quota_notify_enabled?: boolean;
   balance_recharge_success_notify_enabled?: boolean;
   subscription_purchase_success_notify_enabled?: boolean;
   account_quota_notify_enabled?: boolean;

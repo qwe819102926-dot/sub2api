@@ -299,6 +299,7 @@ type SystemSettings struct {
 	BalanceLowNotifyThreshold                float64            `json:"balance_low_notify_threshold"`
 	BalanceLowNotifyRechargeURL              string             `json:"balance_low_notify_recharge_url"`
 	SubscriptionExpiryNotifyEnabled          bool               `json:"subscription_expiry_notify_enabled"`
+	SubscriptionQuotaNotifyEnabled           bool               `json:"subscription_quota_notify_enabled"`
 	BalanceRechargeSuccessNotifyEnabled      bool               `json:"balance_recharge_success_notify_enabled"`
 	SubscriptionPurchaseSuccessNotifyEnabled bool               `json:"subscription_purchase_success_notify_enabled"`
 	AccountQuotaNotifyEnabled                bool               `json:"account_quota_notify_enabled"`

@@ -903,6 +903,12 @@ export default {
         enabled: '启用订阅到期提醒',
         enabledHint: '开启后，系统会在订阅到期前 7 天、3 天、1 天各发送一次提醒。'
       },
+      subscriptionQuotaNotify: {
+        title: '订阅额度不足提醒',
+        description: '订阅日、周或月额度剩余不超过 10% 时，向用户账号邮箱发送提醒。',
+        enabled: '启用订阅额度不足提醒',
+        enabledHint: '默认开启，兼容金额和 Token 额度；每项额度每个周期只提醒一次，用户可通过邮件退订。'
+      },
       smtp: {
         title: 'SMTP 设置',
         description: '配置用于发送验证码的邮件服务',

@@ -303,6 +303,7 @@ type SystemSettings struct {
 
 	// 订阅到期提醒
 	SubscriptionExpiryNotifyEnabled          bool
+	SubscriptionQuotaNotifyEnabled           bool
 	BalanceRechargeSuccessNotifyEnabled      bool
 	SubscriptionPurchaseSuccessNotifyEnabled bool
 

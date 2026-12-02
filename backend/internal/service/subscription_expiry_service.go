@@ -16,7 +16,7 @@ import (
 
 const (
 	subscriptionExpiryReminderSMTPWarningInterval = time.Minute
-	// subscriptionExpiryReminderLeaderLockKey gates the per-cycle reminder scan so
+	// subscriptionExpiryReminderLeaderLockKey gates expiry and quota reminders so
 	// that only one instance walks all active subscriptions and sends reminder
 	// emails, avoiding redundant full scans and duplicate emails.
 	subscriptionExpiryReminderLeaderLockKey = "subscription:expiry:reminder:leader"
@@ -25,7 +25,7 @@ const (
 	subscriptionExpiryReminderLeaderLockTTL = 5 * time.Minute
 )
 
-// SubscriptionExpiryService periodically updates expired subscription status.
+// SubscriptionExpiryService updates expired status and sends subscription reminders.
 type SubscriptionExpiryService struct {
 	userSubRepo              UserSubscriptionRepository
 	settingRepo              SettingRepository
@@ -104,7 +104,7 @@ func (s *SubscriptionExpiryService) Stop() {
 }
 
 func (s *SubscriptionExpiryService) runOnce() {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
 	updated, err := s.userSubRepo.BatchUpdateExpiredStatus(ctx)
@@ -115,14 +115,16 @@ func (s *SubscriptionExpiryService) runOnce() {
 	if updated > 0 {
 		log.Printf("[SubscriptionExpiry] Updated %d expired subscriptions", updated)
 	}
-	s.sendExpiryReminders(ctx)
+	s.sendReminders(ctx)
 }
 
-func (s *SubscriptionExpiryService) sendExpiryReminders(ctx context.Context) {
+func (s *SubscriptionExpiryService) sendReminders(ctx context.Context) {
 	if s == nil || s.userSubRepo == nil || s.notificationEmailService == nil {
 		return
 	}
-	if !s.expiryReminderEnabled(ctx) {
+	expiryEnabled := s.expiryReminderEnabled(ctx)
+	quotaEnabled := s.reminderEnabled(ctx, SettingKeySubscriptionQuotaNotifyEnabled)
+	if !expiryEnabled && !quotaEnabled {
 		return
 	}
 	if !s.smtpConfigured(ctx) {
@@ -143,7 +145,15 @@ func (s *SubscriptionExpiryService) sendExpiryReminders(ctx context.Context) {
 			return
 		}
 		for i := range subs {
-			s.sendExpiryReminderIfDue(ctx, &subs[i])
+			if ctx.Err() != nil {
+				return
+			}
+			if quotaEnabled {
+				s.sendQuotaReminderIfDue(ctx, &subs[i])
+			}
+			if expiryEnabled {
+				s.sendExpiryReminderIfDue(ctx, &subs[i])
+			}
 		}
 		if pag == nil || page >= pag.Pages || len(subs) == 0 {
 			return
@@ -152,15 +162,19 @@ func (s *SubscriptionExpiryService) sendExpiryReminders(ctx context.Context) {
 }
 
 func (s *SubscriptionExpiryService) expiryReminderEnabled(ctx context.Context) bool {
+	return s.reminderEnabled(ctx, SettingKeySubscriptionExpiryNotifyEnabled)
+}
+
+func (s *SubscriptionExpiryService) reminderEnabled(ctx context.Context, key string) bool {
 	if s == nil || s.settingRepo == nil {
 		return true
 	}
-	value, err := s.settingRepo.GetValue(ctx, SettingKeySubscriptionExpiryNotifyEnabled)
+	value, err := s.settingRepo.GetValue(ctx, key)
 	if err != nil {
 		if errors.Is(err, ErrSettingNotFound) {
 			return true
 		}
-		log.Printf("[SubscriptionExpiry] Read expiry reminder switch failed: %v", err)
+		log.Printf("[SubscriptionExpiry] Read reminder switch %s failed: %v", key, err)
 		return false
 	}
 	return !isFalseSettingValue(value)
@@ -179,12 +193,12 @@ func (s *SubscriptionExpiryService) smtpConfigured(ctx context.Context) bool {
 		defer s.smtpWarningMu.Unlock()
 		now := time.Now()
 		if s.lastSMTPWarning.IsZero() || now.Sub(s.lastSMTPWarning) >= subscriptionExpiryReminderSMTPWarningInterval {
-			log.Printf("[SubscriptionExpiry] SMTP is not configured; skipping expiry reminders")
+			log.Printf("[SubscriptionExpiry] SMTP is not configured; skipping subscription reminders")
 			s.lastSMTPWarning = now
 		}
 		return false
 	}
-	log.Printf("[SubscriptionExpiry] Read SMTP configuration failed; skipping expiry reminders: %v", err)
+	log.Printf("[SubscriptionExpiry] Read SMTP configuration failed; skipping subscription reminders: %v", err)
 	return false
 }
 

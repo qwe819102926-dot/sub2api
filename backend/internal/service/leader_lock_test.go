@@ -98,7 +98,7 @@ func TestSubscriptionExpiryService_ReminderSkipsScanWhenNotLeader(t *testing.T) 
 	svc.SetNotificationEmailService(NewNotificationEmailService(settingRepo, NewEmailService(settingRepo, nil)))
 	svc.SetLeaderLock(cache, nil)
 
-	svc.sendExpiryReminders(context.Background())
+	svc.sendReminders(context.Background())
 
 	require.Zero(t, repo.listCalls, "non-leader must not scan active subscriptions")
 }
@@ -111,7 +111,7 @@ func TestSubscriptionExpiryService_ReminderScansWhenLeader(t *testing.T) {
 	svc.SetNotificationEmailService(NewNotificationEmailService(settingRepo, NewEmailService(settingRepo, nil)))
 	svc.SetLeaderLock(&fakeLeaderLockCache{}, nil)
 
-	svc.sendExpiryReminders(context.Background())
+	svc.sendReminders(context.Background())
 
 	require.Equal(t, 1, repo.listCalls, "leader should scan active subscriptions once")
 }
@@ -134,9 +134,9 @@ func TestSubscriptionExpiryService_ReminderRunsEveryCycleSingleInstance(t *testi
 			svc.SetLeaderLock(cache, nil)
 
 			// Three consecutive cycles, mimicking the ticker loop.
-			svc.sendExpiryReminders(context.Background())
-			svc.sendExpiryReminders(context.Background())
-			svc.sendExpiryReminders(context.Background())
+			svc.sendReminders(context.Background())
+			svc.sendReminders(context.Background())
+			svc.sendReminders(context.Background())
 
 			require.Equal(t, 3, repo.listCalls, "single instance must run every cycle")
 		})

@@ -908,6 +908,12 @@ export default {
         enabled: 'Enable Subscription Expiry Reminder',
         enabledHint: 'When enabled, the system sends reminders 7, 3, and 1 day before expiry.'
       },
+      subscriptionQuotaNotify: {
+        title: 'Low subscription quota reminder',
+        description: 'Email the user when a daily, weekly, or monthly subscription quota has 10% or less remaining.',
+        enabled: 'Enable low subscription quota reminders',
+        enabledHint: 'Enabled by default for USD and token quotas. Each quota is notified once per window; users can unsubscribe from the email.'
+      },
       smtp: {
         title: 'SMTP Settings',
         description: 'Configure email sending for verification codes',

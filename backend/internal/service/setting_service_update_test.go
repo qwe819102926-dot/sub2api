@@ -21,6 +21,23 @@ type settingUpdateRepoStub struct {
 	setMultipleErr error
 }
 
+func TestSettingService_SubscriptionQuotaReminderSettings(t *testing.T) {
+	svc := NewSettingService(newNotificationEmailMemorySettingRepo(), &config.Config{})
+	defaults := svc.parseSettings(map[string]string{})
+	require.True(t, defaults.SubscriptionQuotaNotifyEnabled)
+	for _, enabled := range []bool{false, true} {
+		settings := svc.parseSettings(map[string]string{
+			SettingKeySubscriptionQuotaNotifyEnabled:  strconv.FormatBool(enabled),
+			SettingKeySubscriptionExpiryNotifyEnabled: "false",
+		})
+		require.Equal(t, enabled, settings.SubscriptionQuotaNotifyEnabled)
+		require.False(t, settings.SubscriptionExpiryNotifyEnabled)
+		updates, err := svc.buildSystemSettingsUpdates(context.Background(), settings)
+		require.NoError(t, err)
+		require.Equal(t, strconv.FormatBool(enabled), updates[SettingKeySubscriptionQuotaNotifyEnabled])
+	}
+}
+
 func (s *settingUpdateRepoStub) Get(ctx context.Context, key string) (*Setting, error) {
 	panic("unexpected Get call")
 }

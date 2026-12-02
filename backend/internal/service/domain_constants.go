@@ -687,6 +687,7 @@ const (
 
 	// 订阅到期提醒
 	SettingKeySubscriptionExpiryNotifyEnabled          = "subscription_expiry_notify_enabled"           // 订阅到期提醒全局开关，默认开启
+	SettingKeySubscriptionQuotaNotifyEnabled           = "subscription_quota_notify_enabled"            // 订阅额度不足提醒全局开关，默认开启
 	SettingKeyBalanceRechargeSuccessNotifyEnabled      = "balance_recharge_success_notify_enabled"      // Payment success email opt-in, default false.
 	SettingKeySubscriptionPurchaseSuccessNotifyEnabled = "subscription_purchase_success_notify_enabled" // Payment success email opt-in, default false.
 

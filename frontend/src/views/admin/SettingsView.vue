@@ -8795,6 +8795,38 @@
             </div>
           </div>
 
+          <!-- 订阅额度不足提醒 -->
+          <div class="card">
+            <div
+              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
+            >
+              <h3 class="text-base font-medium text-gray-900 dark:text-white">
+                {{ t("admin.settings.subscriptionQuotaNotify.title") }}
+              </h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                {{ t("admin.settings.subscriptionQuotaNotify.description") }}
+              </p>
+            </div>
+            <div class="px-6 py-6">
+              <div class="flex items-center justify-between gap-4">
+                <div>
+                  <label
+                    class="mb-0 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {{ t("admin.settings.subscriptionQuotaNotify.enabled") }}
+                  </label>
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    {{ t("admin.settings.subscriptionQuotaNotify.enabledHint") }}
+                  </p>
+                </div>
+                <Toggle
+                  v-model="form.subscription_quota_notify_enabled"
+                  data-testid="subscription-quota-email-toggle"
+                />
+              </div>
+            </div>
+          </div>
+
           <EmailTemplateEditor />
 
           <!-- Balance Low Notification -->
@@ -10064,6 +10096,7 @@ const form = reactive<SettingsForm>({
   balance_low_notify_threshold: 0,
   balance_low_notify_recharge_url: "",
   subscription_expiry_notify_enabled: true,
+  subscription_quota_notify_enabled: true,
   balance_recharge_success_notify_enabled: false,
   subscription_purchase_success_notify_enabled: false,
   account_quota_notify_enabled: false,
@@ -11753,6 +11786,8 @@ async function saveSettings() {
         form.balance_low_notify_recharge_url || currentOrigin),
       subscription_expiry_notify_enabled:
         form.subscription_expiry_notify_enabled,
+      subscription_quota_notify_enabled:
+        form.subscription_quota_notify_enabled,
       balance_recharge_success_notify_enabled: form.balance_recharge_success_notify_enabled,
       subscription_purchase_success_notify_enabled: form.subscription_purchase_success_notify_enabled,
       account_quota_notify_enabled: form.account_quota_notify_enabled,
