@@ -280,7 +280,7 @@ func SanitizeOpenAICrossModeFailoverReasoning(body []byte) (sanitized []byte, ch
 	if len(body) == 0 {
 		return body, false, nil
 	}
-	if !gjson.GetBytes(body, "input").Exists() {
+	if !parseRawJSONView(body).Get("input").Exists() {
 		return body, false, nil
 	}
 	var decoded map[string]any
@@ -1244,7 +1244,7 @@ func normalizeOpenAIPassthroughOAuthBody(body []byte, compact bool) ([]byte, boo
 		changed = true
 	}
 
-	if inputResult := gjson.GetBytes(normalized, "input"); inputResult.Exists() {
+	if inputResult := parseRawJSONView(normalized).Get("input"); inputResult.Exists() {
 		switch {
 		case inputResult.Type == gjson.String:
 			text := inputResult.String()
@@ -1899,8 +1899,9 @@ func openAIRequestBodyMayContainImageInput(body []byte) bool {
 	if len(body) == 0 {
 		return false
 	}
-	input := gjson.GetBytes(body, "input")
-	messages := gjson.GetBytes(body, "messages.#-1")
+	root := parseRawJSONView(body)
+	input := root.Get("input")
+	messages := root.Get("messages.#-1")
 	return openAIJSONValueMayContainImageInput(input) || openAIJSONValueMayContainImageInput(messages)
 }
 
