@@ -1,16 +1,41 @@
 package service
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
+	"github.com/tidwall/gjson"
+)
+
+var (
+	openAILegacyMessagesFieldBytes = []byte(`"messages"`)
+	openAILegacyPromptFieldBytes   = []byte(`"prompt"`)
+	openAILegacyCommandsFieldBytes = []byte(`"commands"`)
 )
 
 // normalizeOpenAIResponsesLegacyIngress accepts the Chat Completions-shaped
 // payloads that a few Responses clients still emit. Native Responses input is
 // always authoritative because this path has no separate full-replay attempt.
+// normalizeOpenAIResponsesLegacyIngressValidated avoids decoding a native body
+// again once the ingress validator has checked its exact bytes.
+func normalizeOpenAIResponsesLegacyIngressValidated(body []byte, validated bool) ([]byte, bool, error) {
+	if validated {
+		root := parseRawJSONView(body)
+		if root.IsObject() {
+			hasLegacy := false
+			root.ForEach(func(key, _ gjson.Result) bool {
+				switch key.Str { case "messages", "prompt", "commands": hasLegacy = true }
+				return !hasLegacy
+			})
+			if !hasLegacy { return body, false, nil }
+		}
+	}
+	return normalizeOpenAIResponsesLegacyIngress(body)
+}
+
 func normalizeOpenAIResponsesLegacyIngress(body []byte) ([]byte, bool, error) {
 	if len(body) == 0 {
 		return body, false, nil

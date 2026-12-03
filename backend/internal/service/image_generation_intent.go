@@ -38,13 +38,17 @@ func GroupAllowsImageGeneration(group *Group) bool {
 
 // IsImageGenerationIntent classifies requests that can produce generated images.
 func IsImageGenerationIntent(endpoint string, requestedModel string, body []byte) bool {
+	return imageGenerationIntentValidated(endpoint, requestedModel, body, false)
+}
+
+func imageGenerationIntentValidated(endpoint string, requestedModel string, body []byte, validated bool) bool {
 	if IsImageGenerationEndpoint(endpoint) {
 		return true
 	}
 	if isOpenAIImageGenerationModel(requestedModel) {
 		return true
 	}
-	if len(body) == 0 || !gjson.ValidBytes(body) {
+	if len(body) == 0 || (!validated && !gjson.ValidBytes(body)) {
 		return false
 	}
 
@@ -83,10 +87,14 @@ func IsImageGenerationIntent(endpoint string, requestedModel string, body []byte
 // 不检测被动的 image_gen namespace 声明。用于 capability 路由决策——被动 namespace 不应
 // 强制要求原生 Responses 能力，否则 Chat Completions-only 账号会被误过滤（#4476）。
 func IsExplicitImageGenerationIntent(endpoint string, requestedModel string, body []byte) bool {
+	return explicitImageGenerationIntentValidated(endpoint, requestedModel, body, false)
+}
+
+func explicitImageGenerationIntentValidated(endpoint string, requestedModel string, body []byte, validated bool) bool {
 	if IsImageGenerationEndpoint(endpoint) || isOpenAIImageGenerationModel(requestedModel) {
 		return true
 	}
-	if len(body) == 0 || !gjson.ValidBytes(body) {
+	if len(body) == 0 || (!validated && !gjson.ValidBytes(body)) {
 		return false
 	}
 	var modelSeen, toolsSeen, toolChoiceSeen bool
@@ -130,10 +138,14 @@ func IsImageGenerationIntentForPlatform(endpoint string, requestedModel string, 
 }
 
 func isExplicitGrokImageGenerationIntent(endpoint string, requestedModel string, body []byte) bool {
+	return explicitGrokImageGenerationIntentValidated(endpoint, requestedModel, body, false)
+}
+
+func explicitGrokImageGenerationIntentValidated(endpoint string, requestedModel string, body []byte, validated bool) bool {
 	if IsImageGenerationEndpoint(endpoint) || isOpenAIImageGenerationModel(requestedModel) {
 		return true
 	}
-	if len(body) == 0 || !gjson.ValidBytes(body) {
+	if len(body) == 0 || (!validated && !gjson.ValidBytes(body)) {
 		return false
 	}
 
@@ -526,4 +538,15 @@ func openAIJSONString(value gjson.Result) string {
 		return ""
 	}
 	return strings.TrimSpace(value.String())
+}
+
+// Validated variants may only be called after validating these exact JSON bytes.
+func IsExplicitImageGenerationIntentValidated(endpoint string, requestedModel string, body []byte) bool {
+	return explicitImageGenerationIntentValidated(endpoint, requestedModel, body, true)
+}
+func IsImageGenerationIntentForPlatformValidated(endpoint string, requestedModel string, body []byte, platform string) bool {
+	if strings.EqualFold(strings.TrimSpace(platform), PlatformGrok) {
+		return explicitGrokImageGenerationIntentValidated(endpoint, requestedModel, body, true)
+	}
+	return imageGenerationIntentValidated(endpoint, requestedModel, body, true)
 }
