@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
@@ -145,6 +146,45 @@ func TestOpenAIFixedRouteSelectsPinnedAccountForTokenCount(t *testing.T) {
 	account, err := svc.SelectAccountForTokenCount(ctx, &groupID, "", "gpt-5", "", PlatformOpenAI)
 	require.NoError(t, err)
 	require.Equal(t, int64(30), account.ID)
+}
+
+func TestOpenAIWebSocketContinuationHonorsFixedRoute(t *testing.T) {
+	groupID := int64(20)
+	accounts := []Account{
+		{ID: 30, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Status: StatusActive, Schedulable: true, GroupIDs: []int64{groupID}},
+		{ID: 31, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Status: StatusActive, Schedulable: true, GroupIDs: []int64{groupID}},
+	}
+	cfg := &config.Config{}
+	cfg.Gateway.OpenAIWS.ModeRouterV2Enabled = true
+	cfg.Gateway.OpenAIWS.IngressModeDefault = OpenAIWSIngressModeHTTPBridge
+	svc := &OpenAIGatewayService{
+		cfg:                cfg,
+		accountRepo:        schedulerTestOpenAIAccountRepo{accounts: accounts},
+		concurrencyService: NewConcurrencyService(schedulerTestConcurrencyCache{}),
+	}
+	ctx := context.WithValue(context.Background(), ctxkey.FixedRouteAccountID, int64(30))
+	store := svc.getOpenAIWSStateStore()
+	require.NoError(t, store.BindResponseAccount(ctx, groupID, "resp_other_account", 31, time.Hour))
+	require.NoError(t, store.BindResponseAccount(ctx, groupID, "resp_fixed_account", 30, time.Hour))
+	for _, tc := range []struct {
+		responseID string
+		stickyHit  bool
+	}{
+		{responseID: "resp_other_account", stickyHit: false},
+		{responseID: "resp_fixed_account", stickyHit: true},
+	} {
+		t.Run(tc.responseID, func(t *testing.T) {
+			selection, decision, err := svc.SelectAccountWithScheduler(ctx, &groupID, tc.responseID, "", "gpt-5",
+				nil, OpenAIUpstreamTransportResponsesWebsocketV2Ingress, false)
+			require.NoError(t, err)
+			require.NotNil(t, selection)
+			if selection.ReleaseFunc != nil {
+				defer selection.ReleaseFunc()
+			}
+			require.Equal(t, int64(30), selection.Account.ID)
+			require.Equal(t, tc.stickyHit, decision.StickyPreviousHit)
+		})
+	}
 }
 
 func TestFixedSourceRoutingSettingsRejectCrossGroupWithoutSaving(t *testing.T) {

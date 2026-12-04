@@ -324,11 +324,10 @@ func TestOpenAIResponsesWebSocket_FirstFrameStickyHitContinuesWithPreviousRespon
 
 func TestOpenAIResponsesWebSocket_GrokFirstFramePreviousResponseIDNotRejectedByOpenAIStickyCheck(t *testing.T) {
 	got := runOpenAIResponsesWebSocketUsageLogCase(t, openAIResponsesWSUsageLogCase{
-		firstPayload:      `{"type":"response.create","model":"public-alias","previous_response_id":"resp_grok_prev_1","input":[{"type":"message","role":"user","content":"full history"}]}`,
-		group:             compositeWSGroup("public-alias"),
-		accountPlatform:   service.PlatformGrok,
-		ingressMode:       service.OpenAIWSIngressModeCtxPool,
-		compositeResolver: compositeWSResolver(service.PlatformGrok, service.CompositeRouteEndpointResponses, "grok-4.3"),
+		firstPayload:    `{"type":"response.create","model":"grok-4.3","previous_response_id":"resp_grok_prev_1","input":[{"type":"message","role":"user","content":"full history"}]}`,
+		group:           &service.Group{ID: 4201, Platform: service.PlatformGrok, Status: service.StatusActive},
+		accountPlatform: service.PlatformGrok,
+		ingressMode:     service.OpenAIWSIngressModeCtxPool,
 	})
 	require.Len(t, got.upstreamPayloads, 1)
 	require.Equal(t, "grok-4.3", gjson.GetBytes(got.upstreamPayloads[0], "model").String())

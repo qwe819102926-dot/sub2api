@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -408,42 +409,10 @@ func (s *defaultOpenAIAccountScheduler) Select(
 	previousResponseID := strings.TrimSpace(req.PreviousResponseID)
 	if previousResponseID != "" && NormalizeOpenAICompatiblePlatform(req.Platform) == PlatformOpenAI &&
 		(!req.StickyWeighted || !req.PreviousResponseCanMove) {
-		selection, err := s.service.selectAccountByPreviousResponseIDForCapability(
-			ctx,
-			req.GroupID,
-			previousResponseID,
-			req.RequestedModel,
-			req.ExcludedIDs,
-			req.RequiredCapability,
-			req.RequireCompact,
-		)
-		if err != nil {
-			return nil, decision, err
-		}
-		if selection != nil && selection.Account != nil {
-			compatible, _ := s.isAccountRequestCompatibleReason(ctx, selection.Account, req)
-			hasGroupMetadata := len(selection.Account.GroupIDs) > 0 || len(selection.Account.AccountGroups) > 0
-			groupCompatible := !hasGroupMetadata || openAIStickyAccountMatchesGroup(selection.Account, req.GroupID)
-			if hasGroupMetadata && s.service != nil {
-				groupCompatible = s.service.openAIAccountMatchesSchedulingGroup(selection.Account, req.GroupID)
-			}
-			if !groupCompatible ||
-				!compatible || !s.isAccountTransportCompatible(selection.Account, req.RequiredTransport) {
-				if selection.ReleaseFunc != nil {
-					selection.ReleaseFunc()
-				}
-				selection = nil
-			}
-		}
-		if selection != nil && selection.Account != nil {
-			decision.Layer = openAIAccountScheduleLayerPreviousResponse
-			decision.StickyPreviousHit = true
-			decision.SelectedAccountID = selection.Account.ID
-			decision.SelectedAccountType = selection.Account.Type
-			if req.SessionHash != "" {
-				_ = s.service.bindOpenAIStickySessionDuringSelection(ctx, req.GroupID, req.SessionHash, selection.Account.ID)
-			}
-			return selection, decision, nil
+		selection, ownerDecision, err := s.selectPreviousResponseOwner(ctx, req, previousResponseID)
+		if err != nil || selection != nil {
+			decision = ownerDecision
+			return selection, decision, err
 		}
 	}
 
@@ -502,6 +471,50 @@ func (s *defaultOpenAIAccountScheduler) Select(
 		}
 	}
 	return selection, decision, nil
+}
+
+func (s *defaultOpenAIAccountScheduler) selectPreviousResponseOwner(ctx context.Context, req OpenAIAccountScheduleRequest, previousResponseID string) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+	decision := OpenAIAccountScheduleDecision{}
+	selection, err := s.service.selectAccountByPreviousResponseIDForCapability(
+		ctx,
+		req.GroupID,
+		previousResponseID,
+		req.RequestedModel,
+		req.ExcludedIDs,
+		req.RequiredCapability,
+		req.RequireCompact,
+	)
+	if err != nil {
+		return nil, decision, err
+	}
+	if selection != nil && selection.Account != nil {
+		compatible, _ := s.isAccountRequestCompatibleReason(ctx, selection.Account, req)
+		fixedAccountID, _ := ctx.Value(ctxkey.FixedRouteAccountID).(int64)
+		fixedCompatible := fixedAccountID <= 0 || selection.Account.ID == fixedAccountID
+		hasGroupMetadata := len(selection.Account.GroupIDs) > 0 || len(selection.Account.AccountGroups) > 0
+		groupCompatible := !hasGroupMetadata || openAIStickyAccountMatchesGroup(selection.Account, req.GroupID)
+		if hasGroupMetadata && s.service != nil {
+			groupCompatible = s.service.openAIAccountMatchesSchedulingGroup(selection.Account, req.GroupID)
+		}
+		if !fixedCompatible || !groupCompatible ||
+			!compatible || !s.isAccountTransportCompatible(selection.Account, req.RequiredTransport) {
+			if selection.ReleaseFunc != nil {
+				selection.ReleaseFunc()
+			}
+			selection = nil
+		}
+	}
+	if selection != nil && selection.Account != nil {
+		decision.Layer = openAIAccountScheduleLayerPreviousResponse
+		decision.StickyPreviousHit = true
+		decision.SelectedAccountID = selection.Account.ID
+		decision.SelectedAccountType = selection.Account.Type
+		if req.SessionHash != "" {
+			_ = s.service.bindOpenAIStickySessionDuringSelection(ctx, req.GroupID, req.SessionHash, selection.Account.ID)
+		}
+		return selection, decision, nil
+	}
+	return nil, decision, nil
 }
 
 func (s *defaultOpenAIAccountScheduler) selectBySessionHash(
@@ -2261,6 +2274,30 @@ func (s *OpenAIGatewayService) selectAccountWithSchedulerOnce(
 	}
 	scheduler := s.getOpenAIAccountScheduler(ctx)
 	if scheduler == nil {
+		// Strict WebSocket continuations need the response-owner lookup even
+		// when the advanced scheduler is off. On a miss, preserve the legacy
+		// selection path and let the ingress handler report the missing owner.
+		if responseID := strings.TrimSpace(previousResponseID); responseID != "" &&
+			platform == PlatformOpenAI && requiredTransport == OpenAIUpstreamTransportResponsesWebsocketV2Ingress &&
+			!previousResponseCanMove {
+			if !s.checkChannelPricingRestriction(ctx, groupID, requestedModel) {
+				ownerSelector := &defaultOpenAIAccountScheduler{service: s}
+				selection, ownerDecision, err := ownerSelector.selectPreviousResponseOwner(ctx, OpenAIAccountScheduleRequest{
+					GroupID:                 groupID,
+					SessionHash:             sessionHash,
+					RequestedModel:          requestedModel,
+					RequiredTransport:       requiredTransport,
+					RequiredCapability:      requiredCapability,
+					RequiredImageCapability: requiredImageCapability,
+					RequireCompact:          requireCompact,
+					ExcludedIDs:             excludedIDs,
+					RequirePrivacySet:       s.openAIGroupRequiresPrivacySet(ctx, groupID),
+				}, responseID)
+				if err != nil || selection != nil {
+					return selection, ownerDecision, err
+				}
+			}
+		}
 		decision.Layer = openAIAccountScheduleLayerLoadBalance
 		if guardianParentAccountID > 0 {
 			if s.checkChannelPricingRestriction(ctx, groupID, requestedModel) {

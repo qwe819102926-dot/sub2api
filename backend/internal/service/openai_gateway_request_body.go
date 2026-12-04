@@ -1621,7 +1621,9 @@ func CanonicalRequestedReasoningEffortWithFields(body []byte, reasoningEffort, r
 	raw := firstNonEmpty(strings.TrimSpace(reasoningEffort), strings.TrimSpace(reasoningEffortTop), strings.TrimSpace(outputConfigEffort))
 	if raw != "" {
 		canonical := NormalizeMaxReasoningEffort(raw)
-		if canonical == "" { return nil }
+		if canonical == "" {
+			return nil
+		}
 		return &canonical
 	}
 	return CanonicalRequestedReasoningEffort(nil, modelCandidates...)
@@ -2554,4 +2556,13 @@ func supportsOpenAIReasoningEffortMax(model string) bool {
 	default:
 		return false
 	}
+}
+
+func gjsonArrayHasElements(value gjson.Result) bool {
+	if !value.IsArray() {
+		return false
+	}
+	nonEmpty := false
+	value.ForEach(func(_, _ gjson.Result) bool { nonEmpty = true; return false })
+	return nonEmpty
 }

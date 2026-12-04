@@ -784,7 +784,7 @@ func (c *schedulerCache) writeAccountIDs(ctx context.Context, accounts []service
 		return nil, nil
 	}
 	type accountWrite struct {
-		id string
+		id         string
 		full, meta []byte
 	}
 	chunkSize := c.writeChunkSize
