@@ -756,3 +756,39 @@ describe('CreateAccountModal Vertex API key auth', () => {
     expect(wrapper.find('[data-testid="vertex-api-key-input"]').exists()).toBe(false)
   })
 })
+
+
+describe('CreateAccountModal MiniMax scheduling threshold', () => {
+  beforeEach(() => {
+    authIsSimpleMode.value = true
+    createAccountMock.mockReset().mockResolvedValue({ id: 45, platform: 'minimax', type: 'apikey' })
+    probeUpstreamBillingMock.mockReset().mockResolvedValue({})
+    syncUpstreamModelsMock.mockReset().mockResolvedValue({ models: [], metadata: {} })
+  })
+
+  it.each([50, 100])('persists the selected threshold %s for a new MiniMax account', async (threshold) => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'MiniMax')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('MiniMax coding')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue('sk-test')
+    await wrapper.get('[data-testid="create-account-scheduling-threshold-enabled"]').setValue(true)
+    await wrapper.get('[data-testid="create-account-scheduling-threshold-value"]').setValue(threshold)
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock).toHaveBeenCalledTimes(1)
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials.account_scheduling_threshold).toBe(threshold)
+    wrapper.unmount()
+  })
+
+  it('clears the threshold override when the create form reopens', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'MiniMax')
+    await wrapper.get('[data-testid="create-account-scheduling-threshold-enabled"]').setValue(true)
+    await wrapper.get('[data-testid="create-account-scheduling-threshold-value"]').setValue(50)
+    await wrapper.setProps({ show: false })
+    await wrapper.setProps({ show: true })
+    await selectButtonByText(wrapper, 'MiniMax')
+    expect(wrapper.get<HTMLInputElement>('[data-testid="create-account-scheduling-threshold-enabled"]').element.checked).toBe(false)
+    wrapper.unmount()
+  })
+})

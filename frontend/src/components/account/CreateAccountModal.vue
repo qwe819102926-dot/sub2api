@@ -466,7 +466,7 @@
         </div>
       </div>
 
-      <!-- 账号级自动停调阈值覆盖（可选）：留空/100 表示跟随系统平台阈值 -->
+      <!-- 账号级自动停调阈值覆盖：关闭时跟随系统阈值，100 禁用账号自动停调 -->
       <div
         v-if="supportsCreateSchedulingThresholdOverride"
         class="border-t border-gray-200 pt-4 dark:border-dark-600"
@@ -5352,6 +5352,8 @@ const submitCreateAccount = async (payload: CreateAccountRequest) => {
 
 // Methods
 const resetForm = () => {
+  createSchedulingThresholdOverrideEnabled.value = false
+  createSchedulingThresholdOverrideValue.value = 100
   step.value = 1
   upstreamRecoveryEnabled.value = false
   form.name = ''
@@ -5898,7 +5900,7 @@ const handleSubmit = async () => {
     }
   }
 
-  // 账号级自动停调阈值覆盖：仅白名单平台、勾选且值在 1..99 时写入
+  // 账号级自动停调阈值覆盖：仅白名单平台、勾选时写入 1..100
   // （100 = 禁用当前账号自动停调，不写则跟随系统平台阈值）。
   if (
     supportsCreateSchedulingThresholdOverride.value &&

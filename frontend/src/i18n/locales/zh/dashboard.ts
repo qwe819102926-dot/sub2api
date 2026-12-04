@@ -124,7 +124,7 @@ export default {
     noGroup: '无分组',
     searchGroup: '搜索分组...',
     noGroupFound: '未找到匹配的分组',
-    groupCategories: { all: '全部', gpt: 'GPT', claude: 'Claude', deepseek: 'DeepSeek', grok: 'Grok', kimi: 'Kimi', zhipu: '智谱', gemini: 'Gemini', antigravity: 'Antigravity', composite: '综合' },
+    groupCategories: { all: '全部', gpt: 'GPT', claude: 'Claude', deepseek: 'DeepSeek', minimax: 'MiniMax', grok: 'Grok', kimi: 'Kimi', zhipu: '智谱', gemini: 'Gemini', antigravity: 'Antigravity', composite: '综合' },
     created: '创建时间',
     copyToClipboard: '复制到剪贴板',
     copied: '已复制！',
@@ -256,12 +256,6 @@ export default {
         description: '通过当前 MiniMax 分组配置 Claude Code、Codex 或 OpenCode。',
         codexDescription: '使用 API Key 配置 Codex，并通过当前 MiniMax 分组发送请求。',
         codexConfigTomlHint: '保存 config.toml 后重启 Codex，客户端会加载远程目录。使用本地文件模式时，还需下载目录并保存到配置中的路径。',
-        codexNote: '启动 Codex 前先导出 SUB2API_API_KEY。下载的目录只包含模型元数据，不包含 API Key。'
-      },
-      minimax: {
-        description: '通过当前 MiniMax 分组配置 Claude Code、Codex 或 OpenCode。',
-        codexDescription: '使用 API Key 配置 Codex，并通过当前 MiniMax 分组发送请求。',
-        codexConfigTomlHint: '下载下方模型目录，将两个文件保存到 Codex 配置目录后重启 Codex。',
         codexNote: '启动 Codex 前先导出 SUB2API_API_KEY。下载的目录只包含模型元数据，不包含 API Key。'
       },
       composite: {

@@ -1639,12 +1639,25 @@ func (a *Account) GetCodingPlanProvider() string {
 		return PlatformKimi
 	case strings.Contains(baseURL, "bigmodel.cn"), strings.Contains(baseURL, "api.z.ai"):
 		return PlatformZhipu
-	case strings.Contains(baseURL, "minimax.io"),
-		strings.Contains(baseURL, "minimaxi.com"),
-		strings.Contains(baseURL, "minimax.com"):
+	case isMiniMaxOfficialBaseURL(baseURL):
 		return PlatformMiniMax
 	default:
 		return ""
+	}
+}
+
+// isMiniMaxOfficialBaseURL keeps relay credentials out of official quota probes.
+func isMiniMaxOfficialBaseURL(baseURL string) bool {
+	u, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Opaque != "" ||
+		(u.Port() != "" && u.Port() != "443") {
+		return false
+	}
+	switch strings.ToLower(u.Hostname()) {
+	case "api.minimaxi.com", "api.minimax.io", "api.minimax.com":
+		return true
+	default:
+		return false
 	}
 }
 

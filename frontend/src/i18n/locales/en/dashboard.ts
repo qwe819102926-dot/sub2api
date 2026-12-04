@@ -124,7 +124,7 @@ export default {
     noGroup: 'No group',
     searchGroup: 'Search groups...',
     noGroupFound: 'No groups found',
-    groupCategories: { all: 'All', gpt: 'GPT', claude: 'Claude', deepseek: 'DeepSeek', grok: 'Grok', kimi: 'Kimi', zhipu: 'Zhipu', gemini: 'Gemini', antigravity: 'Antigravity', composite: 'Composite' },
+    groupCategories: { all: 'All', gpt: 'GPT', claude: 'Claude', deepseek: 'DeepSeek', minimax: 'MiniMax', grok: 'Grok', kimi: 'Kimi', zhipu: 'Zhipu', gemini: 'Gemini', antigravity: 'Antigravity', composite: 'Composite' },
     created: 'Created',
     copyToClipboard: 'Copy to clipboard',
     copied: 'Copied!',
@@ -252,12 +252,6 @@ export default {
         description: 'Configure Claude Code, Codex, or OpenCode through the current MiniMax group.',
         codexDescription: 'Configure Codex with API key authentication through the current MiniMax group.',
         codexConfigTomlHint: 'Save config.toml and restart Codex to load the remote catalog. In local file mode, also download the catalog to the configured path.',
-        codexNote: 'Export SUB2API_API_KEY before starting Codex. The downloaded catalog contains model metadata only, not your API key.',
-      },
-      minimax: {
-        description: 'Configure Claude Code, Codex, or OpenCode through the current MiniMax group.',
-        codexDescription: 'Configure Codex with API key authentication through the current MiniMax group.',
-        codexConfigTomlHint: 'Download the model catalog below, save both files under the Codex config directory, and restart Codex.',
         codexNote: 'Export SUB2API_API_KEY before starting Codex. The downloaded catalog contains model metadata only, not your API key.',
       },
       composite: {

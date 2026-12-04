@@ -581,7 +581,7 @@ describe('user KeysView column settings', () => {
   })
 
   describe('create provider selection', () => {
-    const platforms = ['anthropic', 'openai', 'kimi', 'zhipu', 'deepseek', 'gemini', 'grok', 'antigravity', 'composite']
+    const platforms = ['anthropic', 'openai', 'kimi', 'zhipu', 'deepseek', 'gemini', 'grok', 'antigravity', 'composite', 'minimax']
     const availableGroups = platforms.map((platform, index) => ({
       id: index + 1,
       // Deliberately ambiguous names: classification must follow the platform.
@@ -610,10 +610,10 @@ describe('user KeysView column settings', () => {
       await chooseProvider(wrapper, 'openai')
       expect(optionIds(wrapper)).toEqual([2])
       await chooseProvider(wrapper, 'domestic')
-      expect(optionIds(wrapper)).toEqual([3, 4, 5])
+      expect(optionIds(wrapper)).toEqual([3, 4, 5, 10])
       await chooseProvider(wrapper, 'other')
       expect(optionIds(wrapper)).toEqual([6, 7, 8, 9])
-      expect(wrapper.findAllComponents({ name: 'Select' })[0].props('options')).toHaveLength(11)
+      expect(wrapper.findAllComponents({ name: 'Select' })[0].props('options')).toHaveLength(12)
     })
 
     it('clears the previous group on provider change and submits only the newly selected group', async () => {
@@ -673,6 +673,7 @@ describe('user KeysView column settings', () => {
       expect(wrapper.find('[data-tour="key-form-provider"]').exists()).toBe(false)
       await wrapper.get('[data-tour="key-form-group"]').trigger('click')
       expect(wrapper.get('#key-form').text()).toContain('keys.groupCategories.all')
+      expect(wrapper.get('#key-form').text()).toContain('keys.groupCategories.minimax')
       expect(wrapper.findAllComponents({ name: 'GroupOptionItem' })).toHaveLength(availableGroups.length)
     })
   })

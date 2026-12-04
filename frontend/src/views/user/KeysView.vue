@@ -1493,7 +1493,7 @@ const activeGroupCategory = ref<GroupPlatform | 'all'>('all')
 const groupSearchQuery = ref('')
 
 const platformLabelKeys: Record<GroupPlatform, string> = {
-  openai: 'gpt', anthropic: 'claude', deepseek: 'deepseek', grok: 'grok', kimi: 'kimi', zhipu: 'zhipu', gemini: 'gemini', antigravity: 'antigravity', composite: 'composite'
+  openai: 'gpt', anthropic: 'claude', deepseek: 'deepseek', minimax: 'minimax', grok: 'grok', kimi: 'kimi', zhipu: 'zhipu', gemini: 'gemini', antigravity: 'antigravity', composite: 'composite'
 }
 
 const selectedFormGroup = computed(() => groupOptions.value.find((option) => option.value === formData.value.group_id) ?? null)

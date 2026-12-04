@@ -311,6 +311,24 @@ func TestGetCodingPlanProvider_MiniMax(t *testing.T) {
 	}}).GetCodingPlanProvider())
 }
 
+func TestGetCodingPlanProvider_MiniMaxRejectsRelayLookalikes(t *testing.T) {
+	t.Parallel()
+	for _, baseURL := range []string{
+		"https://api.minimax.io.relay.example.com/v1",
+		"https://relay.example.com/minimaxi.com/v1",
+		"https://api.minimax.io@relay.example.com/v1",
+		"http://api.minimaxi.com/v1",
+		"https://api.minimax.io:8443/v1",
+	} {
+		t.Run(baseURL, func(t *testing.T) {
+			account := &Account{Platform: PlatformMiniMax, Type: AccountTypeAPIKey, Credentials: map[string]any{
+				"account_mode": AccountModeCoding, "base_url": baseURL,
+			}}
+			require.Empty(t, account.GetCodingPlanProvider())
+		})
+	}
+}
+
 // TestCNBalanceURL Kimi 固定端点；DeepSeek 基于 base_url 拼接。
 func TestCNBalanceURL(t *testing.T) {
 	t.Parallel()
