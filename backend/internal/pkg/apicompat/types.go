@@ -792,6 +792,32 @@ type ChatUsage struct {
 	CompletionTokensDetails *ChatTokenDetails `json:"completion_tokens_details,omitempty"`
 }
 
+// UnmarshalJSON normalizes DeepSeek's native cache-hit field into the standard
+// prompt details used by both Responses and Anthropic conversions. An explicit
+// standard cached_tokens value, including zero, remains authoritative.
+func (u *ChatUsage) UnmarshalJSON(data []byte) error {
+	type plain ChatUsage
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var cache struct {
+		HitTokens int                        `json:"prompt_cache_hit_tokens"`
+		Details   map[string]json.RawMessage `json:"prompt_tokens_details"`
+	}
+	if err := json.Unmarshal(data, &cache); err != nil {
+		return err
+	}
+	if _, standardPresent := cache.Details["cached_tokens"]; !standardPresent && cache.HitTokens > 0 {
+		if decoded.PromptTokensDetails == nil {
+			decoded.PromptTokensDetails = &ChatTokenDetails{}
+		}
+		decoded.PromptTokensDetails.CachedTokens = cache.HitTokens
+	}
+	*u = ChatUsage(decoded)
+	return nil
+}
+
 // ChatTokenDetails provides a breakdown of token usage. The same type is
 // reused for both prompt_tokens_details and completion_tokens_details;
 // unset fields are omitted so each side only emits the fields that apply.
