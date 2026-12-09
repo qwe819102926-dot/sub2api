@@ -209,8 +209,15 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 
 	// API Key 在请求进行中被删除时，其自身的额度/限速计数已无意义，跳过即可；
 	// 但用户余额、订阅与账号额度必须照常结算，不能因此回滚整个计费事务。
-	if cmd.APIKeyQuotaCost > 0 {
-		exhausted, err := incrementUsageBillingAPIKeyQuota(ctx, tx, cmd.APIKeyID, cmd.APIKeyQuotaCost)
+	apiKeyQuotaCost := cmd.APIKeyQuotaCost
+	if cmd.BalanceCost > 0 {
+		// Balance-funded requests consume key quota only for the principal
+		// actually deducted in this transaction. Bonus consumption (including
+		// its independent multiplier) does not consume key quota.
+		apiKeyQuotaCost = math.Min(apiKeyQuotaCost, result.PrincipalDeducted)
+	}
+	if apiKeyQuotaCost > 0 {
+		exhausted, err := incrementUsageBillingAPIKeyQuota(ctx, tx, cmd.APIKeyID, apiKeyQuotaCost)
 		if err != nil && !errors.Is(err, service.ErrAPIKeyNotFound) {
 			return err
 		}
