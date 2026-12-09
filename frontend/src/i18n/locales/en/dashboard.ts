@@ -439,6 +439,8 @@ export default {
     cacheHit: 'Cache hit',
     cacheCreate: 'Cache create',
     cacheHitRate: 'Cache hit rate',
+    cacheHitShort: 'Hit',
+    cacheHitRateHint: 'Cache read tokens / all input tokens (uncached input + cache read + cache creation), excluding output.',
     inputTokenPrice: 'Input price',
     outputTokenPrice: 'Output price',
     perMillionTokens: '/ 1M tokens',

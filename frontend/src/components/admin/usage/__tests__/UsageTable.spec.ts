@@ -20,6 +20,8 @@ import UsageTable from '../UsageTable.vue'
 
 const messages: Record<string, string> = {
   'usage.outputTps': 'Output TPS',
+  'usage.cacheHitShort': 'Hit',
+  'usage.cacheHitRateHint': 'Cache read / all input tokens, excluding output',
   'admin.usage.userDeletedBadge': 'Deleted',
   'usage.costDetails': 'Cost Breakdown',
   'admin.usage.inputCost': 'Input Cost',
@@ -131,6 +133,28 @@ const baseImageRow = {
 }
 
 describe('admin UsageTable tooltip', () => {
+  it('shows per-request cache hit rates including cache creation but excluding output', () => {
+    const row = { ...baseImageRow, image_count: 0, billing_mode: 'token' }
+    const wrapper = mount(UsageTable, {
+      props: {
+        data: [
+          { ...row, request_id: 'reference', input_tokens: 4360, cache_read_tokens: 128800, output_tokens: 1855 },
+          { ...row, request_id: 'cache-write', input_tokens: 100, cache_read_tokens: 600, cache_creation_tokens: 300, output_tokens: 9000 },
+          { ...row, request_id: 'no-hit', input_tokens: 100 },
+          { ...row, request_id: 'all-hit', cache_read_tokens: 100 },
+          { ...row, request_id: 'empty' },
+          { ...baseImageRow, request_id: 'image' },
+        ],
+        columns: [{ key: 'tokens', label: 'Tokens' }],
+      },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    expect(wrapper.findAll('[data-testid="cache-hit-rate"]').map(badge => badge.text())).toEqual([
+      'Hit 96.7%', 'Hit 60.0%', 'Hit 0.0%', 'Hit 100.0%',
+    ])
+    expect(wrapper.get('[data-testid="cache-hit-rate"]').attributes('title')).toBe(messages['usage.cacheHitRateHint'])
+  })
+
   it('shows output TPS in the latency cell using total duration', () => {
     const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', output_tokens: 1000, duration_ms: 20_000, first_token_ms: 10_000 }
     const wrapper = mount(UsageTable, {
