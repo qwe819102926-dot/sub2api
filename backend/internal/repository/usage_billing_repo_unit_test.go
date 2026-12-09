@@ -128,12 +128,16 @@ func TestApplyUsageBillingEffects_BonusRateForImageGeneration(t *testing.T) {
 	for _, tt := range []struct {
 		name          string
 		imageCount    int
+		cost          float64
+		quotaDisabled bool
 		bonusBalance  float64
 		wantBonus     float64
 		wantPrincipal float64
 	}{
 		{name: "text uses global rate", bonusBalance: 1, wantBonus: 0.04},
+		{name: "5 billed at double rate consumes 10 gift and key quota", cost: 5, bonusBalance: 10, wantBonus: 10},
 		{name: "text splits bonus and principal at global rate", bonusBalance: 0.02, wantBonus: 0.02, wantPrincipal: 0.01},
+		{name: "gift does not enable disabled key quota", quotaDisabled: true, bonusBalance: 1, wantBonus: 0.04},
 		{name: "text without bonus counts all principal", wantPrincipal: 0.02},
 		{name: "image uses one to one", imageCount: 1, bonusBalance: 1, wantBonus: 0.02},
 		{name: "image splits bonus and principal one to one", imageCount: 1, bonusBalance: 0.01, wantBonus: 0.01, wantPrincipal: 0.01},
@@ -141,6 +145,14 @@ func TestApplyUsageBillingEffects_BonusRateForImageGeneration(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := context.Background()
+			cost := tt.cost
+			if cost == 0 {
+				cost = 0.02
+			}
+			quotaCost := cost
+			if tt.quotaDisabled {
+				quotaCost = 0
+			}
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
 			defer func() { _ = db.Close() }()
@@ -164,14 +176,14 @@ func TestApplyUsageBillingEffects_BonusRateForImageGeneration(t *testing.T) {
 					WithArgs(userID).
 					WillReturnRows(sqlmock.NewRows([]string{"balance"}).AddRow(1))
 			}
-			if tt.wantPrincipal > 0 {
+			if !tt.quotaDisabled {
 				mock.ExpectQuery(apiKeyQuotaIncrementSQL).
-					WithArgs(tt.wantPrincipal, int64(7), service.StatusAPIKeyActive, service.StatusAPIKeyQuotaExhausted).
+					WithArgs(service.QuantizeUsageBillingAmount(tt.wantBonus+tt.wantPrincipal), int64(7), service.StatusAPIKeyActive, service.StatusAPIKeyQuotaExhausted).
 					WillReturnRows(sqlmock.NewRows([]string{"exhausted"}).AddRow(true))
 			}
 			// Rate limits still meter the full billed amount, including gift-funded requests.
 			mock.ExpectExec(apiKeyRateLimitIncrementSQL).
-				WithArgs(0.02, int64(7)).
+				WithArgs(cost, int64(7)).
 				WillReturnResult(sqlmock.NewResult(0, 1))
 			mock.ExpectCommit()
 
@@ -184,14 +196,14 @@ func TestApplyUsageBillingEffects_BonusRateForImageGeneration(t *testing.T) {
 				UserID:              userID,
 				APIKeyID:            7,
 				ImageCount:          tt.imageCount,
-				BalanceCost:         0.02,
-				APIKeyQuotaCost:     0.02,
-				APIKeyRateLimitCost: 0.02,
+				BalanceCost:         cost,
+				APIKeyQuotaCost:     quotaCost,
+				APIKeyRateLimitCost: cost,
 			}, result)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantBonus, result.BonusDeducted)
 			require.Equal(t, tt.wantPrincipal, result.PrincipalDeducted)
-			require.Equal(t, tt.wantPrincipal > 0, result.APIKeyQuotaExhausted)
+			require.Equal(t, !tt.quotaDisabled, result.APIKeyQuotaExhausted)
 			require.NoError(t, tx.Commit())
 			require.NoError(t, mock.ExpectationsWereMet())
 		})
@@ -217,7 +229,7 @@ func TestApplyUsageBillingEffects_DeletedAPIKeyStillBillsBalance(t *testing.T) {
 		WithArgs(7.0, int64(42)).
 		WillReturnRows(sqlmock.NewRows([]string{"balance"}).AddRow(93.0))
 	mock.ExpectQuery(apiKeyQuotaIncrementSQL).
-		WithArgs(7.0, int64(7), service.StatusAPIKeyActive, service.StatusAPIKeyQuotaExhausted).
+		WithArgs(10.0, int64(7), service.StatusAPIKeyActive, service.StatusAPIKeyQuotaExhausted).
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectExec(apiKeyRateLimitIncrementSQL).
 		WithArgs(10.0, int64(7)).
@@ -275,7 +287,7 @@ func TestApplyUsageBillingEffects_SubscriptionStillConsumesKeyQuota(t *testing.T
 
 // Uses an isolated schema and the real bonus-expiration/audit migrations.
 // Opt in with SUB2API_CONVERSION_TEST_DSN, as with the bonus-expiry tests.
-func TestUsageBillingRepositoryApply_PrincipalOnlyKeyQuotaPostgres(t *testing.T) {
+func TestUsageBillingRepositoryApply_ActualWalletKeyQuotaPostgres(t *testing.T) {
 	_, db := expiryTestRepo(t)
 	ctx := context.Background()
 	_, err := db.Exec(`
@@ -283,7 +295,7 @@ func TestUsageBillingRepositoryApply_PrincipalOnlyKeyQuotaPostgres(t *testing.T)
 			id BIGINT PRIMARY KEY, quota NUMERIC(20,8), quota_used NUMERIC(20,8),
 			status TEXT, deleted_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT NOW()
 		);
-		INSERT INTO api_keys(id, quota, quota_used, status) VALUES (7, 0.75, 0.5, 'active');
+		INSERT INTO api_keys(id, quota, quota_used, status) VALUES (7, 10, 0, 'active');
 		CREATE TABLE usage_billing_dedup (
 			id BIGSERIAL PRIMARY KEY, request_id TEXT, api_key_id BIGINT, request_fingerprint TEXT,
 			UNIQUE(request_id, api_key_id)
@@ -303,10 +315,10 @@ func TestUsageBillingRepositoryApply_PrincipalOnlyKeyQuotaPostgres(t *testing.T)
 		wantQuota     float64
 		wantExhausted bool
 	}{
-		{name: "gift does not exhaust key", requestID: "gift", cost: 1, wantApplied: true, wantPrincipal: 20, wantBonus: 8, wantQuota: 0.5},
-		{name: "mixed charges only principal and exhausts key", requestID: "mixed", cost: 5, wantApplied: true, wantPrincipal: 19, wantQuota: 1.5, wantExhausted: true},
-		{name: "replay does not double charge", requestID: "mixed", cost: 5, wantPrincipal: 19, wantQuota: 1.5, wantExhausted: true},
-		{name: "principal keeps counting after gift runs out", requestID: "principal", cost: 0.25, wantApplied: true, wantPrincipal: 18.75, wantQuota: 1.75, wantExhausted: true},
+		{name: "gift includes double consumption rate", requestID: "gift", cost: 1, wantApplied: true, wantPrincipal: 20, wantBonus: 8, wantQuota: 2},
+		{name: "mixed counts actual gift plus principal", requestID: "mixed", cost: 5, wantApplied: true, wantPrincipal: 19, wantQuota: 11, wantExhausted: true},
+		{name: "replay does not double charge", requestID: "mixed", cost: 5, wantPrincipal: 19, wantQuota: 11, wantExhausted: true},
+		{name: "principal keeps counting after gift runs out", requestID: "principal", cost: 0.25, wantApplied: true, wantPrincipal: 18.75, wantQuota: 11.25, wantExhausted: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			result, err := repo.Apply(ctx, &service.UsageBillingCommand{
