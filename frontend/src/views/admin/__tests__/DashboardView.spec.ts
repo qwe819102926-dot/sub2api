@@ -1,14 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 import type { DashboardStats } from '@/types'
 import DashboardView from '../DashboardView.vue'
 
-const { getSnapshotV2, getUserUsageTrend, getUserSpendingRanking } = vi.hoisted(() => ({
+const { getSnapshotV2, getUserUsageTrend, getUserSpendingRanking, getRealtimeMetrics } = vi.hoisted(() => ({
   getSnapshotV2: vi.fn(),
   getUserUsageTrend: vi.fn(),
-  getUserSpendingRanking: vi.fn()
+  getUserSpendingRanking: vi.fn(),
+  getRealtimeMetrics: vi.fn()
 }))
 
 vi.mock('vue-chartjs', () => ({
@@ -20,7 +21,8 @@ vi.mock('@/api/admin', () => ({
     dashboard: {
       getSnapshotV2,
       getUserUsageTrend,
-      getUserSpendingRanking
+      getUserSpendingRanking,
+      getRealtimeMetrics
     }
   }
 }))
@@ -90,13 +92,23 @@ const createDashboardStats = (): DashboardStats => ({
   tpm: 0
 })
 
+enableAutoUnmount(afterEach)
+
 describe('admin DashboardView', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
   beforeEach(() => {
     setActivePinia(createPinia())
 
     getSnapshotV2.mockReset()
     getUserUsageTrend.mockReset()
     getUserSpendingRanking.mockReset()
+    getRealtimeMetrics.mockReset()
+    getRealtimeMetrics.mockResolvedValue({ active_requests: 42 })
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
 
     getSnapshotV2.mockResolvedValue({
       stats: createDashboardStats(),
@@ -117,6 +129,67 @@ describe('admin DashboardView', () => {
       start_date: '',
       end_date: ''
     })
+  })
+
+  const mountDashboard = () => mount(DashboardView, {
+    global: { stubs: {
+      AppLayout: { template: '<div><slot /></div>' }, LoadingSpinner: true,
+      Icon: true, DateRangePicker: true, Select: true, ModelDistributionChart: true,
+      TokenUsageTrend: true
+    } }
+  })
+
+  it('refreshes current concurrency, distinguishes zero from failure, and stops after unmount', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountDashboard()
+    await flushPromises()
+    const value = () => wrapper.get('[data-testid="current-concurrency"]').text()
+    expect(value()).toBe('42')
+
+    getRealtimeMetrics.mockResolvedValueOnce({ active_requests: 0 })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(value()).toBe('0')
+
+    getRealtimeMetrics.mockRejectedValueOnce(new Error('redis unavailable'))
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(value()).toBe('--')
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(value()).toBe('42')
+    wrapper.unmount()
+    const calls = getRealtimeMetrics.mock.calls.length
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(getRealtimeMetrics).toHaveBeenCalledTimes(calls)
+  })
+
+  it('pauses in hidden tabs and refreshes immediately when visible', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountDashboard()
+    await flushPromises()
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(getRealtimeMetrics).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-testid="current-concurrency"]').text()).toBe('--')
+
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(getRealtimeMetrics).toHaveBeenCalledTimes(2)
+    expect(wrapper.get('[data-testid="current-concurrency"]').text()).toBe('42')
+  })
+
+  it('does not overlap requests when a reading is slow', async () => {
+    vi.useFakeTimers()
+    let resolveReading!: (value: { active_requests: number }) => void
+    getRealtimeMetrics.mockImplementationOnce(() => new Promise(resolve => { resolveReading = resolve }))
+    const wrapper = mountDashboard()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(getRealtimeMetrics).toHaveBeenCalledTimes(1)
+    resolveReading({ active_requests: 7 })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="current-concurrency"]').text()).toBe('7')
   })
 
   it('switches metrics and ignores a stale tokens response', async () => {

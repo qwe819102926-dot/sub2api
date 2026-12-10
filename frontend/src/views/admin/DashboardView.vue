@@ -169,27 +169,42 @@
             </div>
           </div>
 
-          <!-- Performance (RPM/TPM) -->
+          <!-- Performance (RPM/TPM/current concurrency) -->
           <div class="card p-4">
             <div class="flex items-center gap-3">
               <div class="rounded-lg bg-violet-100 p-2 dark:bg-violet-900/30">
                 <Icon name="bolt" size="md" class="text-violet-600 dark:text-violet-400" :stroke-width="2" />
               </div>
-              <div class="flex-1">
+              <div class="min-w-0 flex-1">
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
                   {{ t('admin.dashboard.performance') }}
                 </p>
-                <div class="flex items-baseline gap-2">
-                  <p class="text-xl font-bold text-gray-900 dark:text-white">
-                    {{ formatTokens(stats.rpm) }}
-                  </p>
-                  <span class="text-xs text-gray-500 dark:text-gray-400">RPM</span>
-                </div>
-                <div class="flex items-baseline gap-2">
-                  <p class="text-sm font-semibold text-violet-600 dark:text-violet-400">
-                    {{ formatTokens(stats.tpm) }}
-                  </p>
-                  <span class="text-xs text-gray-500 dark:text-gray-400">TPM</span>
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <div>
+                    <div class="flex items-baseline gap-2">
+                      <p class="text-xl font-bold text-gray-900 dark:text-white">
+                        {{ formatTokens(stats.rpm) }}
+                      </p>
+                      <span class="text-xs text-gray-500 dark:text-gray-400">RPM</span>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                      <p class="text-sm font-semibold text-violet-600 dark:text-violet-400">
+                        {{ formatTokens(stats.tpm) }}
+                      </p>
+                      <span class="text-xs text-gray-500 dark:text-gray-400">TPM</span>
+                    </div>
+                  </div>
+                  <div
+                    class="border-l border-gray-200 pl-4 dark:border-dark-600"
+                    :title="t(activeRequests === null ? 'admin.dashboard.concurrencyUnavailable' : 'admin.dashboard.currentConcurrencyHint')"
+                  >
+                    <p class="text-xl font-bold tabular-nums text-violet-600 dark:text-violet-400" data-testid="current-concurrency">
+                      {{ activeRequests === null ? '--' : activeRequests.toLocaleString() }}
+                    </p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                      {{ t('admin.dashboard.currentConcurrency') }}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -350,7 +365,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -400,6 +415,10 @@ const appStore = useAppStore()
 const router = useRouter()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 const stats = ref<DashboardStats | null>(null)
+const activeRequests = ref<number | null>(null)
+let realtimeTimer: ReturnType<typeof setInterval> | undefined
+let realtimeLoading = false
+let disposed = false
 const loading = ref(false)
 const chartsLoading = ref(false)
 const userTrendLoading = ref(false)
@@ -657,6 +676,29 @@ const onDateRangeChange = (range: {
 }
 
 // Load data
+const loadRealtimeMetrics = async () => {
+  if (disposed || realtimeLoading || document.visibilityState === 'hidden') return
+  realtimeLoading = true
+  try {
+    const response = await adminAPI.dashboard.getRealtimeMetrics()
+    if (!disposed) {
+      activeRequests.value = Number.isInteger(response.active_requests) && response.active_requests >= 0
+        ? response.active_requests
+        : null
+    }
+  } catch {
+    if (!disposed) activeRequests.value = null
+  } finally {
+    realtimeLoading = false
+  }
+}
+
+const handleVisibilityChange = () => {
+  // Discard the old reading when leaving the page, then refresh on return.
+  activeRequests.value = null
+  if (document.visibilityState !== 'hidden') void loadRealtimeMetrics()
+}
+
 const loadDashboardSnapshot = async (includeStats: boolean) => {
   const currentSeq = ++chartLoadSeq
   if (includeStats && !stats.value) {
@@ -755,6 +797,7 @@ const loadUserSpendingRanking = async () => {
 
 const loadDashboardStats = async () => {
   await Promise.all([
+    loadRealtimeMetrics(),
     loadDashboardSnapshot(true),
     loadUsersTrend(),
     loadUserSpendingRanking()
@@ -772,6 +815,14 @@ const loadChartData = async () => {
 onMounted(() => {
   void refreshBatchImageAccess()
   loadDashboardStats()
+  realtimeTimer = setInterval(() => { void loadRealtimeMetrics() }, 5000)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onUnmounted(() => {
+  disposed = true
+  clearInterval(realtimeTimer)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 </script>
 

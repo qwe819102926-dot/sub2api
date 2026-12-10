@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
@@ -12,6 +13,45 @@ const (
 	opsAccountsPageSize          = 100
 	opsConcurrencyBatchChunkSize = 200
 )
+
+// GetActiveRequestCount counts occupied account slots once per account, including
+// live leases. User/group slots and waiting requests are not added to this total.
+// This dashboard metric is available even when ops monitoring is disabled.
+func (s *OpsService) GetActiveRequestCount(ctx context.Context) (int, error) {
+	if s == nil || s.accountRepo == nil || s.concurrencyService == nil || s.concurrencyService.cache == nil {
+		return 0, errors.New("concurrency statistics unavailable")
+	}
+	accounts, err := s.listAllAccountsForOps(ctx, "", nil)
+	if err != nil {
+		return 0, err
+	}
+	seen := make(map[int64]struct{}, len(accounts))
+	ids := make([]int64, 0, len(accounts))
+	for _, account := range accounts {
+		if account.ID <= 0 {
+			continue
+		}
+		if _, ok := seen[account.ID]; ok {
+			continue
+		}
+		seen[account.ID] = struct{}{}
+		ids = append(ids, account.ID)
+	}
+	total := 0
+	for start := 0; start < len(ids); start += opsConcurrencyBatchChunkSize {
+		end := min(start+opsConcurrencyBatchChunkSize, len(ids))
+		// Preserve the caller's deadline; any failed batch makes the whole
+		// reading unavailable rather than displaying a misleading partial total.
+		counts, err := s.concurrencyService.cache.GetAccountConcurrencyBatch(ctx, ids[start:end])
+		if err != nil {
+			return 0, err
+		}
+		for _, id := range ids[start:end] {
+			total += counts[id]
+		}
+	}
+	return total, nil
+}
 
 type opsAccountStatsRepository interface {
 	ListOpsAccountsForStats(ctx context.Context, platformFilter string, groupIDFilter *int64) ([]Account, error)

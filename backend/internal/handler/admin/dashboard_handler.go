@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -19,14 +20,20 @@ import (
 type DashboardHandler struct {
 	dashboardService   *service.DashboardService
 	aggregationService *service.DashboardAggregationService
+	concurrencyReader  dashboardConcurrencyReader
 	startTime          time.Time // Server start time for uptime calculation
 }
 
+type dashboardConcurrencyReader interface {
+	GetActiveRequestCount(context.Context) (int, error)
+}
+
 // NewDashboardHandler creates a new admin dashboard handler
-func NewDashboardHandler(dashboardService *service.DashboardService, aggregationService *service.DashboardAggregationService) *DashboardHandler {
+func NewDashboardHandler(dashboardService *service.DashboardService, aggregationService *service.DashboardAggregationService, opsService *service.OpsService) *DashboardHandler {
 	return &DashboardHandler{
 		dashboardService:   dashboardService,
 		aggregationService: aggregationService,
+		concurrencyReader:  opsService,
 		startTime:          time.Now(),
 	}
 }
@@ -190,12 +197,21 @@ func (h *DashboardHandler) BackfillAggregation(c *gin.Context) {
 // GetRealtimeMetrics handles getting real-time system metrics
 // GET /api/v1/admin/dashboard/realtime
 func (h *DashboardHandler) GetRealtimeMetrics(c *gin.Context) {
-	// Return mock data for now
+	c.Header("Cache-Control", "no-store")
+	if h.concurrencyReader == nil {
+		response.Error(c, 503, "Concurrency statistics unavailable")
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+	defer cancel()
+	activeRequests, err := h.concurrencyReader.GetActiveRequestCount(ctx)
+	if err != nil {
+		response.Error(c, 503, "Failed to get current concurrency")
+		return
+	}
 	response.Success(c, gin.H{
-		"active_requests":       0,
-		"requests_per_minute":   0,
-		"average_response_time": 0,
-		"error_rate":            0.0,
+		"active_requests": activeRequests,
+		"collected_at":    time.Now().UTC(),
 	})
 }
 

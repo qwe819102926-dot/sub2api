@@ -31,16 +31,12 @@ export async function getStats(): Promise<DashboardStats> {
  */
 export async function getRealtimeMetrics(): Promise<{
   active_requests: number
-  requests_per_minute: number
-  average_response_time: number
-  error_rate: number
+  collected_at: string
 }> {
   const { data } = await apiClient.get<{
     active_requests: number
-    requests_per_minute: number
-    average_response_time: number
-    error_rate: number
-  }>('/admin/dashboard/realtime')
+    collected_at: string
+  }>('/admin/dashboard/realtime', { timeout: 5000 })
   return data
 }
 
