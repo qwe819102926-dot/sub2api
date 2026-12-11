@@ -301,6 +301,7 @@ func TestForwardResponses_DeepSeekChatFallbackNormalizesToolParameters(t *testin
 			if tc.wantSchema == "" {
 				require.ErrorContains(t, err, "tools[0].function.parameters")
 				require.Equal(t, http.StatusBadRequest, rec.Code)
+				require.True(t, IsResponseCommitted(c))
 				require.Equal(t, "invalid_request_error", gjson.Get(rec.Body.String(), "error.type").String())
 				require.Nil(t, upstream.lastReq)
 				return

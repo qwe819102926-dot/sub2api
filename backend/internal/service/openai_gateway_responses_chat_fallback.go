@@ -74,6 +74,7 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 			if err != nil {
 				err = fmt.Errorf("tools[%d].function.parameters (%q): %w", i, tool.Function.Name, err)
 				writeOpenAIResponsesFallbackError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+				MarkResponseCommitted(c)
 				return nil, err
 			}
 			tool.Function.Parameters = parameters
