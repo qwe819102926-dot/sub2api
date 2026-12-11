@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -63,6 +64,20 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 	if err != nil {
 		writeOpenAIResponsesFallbackError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return nil, fmt.Errorf("convert responses to chat completions: %w", err)
+	}
+	if account.IsDeepseek() {
+		for i, tool := range chatReq.Tools {
+			if tool.Type != "function" || tool.Function == nil {
+				continue
+			}
+			parameters, err := normalizeDeepSeekFunctionParameters(tool.Function.Parameters)
+			if err != nil {
+				err = fmt.Errorf("tools[%d].function.parameters (%q): %w", i, tool.Function.Name, err)
+				writeOpenAIResponsesFallbackError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+				return nil, err
+			}
+			tool.Function.Parameters = parameters
+		}
 	}
 
 	billingModel := resolveOpenAIForwardModel(account, originalModel, "")
@@ -123,6 +138,38 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 		return s.streamChatCompletionsAsResponses(c, resp, originalModel, customTools, functionTools, toolSearch, namespaceTools, billingModel, upstreamModel, reasoningEffort, serviceTier, startTime)
 	}
 	return s.bufferChatCompletionsAsResponses(c, resp, originalModel, customTools, functionTools, toolSearch, namespaceTools, billingModel, upstreamModel, reasoningEffort, serviceTier, startTime)
+}
+
+// DeepSeek Chat Completions requires an explicit object type for function
+// parameters. Function arguments are objects, so narrowing a missing or union
+// type to object preserves the constraints that apply to callable arguments.
+func normalizeDeepSeekFunctionParameters(parameters json.RawMessage) (json.RawMessage, error) {
+	const objectType = `"object"`
+	const emptyObjectSchema = `{"type":"object","properties":{}}`
+	const invalidSchemaMessage = "must be a JSON Schema that accepts object arguments"
+	switch string(bytes.TrimSpace(parameters)) {
+	case "", "null", "true":
+		return json.RawMessage(emptyObjectSchema), nil
+	}
+
+	var schema map[string]json.RawMessage
+	if err := json.Unmarshal(parameters, &schema); err != nil {
+		return nil, errors.New(invalidSchemaMessage)
+	}
+	if len(schema) == 0 {
+		return json.RawMessage(emptyObjectSchema), nil
+	}
+	if schemaType, exists := schema["type"]; exists && string(schemaType) != "null" {
+		if string(schemaType) == objectType {
+			return parameters, nil
+		}
+		var types []string
+		if err := json.Unmarshal(schemaType, &types); err != nil || !slices.Contains(types, "object") {
+			return nil, errors.New(invalidSchemaMessage)
+		}
+	}
+	schema["type"] = json.RawMessage(objectType)
+	return json.Marshal(schema)
 }
 
 func (s *OpenAIGatewayService) bufferChatCompletionsAsResponses(

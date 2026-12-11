@@ -259,6 +259,62 @@ func TestForwardResponses_DeepSeekReasoningOnlyStreamProducesVisibleText(t *test
 	require.Contains(t, rec.Body.String(), "data: [DONE]")
 }
 
+func TestForwardResponses_DeepSeekChatFallbackNormalizesToolParameters(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const emptySchema = `{"type":"object","properties":{}}`
+	for _, tc := range []struct {
+		name       string
+		parameters string
+		wantSchema string
+		platform   string
+	}{
+		{"omitted", "", emptySchema, PlatformDeepseek},
+		{"null", `,"parameters":null`, emptySchema, PlatformDeepseek},
+		{"empty", `,"parameters":{}`, emptySchema, PlatformDeepseek},
+		{"unconstrained", `,"parameters":true`, emptySchema, PlatformDeepseek},
+		{"implicit object", `,"parameters":{"properties":{"id":{"type":"string"}},"required":["id"],"additionalProperties":false}`, `{"type":"object","properties":{"id":{"type":"string"}},"required":["id"],"additionalProperties":false}`, PlatformDeepseek},
+		{"explicit object", `,"parameters":{"type":"object","properties":{"x":{"type":["string","null"]}}}`, `{"type":"object","properties":{"x":{"type":["string","null"]}}}`, PlatformDeepseek},
+		{"object union", `,"parameters":{"type":["object","null"],"additionalProperties":false}`, `{"type":"object","additionalProperties":false}`, PlatformDeepseek},
+		{"reference", `,"parameters":{"$ref":"#/$defs/Args","$defs":{"Args":{"type":"object","required":["id"]}}}`, `{"type":"object","$ref":"#/$defs/Args","$defs":{"Args":{"type":"object","required":["id"]}}}`, PlatformDeepseek},
+		{"array arguments", `,"parameters":{"type":"array","items":{"type":"string"}}`, "", PlatformDeepseek},
+		{"non-schema value", `,"parameters":[]`, "", PlatformDeepseek},
+		{"rejects all arguments", `,"parameters":false`, "", PlatformDeepseek},
+		{"other provider", `,"parameters":{"properties":{"id":{"type":"string"}}}`, `{"properties":{"id":{"type":"string"}}}`, PlatformOpenAI},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := []byte(`{"model":"deepseek-v4.1-flash","input":"hello","tools":[{"type":"function","name":"lookup"` + tc.parameters + `}],"tool_choice":{"type":"function","name":"lookup"}}`)
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(body))
+			upstream := &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body: io.NopCloser(strings.NewReader(
+					`{"id":"chatcmpl_tools","choices":[{"index":0,"message":{"role":"assistant","tool_calls":[{"id":"call_lookup","type":"function","function":{"name":"lookup","arguments":"{}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":4,"completion_tokens":2}}`,
+				)),
+			}}
+			svc := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream}
+			account := forceChatResponsesFallbackAccount()
+			account.Platform = tc.platform
+
+			_, err := svc.Forward(context.Background(), c, account, body)
+			if tc.wantSchema == "" {
+				require.ErrorContains(t, err, "tools[0].function.parameters")
+				require.Equal(t, http.StatusBadRequest, rec.Code)
+				require.Equal(t, "invalid_request_error", gjson.Get(rec.Body.String(), "error.type").String())
+				require.Nil(t, upstream.lastReq)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, rec.Code)
+			require.Equal(t, "/v1/chat/completions", upstream.lastReq.URL.Path)
+			require.JSONEq(t, tc.wantSchema, gjson.GetBytes(upstream.lastBody, "tools.0.function.parameters").Raw)
+			require.Equal(t, "lookup", gjson.GetBytes(upstream.lastBody, "tool_choice.function.name").String())
+			require.Equal(t, "lookup", gjson.Get(rec.Body.String(), "output.0.name").String())
+		})
+	}
+}
+
 func TestForwardResponses_AutoSupportedAccountStillUsesResponsesEndpoint(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
