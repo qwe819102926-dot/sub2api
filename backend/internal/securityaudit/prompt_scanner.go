@@ -7,6 +7,12 @@ import (
 	"time"
 )
 
+// Keep the original snapshot and queued payload for audit records. Compact inline
+// images only when preparing chunks for a blocking or asynchronous scanner.
+func promptScanChunks(value string, limit int) []string {
+	return SplitRunes(sanitizePromptAuditText(value), limit)
+}
+
 func SplitRunes(value string, limit int) []string {
 	if limit <= 0 {
 		return nil
