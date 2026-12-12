@@ -250,7 +250,8 @@ func TestWorkerCompactsInlineImagesOnlyForScanner(t *testing.T) {
 	payload := &fakePayloadStore{values: map[int64]string{job.ID: original}}
 	var scanned strings.Builder
 	scanner := PromptScannerFunc(func(_ context.Context, endpoint ActiveEndpoint, chunk string, _ []string) (*NormalizedResult, error) {
-		scanned.WriteString(chunk)
+		_, err := scanned.WriteString(chunk)
+		require.NoError(t, err)
 		return &NormalizedResult{Decision: EventPass, RiskLevel: RiskLow, Action: ActionAllow, GuardEndpointID: endpoint.ID}, nil
 	})
 	cfg := asyncConfig()
