@@ -26,7 +26,9 @@ func NewRedeemHandler(redeemService *service.RedeemService) *RedeemHandler {
 
 // RedeemRequest represents the redeem code request payload
 type RedeemRequest struct {
-	Code string `json:"code" binding:"required"`
+	Code               string `json:"code" binding:"required"`
+	SubscriptionAction string `json:"subscription_action" binding:"omitempty,oneof=extend reset"`
+	SubscriptionID     int64  `json:"subscription_id" binding:"omitempty,gt=0"`
 }
 
 // RedeemResponse represents the redeem response
@@ -53,7 +55,7 @@ func (h *RedeemHandler) Redeem(c *gin.Context) {
 		return
 	}
 
-	result, err := h.redeemService.Redeem(c.Request.Context(), subject.UserID, req.Code)
+	result, err := h.redeemService.RedeemWithSubscriptionAction(c.Request.Context(), subject.UserID, req.Code, req.SubscriptionAction, req.SubscriptionID)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

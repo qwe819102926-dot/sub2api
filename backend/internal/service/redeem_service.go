@@ -408,7 +408,7 @@ func (s *RedeemService) RedeemForAdminFulfillment(ctx context.Context, userID in
 	return s.redeem(ctx, userID, code, bypassRedeemRateLimit)
 }
 
-func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, rateLimitPolicy redeemRateLimitPolicy) (*RedeemCode, error) {
+func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, rateLimitPolicy redeemRateLimitPolicy, choices ...*redeemSubscriptionChoice) (*RedeemCode, error) {
 	if rateLimitPolicy == enforceRedeemRateLimit {
 		if err := s.checkRedeemRateLimit(ctx, userID); err != nil {
 			return nil, err
@@ -456,6 +456,9 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		}
 	default:
 		return nil, unsupportedRedeemTypeError(redeemCode.Type)
+	}
+	if len(choices) > 0 && choices[0].action != "" && (redeemCode.Type != RedeemTypeSubscription || redeemCode.ValidityDays < 0) {
+		return nil, infraerrors.Conflict("REDEEM_SUBSCRIPTION_CHANGED", "兑换码类型已变化，请重新兑换。")
 	}
 
 	// 获取用户信息
@@ -522,13 +525,22 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 			if validityDays == 0 {
 				validityDays = 30
 			}
-			_, _, err := s.subscriptionService.AssignOrExtendSubscription(txCtx, &AssignSubscriptionInput{
+			if len(choices) > 0 {
+				handled, err := s.applyRedeemSubscriptionChoice(txCtx, userID, redeemCode, validityDays, choices[0])
+				if err != nil {
+					return nil, err
+				}
+				if handled {
+					break
+				}
+			}
+			_, _, err := s.subscriptionService.assignOrExtendSubscription(txCtx, &AssignSubscriptionInput{
 				UserID:       userID,
 				GroupID:      *redeemCode.GroupID,
 				ValidityDays: validityDays,
 				AssignedBy:   0, // 系统分配
 				Notes:        fmt.Sprintf("通过兑换码 %s 兑换", redeemCode.Code),
-			})
+			}, true)
 			if err != nil {
 				return nil, fmt.Errorf("assign or extend subscription: %w", err)
 			}
@@ -545,6 +557,11 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 
 	// 事务提交成功后失效缓存
 	s.invalidateRedeemCaches(ctx, userID, redeemCode)
+	if redeemCode.Type == RedeemTypeSubscription && redeemCode.GroupID != nil && s.subscriptionService != nil {
+		if err := s.subscriptionService.invalidateSubscriptionCaches(userID, *redeemCode.GroupID); err != nil {
+			logger.LegacyPrintf("service.redeem", "subscription cache invalidation after redeem: %v", err)
+		}
+	}
 
 	// 余额类正数兑换码触发邀请返利（best-effort，失败不影响兑换结果）
 	if redeemCode.Type == RedeemTypeBalance && redeemCode.Value > 0 {

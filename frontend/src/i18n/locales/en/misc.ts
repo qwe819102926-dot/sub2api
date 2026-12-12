@@ -1,4 +1,19 @@
 export default {
+  subscriptionAction: {
+    title: 'Choose a subscription action',
+    loadFailed: 'Unable to check your current subscriptions. Please try again.',
+    existing: 'You already have an active subscription in this group: {name}',
+    expiresAt: 'Current expiry: {date}',
+    extend: 'Renew · Add time',
+    paidReset: 'Pay to reset subscription',
+    redeemReset: 'Redeem to reset subscription',
+    extendDescription: 'Add the plan or code duration to the current expiry. Keep current usage and quota reset schedules.',
+    paidResetDescription: 'Pay the original subscription plan price to clear daily, weekly and monthly spending and token usage. Restart the original subscription term upon successful payment. The next step shows the price and duration.',
+    redeemResetDescription: 'Consume this code to clear daily, weekly and monthly spending and token usage. Start a new {days}-day term upon successful redemption.',
+    resetWarning: 'Resetting discards the remaining subscription time. Unused quota does not carry over. Confirm that you want an immediate reset.',
+    continuePayment: 'Confirm and continue to payment',
+    confirmRedeem: 'Confirm and redeem',
+  },
 
   checkin: {
     title: 'Daily Check-in',

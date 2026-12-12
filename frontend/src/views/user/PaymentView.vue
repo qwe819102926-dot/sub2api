@@ -116,6 +116,10 @@
                 <h3 class="font-semibold text-amber-900 dark:text-amber-200">{{ t('userSubscriptions.resetTitle') }}</h3>
                 <p class="mt-2 text-sm leading-relaxed text-amber-800 dark:text-amber-300">{{ t('userSubscriptions.resetDescription', { days: resetQuote.validity_days }) }}</p>
               </div>
+              <div v-else-if="activeSubscriptions.some(sub => sub.group_id === selectedPlan?.group_id)" class="rounded-xl bg-primary-50 p-4 text-sm dark:bg-primary-900/20" role="note" data-testid="subscription-extend-confirmation">
+                <h3 class="font-semibold">{{ t('subscriptionAction.extend') }}</h3>
+                <p class="mt-2">{{ t('subscriptionAction.extendDescription') }}</p>
+              </div>
               <div class="card p-5">
                 <!-- Header: platform badge + plan name -->
                 <div class="mb-3 flex flex-wrap items-center gap-2">
@@ -291,6 +295,16 @@
         </div>
       </template>
     </div>
+    <SubscriptionActionDialog
+      :show="!!pendingRenewalPlan"
+      :name="pendingRenewalSubscription?.group?.name || pendingRenewalPlan?.group_name || pendingRenewalPlan?.name || ''"
+      :expires-at="pendingRenewalSubscription?.expires_at"
+      :busy="submitting"
+      :error="renewalChoiceError"
+      paid
+      @close="pendingRenewalPlan = null"
+      @confirm="confirmRenewalAction"
+    />
     <!-- Renewal Plan Selection Modal -->
     <Teleport to="body">
       <Transition name="modal">
@@ -351,6 +365,7 @@ import {
 import { platformAccentBarClass, platformBadgeLightClass, platformBadgeClass, platformTextClass, platformLabel } from '@/utils/platformColors'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
+import SubscriptionActionDialog from '@/components/subscription/SubscriptionActionDialog.vue'
 import { groupSubscriptionPlans, type SubscriptionCategoryKey } from '@/components/payment/subscriptionCategories'
 import PaymentStatusPanel from '@/components/payment/PaymentStatusPanel.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -841,9 +856,60 @@ function planPeakRateLabel(plan: SubscriptionPlan): string {
   return formatPeakRateWindow(plan, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset))
 }
 
-function selectPlan(plan: SubscriptionPlan) {
-  selectedPlan.value = plan
+const pendingRenewalPlan = ref<SubscriptionPlan | null>(null)
+const renewalChoiceError = ref('')
+const pendingRenewalSubscription = computed(() => activeSubscriptions.value.find(sub => sub.group_id === pendingRenewalPlan.value?.group_id))
+
+async function selectPlan(plan: SubscriptionPlan) {
+  if (submitting.value) return
+  resetQuote.value = null
   errorMessage.value = ''
+  submitting.value = true
+  try {
+    await subscriptionStore.fetchActiveSubscriptions(true)
+    if (activeSubscriptions.value.some(sub => sub.group_id === plan.group_id)) {
+      renewalChoiceError.value = ''
+      pendingRenewalPlan.value = plan
+      return
+    }
+    selectedPlan.value = plan
+  } catch (err: unknown) {
+    errorMessage.value = extractApiErrorMessage(err, t('subscriptionAction.loadFailed'))
+    appStore.showError(errorMessage.value)
+  } finally {
+    submitting.value = false
+  }
+}
+
+async function confirmRenewalAction(action: 'extend' | 'reset') {
+  const plan = pendingRenewalPlan.value
+  const sub = pendingRenewalSubscription.value
+  if (!plan || submitting.value) return
+  if (action === 'extend') {
+    resetQuote.value = null
+    selectedPlan.value = plan
+    pendingRenewalPlan.value = null
+    return
+  }
+  if (!sub) {
+    renewalChoiceError.value = t('userSubscriptions.resetUnavailable')
+    return
+  }
+  submitting.value = true
+  renewalChoiceError.value = ''
+  try {
+    let response = await paymentAPI.getSubscriptionResetQuote(sub.id)
+    if (response.data.plan_ids?.includes(plan.id)) {
+      response = await paymentAPI.getSubscriptionResetQuote(sub.id, plan.id)
+    }
+    applyResetQuote(response.data)
+    await router.replace({ path: '/purchase', query: { tab: 'subscription', reset_subscription: String(sub.id) } })
+    pendingRenewalPlan.value = null
+  } catch (err: unknown) {
+    renewalChoiceError.value = extractI18nErrorMessage(err, t, 'payment.errors', t('userSubscriptions.resetUnavailable'))
+  } finally {
+    submitting.value = false
+  }
 }
 
 function applyResetQuote(quote: SubscriptionResetQuote) {
@@ -875,8 +941,7 @@ async function chooseResetPlan(plan: SubscriptionPlan) {
 function selectPlanFromModal(plan: SubscriptionPlan) {
   showRenewalModal.value = false
   renewGroupId.value = null
-  selectedPlan.value = plan
-  errorMessage.value = ''
+  selectPlan(plan)
 }
 
 function closeRenewalModal() {
@@ -1298,7 +1363,7 @@ async function initializePaymentPage() {
         const groupId = Number(route.query.group)
         const groupPlans = checkout.value.plans.filter(p => p.group_id === groupId)
         if (groupPlans.length === 1) {
-          selectedPlan.value = groupPlans[0]
+          await selectPlan(groupPlans[0])
         } else if (groupPlans.length > 1) {
           renewGroupId.value = groupId
           showRenewalModal.value = true

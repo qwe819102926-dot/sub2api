@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import RedeemView from '../RedeemView.vue'
+import SubscriptionActionDialog from '@/components/subscription/SubscriptionActionDialog.vue'
 
 const { redeem, getHistory, refreshUser, fetchActiveSubscriptions, showError, showWarning, showSuccess } = vi.hoisted(() => ({
   redeem: vi.fn(),
@@ -53,6 +54,38 @@ describe('RedeemView paginated history', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it.each(['extend', 'reset'] as const)('waits for an explicit %s choice and submits the same code and subscription', async (action) => {
+    redeem.mockRejectedValueOnce({ reason: 'REDEEM_SUBSCRIPTION_CHOICE_REQUIRED', metadata: { subscription_id: '7', group_name: 'DeepSeek', validity_days: '30', expires_at: '2099-01-01T00:00:00Z' } })
+    const wrapper = await submitCode()
+    const dialog = wrapper.getComponent(SubscriptionActionDialog)
+    expect(dialog.props('show')).toBe(true)
+    expect(dialog.props('days')).toBe(30)
+    expect(refreshUser).not.toHaveBeenCalled()
+    expect(showError).not.toHaveBeenCalled()
+    expect(wrapper.get('input#code').attributes('disabled')).toBeDefined()
+    redeem.mockResolvedValueOnce({ type: 'subscription', value: 30 })
+    dialog.vm.$emit('confirm', action)
+    await flushPromises()
+    expect(redeem).toHaveBeenLastCalledWith('REDEEM-CODE', action, 7)
+    expect(dialog.props('show')).toBe(false)
+    expect(fetchActiveSubscriptions).toHaveBeenCalledWith(true)
+    expect(wrapper.get('input#code').element.value).toBe('')
+    wrapper.unmount()
+  })
+
+  it('cancels the choice without consuming a code or refreshing user data', async () => {
+    redeem.mockRejectedValueOnce({ reason: 'REDEEM_SUBSCRIPTION_CHOICE_REQUIRED', metadata: { subscription_id: '7', group_name: 'DeepSeek', validity_days: '30' } })
+    const wrapper = await submitCode()
+    const dialog = wrapper.getComponent(SubscriptionActionDialog)
+    dialog.vm.$emit('close')
+    await flushPromises()
+    expect(dialog.props('show')).toBe(false)
+    expect(redeem).toHaveBeenCalledTimes(1)
+    expect(refreshUser).not.toHaveBeenCalled()
+    expect(wrapper.get('input#code').element.value).toBe(' REDEEM-CODE ')
+    wrapper.unmount()
   })
 
   it('pages on the server, changes size, and resets page and total after redeeming', async () => {

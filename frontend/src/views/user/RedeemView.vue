@@ -37,7 +37,7 @@
                   type="text"
                   required
                   :placeholder="t('redeem.redeemCodePlaceholder')"
-                  :disabled="submitting"
+                  :disabled="submitting || !!subscriptionChoice"
                   class="input py-3 pl-12 text-lg"
                 />
               </div>
@@ -48,7 +48,7 @@
 
             <button
               type="submit"
-              :disabled="!redeemCode || submitting"
+              :disabled="!redeemCode || submitting || !!subscriptionChoice"
               class="btn btn-primary w-full py-3"
             >
               <svg
@@ -362,6 +362,16 @@
         </div>
       </div>
     </div>
+    <SubscriptionActionDialog
+      :show="!!subscriptionChoice"
+      :name="subscriptionChoice?.name || ''"
+      :expires-at="subscriptionChoice?.expiresAt"
+      :days="subscriptionChoice?.days"
+      :busy="submitting"
+      :error="errorMessage"
+      @close="subscriptionChoice = null"
+      @confirm="confirmSubscriptionRedeem"
+    />
   </AppLayout>
 </template>
 
@@ -374,6 +384,7 @@ import { useSubscriptionStore } from '@/stores/subscriptions'
 import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
+import SubscriptionActionDialog from '@/components/subscription/SubscriptionActionDialog.vue'
 import { formatDateTime } from '@/utils/format'
 
 const { t } = useI18n()
@@ -395,6 +406,11 @@ const redeemResult = ref<{
   validity_days?: number
 } | null>(null)
 const errorMessage = ref('')
+const subscriptionChoice = ref<{ code: string; id: number; name: string; days: number; expiresAt: string } | null>(null)
+
+function confirmSubscriptionRedeem(action: 'extend' | 'reset') {
+  if (subscriptionChoice.value) redeem(action)
+}
 
 // History data
 const history = ref<RedeemHistoryItem[]>([])
@@ -474,6 +490,12 @@ const fetchHistory = async (page = 1) => {
 }
 
 const handleRedeem = async () => {
+  if (submitting.value || subscriptionChoice.value) return
+  await redeem()
+}
+
+const redeem = async (action?: 'extend' | 'reset') => {
+  if (submitting.value) return
   if (!redeemCode.value.trim()) {
     appStore.showError(t('redeem.pleaseEnterCode'))
     return
@@ -484,8 +506,12 @@ const handleRedeem = async () => {
   redeemResult.value = null
 
   try {
-    const result = await redeemAPI.redeem(redeemCode.value.trim())
+    const choice = subscriptionChoice.value
+    const result = action && choice
+      ? await redeemAPI.redeem(choice.code, action, choice.id)
+      : await redeemAPI.redeem(redeemCode.value.trim())
 
+    subscriptionChoice.value = null
     redeemResult.value = result
 
     // Refresh user data to get updated balance/concurrency
@@ -510,7 +536,17 @@ const handleRedeem = async () => {
     // Show success toast
     appStore.showSuccess(t('redeem.codeRedeemSuccess'))
   } catch (error: any) {
-    errorMessage.value = error.response?.data?.detail || t('redeem.failedToRedeem')
+    const detail = error.response?.data || error
+    if (detail.reason === 'REDEEM_SUBSCRIPTION_CHOICE_REQUIRED') {
+      const metadata = detail.metadata || {}
+      const id = Number(metadata.subscription_id)
+      const days = Number(metadata.validity_days)
+      if (Number.isSafeInteger(id) && id > 0 && Number.isInteger(days) && days > 0) {
+        subscriptionChoice.value = { code: redeemCode.value.trim(), id, days, name: metadata.group_name || '', expiresAt: metadata.expires_at || '' }
+        return
+      }
+    }
+    errorMessage.value = detail.detail || detail.message || t('redeem.failedToRedeem')
 
     appStore.showError(t('redeem.redeemFailed'))
   } finally {

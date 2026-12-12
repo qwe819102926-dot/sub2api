@@ -1,4 +1,19 @@
 export default {
+  subscriptionAction: {
+    title: '请选择订阅操作',
+    loadFailed: '无法确认当前订阅状态，请稍后重试。',
+    existing: '您已拥有此分组的有效订阅：{name}',
+    expiresAt: '当前到期时间：{date}',
+    extend: '续费订阅 · 增加时长',
+    paidReset: '付费重置订阅',
+    redeemReset: '兑换重置订阅',
+    extendDescription: '在当前到期时间上增加本次套餐或兑换码的时长，保留已用额度和当前额度刷新周期。',
+    paidResetDescription: '按原订阅套餐价格付费，清零日、周、月已用额度及 Token 用量，有效期按原订阅周期从支付成功时重新计算。下一步会显示具体价格和天数。',
+    redeemResetDescription: '消耗此兑换码，清零日、周、月已用额度及 Token 用量，有效期从兑换成功时重新计算为 {days} 天。',
+    resetWarning: '重置后，原订阅剩余时长不叠加，未使用的额度不结转。请确认您需要立即重置。',
+    continuePayment: '确认选择，继续支付',
+    confirmRedeem: '确认选择并兑换',
+  },
 
   checkin: {
     title: '每日签到',

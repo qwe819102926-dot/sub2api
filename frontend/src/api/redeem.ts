@@ -30,7 +30,7 @@ export interface RedeemHistoryItem {
  * @param code - Redeem code string
  * @returns Redemption result with updated balance or concurrency
  */
-export async function redeem(code: string): Promise<{
+export async function redeem(code: string, subscriptionAction?: 'extend' | 'reset', subscriptionId?: number): Promise<{
   message: string
   type: string
   value: number
@@ -38,6 +38,10 @@ export async function redeem(code: string): Promise<{
   new_concurrency?: number
 }> {
   const payload: RedeemCodeRequest = { code }
+  if (subscriptionAction) {
+    payload.subscription_action = subscriptionAction
+    payload.subscription_id = subscriptionId
+  }
 
   const { data } = await apiClient.post<{
     message: string

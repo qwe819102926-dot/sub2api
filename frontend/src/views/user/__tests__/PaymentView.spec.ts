@@ -5,6 +5,7 @@ import { PAYMENT_RECOVERY_STORAGE_KEY } from '@/components/payment/paymentFlow'
 import { formatPaymentAmount } from '@/components/payment/currency'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
+import SubscriptionActionDialog from '@/components/subscription/SubscriptionActionDialog.vue'
 import type { CheckoutInfoResponse, MethodLimit, SubscriptionPlan } from '@/types/payment'
 
 const routeState = vi.hoisted(() => ({
@@ -23,6 +24,7 @@ const showInfo = vi.hoisted(() => vi.fn())
 const showWarning = vi.hoisted(() => vi.fn())
 const getCheckoutInfo = vi.hoisted(() => vi.fn())
 const getSubscriptionResetQuote = vi.hoisted(() => vi.fn())
+const activeSubscriptions = vi.hoisted(() => [] as Array<{ id: number; group_id: number; expires_at: string }>)
 const bridgeInvoke = vi.hoisted(() => vi.fn())
 
 vi.mock('vue-router', async () => {
@@ -66,7 +68,7 @@ vi.mock('@/stores/payment', () => ({
 
 vi.mock('@/stores/subscriptions', () => ({
   useSubscriptionStore: () => ({
-    activeSubscriptions: [],
+    activeSubscriptions,
     fetchActiveSubscriptions,
   }),
 }))
@@ -328,6 +330,65 @@ async function mountSubscriptionPlanList(planCount: number, extraPlans: Subscrip
   await flushPromises()
   return wrapper
 }
+
+beforeEach(() => { activeSubscriptions.splice(0) })
+
+describe('PaymentView renewal action choice', () => {
+  it.each(['extend', 'reset'] as const)('requires a choice from the renewal link and sends the %s order', async (action) => {
+    activeSubscriptions.push({ id: 5, group_id: 3, expires_at: '2099-01-01T00:00:00Z' })
+    getSubscriptionResetQuote.mockResolvedValue({ data: { subscription_id: 5, plan_id: 7, group_id: 3, plan_name: 'Starter', price: 128, validity_days: 30 } })
+    const wrapper = await mountSubscriptionConfirm()
+    const dialog = wrapper.getComponent(SubscriptionActionDialog)
+    expect(dialog.props('show')).toBe(true)
+    expect(createOrder).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="subscription-reset-confirmation"]').exists()).toBe(false)
+    dialog.vm.$emit('confirm', action)
+    await flushPromises()
+    expect(dialog.props('show')).toBe(false)
+    if (action === 'reset') {
+      expect(getSubscriptionResetQuote).toHaveBeenCalledWith(5)
+      expect(routerReplace).toHaveBeenCalledWith({ path: '/purchase', query: { tab: 'subscription', reset_subscription: '5' } })
+      expect(wrapper.find('[data-testid="subscription-reset-confirmation"]').exists()).toBe(true)
+    } else {
+      expect(wrapper.find('[data-testid="subscription-extend-confirmation"]').exists()).toBe(true)
+    }
+    createOrder.mockRejectedValueOnce(new Error('Stop before payment'))
+    await wrapper.findAll('button').find(button => button.text().includes(action === 'reset' ? 'userSubscriptions.resetPay' : 'payment.createOrder'))!.trigger('click')
+    await flushPromises()
+    expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ order_type: 'subscription', plan_id: 7 }))
+    expect(createOrder.mock.calls[0][0].subscription_reset_id).toBe(action === 'reset' ? 5 : undefined)
+    wrapper.unmount()
+  })
+
+  it('prompts from a plan card and can cancel without creating an order', async () => {
+    activeSubscriptions.push({ id: 5, group_id: 3, expires_at: '2099-01-01T00:00:00Z' })
+    const wrapper = await mountSubscriptionPlanList(1)
+    const card = wrapper.getComponent(SubscriptionPlanCard)
+    card.vm.$emit('select', card.props('plan'))
+    await flushPromises()
+    const dialog = wrapper.getComponent(SubscriptionActionDialog)
+    expect(fetchActiveSubscriptions).toHaveBeenCalledWith(true)
+    expect(dialog.props('show')).toBe(true)
+    dialog.vm.$emit('close')
+    await flushPromises()
+    expect(dialog.props('show')).toBe(false)
+    expect(createOrder).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('keeps the choice open when reset is unavailable instead of extending', async () => {
+    activeSubscriptions.push({ id: 5, group_id: 3, expires_at: '2099-01-01T00:00:00Z' })
+    getSubscriptionResetQuote.mockRejectedValue(new Error('Original plan unavailable'))
+    const wrapper = await mountSubscriptionConfirm()
+    const dialog = wrapper.getComponent(SubscriptionActionDialog)
+    dialog.vm.$emit('confirm', 'reset')
+    await flushPromises()
+    expect(dialog.props('show')).toBe(true)
+    expect(dialog.props('error')).toContain('Original plan unavailable')
+    expect(createOrder).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
 
 describe('PaymentView subscription plan grid', () => {
   it.each([3, 4, 6])('groups %i plans from separate groups by platform', async (planCount) => {

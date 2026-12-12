@@ -1,8 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getHistory } from '../redeem'
+import { getHistory, redeem } from '../redeem'
 
-const { get } = vi.hoisted(() => ({ get: vi.fn() }))
-vi.mock('../client', () => ({ apiClient: { get } }))
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+vi.mock('../client', () => ({ apiClient: { get, post } }))
+
+describe('subscription redemption choice payload', () => {
+  it.each(['extend', 'reset'] as const)('sends the confirmed %s action and target subscription', async (action) => {
+    post.mockResolvedValue({ data: { type: 'subscription', value: 30 } })
+    await redeem('CODE', action, 7)
+    expect(post).toHaveBeenLastCalledWith('/redeem', { code: 'CODE', subscription_action: action, subscription_id: 7 })
+  })
+})
 
 describe('redemption history pagination', () => {
   beforeEach(() => vi.clearAllMocks())

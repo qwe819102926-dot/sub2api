@@ -1875,6 +1875,8 @@ export interface BatchUpdateRedeemCodesRequest {
 
 export interface RedeemCodeRequest {
   code: string
+  subscription_action?: 'extend' | 'reset'
+  subscription_id?: number
 }
 
 // ==================== Dashboard & Statistics ====================
