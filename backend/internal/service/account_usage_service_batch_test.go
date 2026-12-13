@@ -106,6 +106,10 @@ func (r *usageBatchLogRepoStub) ListWithFilters(context.Context, pagination.Pagi
 func (r *usageBatchLogRepoStub) GetGlobalStats(context.Context, time.Time, time.Time) (*usagestats.UsageStats, error) {
 	return nil, nil
 }
+func (r *usageBatchLogRepoStub) GetUpstreamAccountUsage(context.Context, usagestats.UsageLogFilters) ([]usagestats.UpstreamAccountUsage, error) {
+	return nil, nil
+}
+
 func (r *usageBatchLogRepoStub) GetStatsWithFilters(context.Context, usagestats.UsageLogFilters) (*usagestats.UsageStats, error) {
 	return nil, nil
 }

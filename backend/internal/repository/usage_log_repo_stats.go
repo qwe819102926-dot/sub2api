@@ -663,8 +663,7 @@ func (r *usageLogRepository) GetGlobalStats(ctx context.Context, startTime, endT
 	return stats, nil
 }
 
-// GetStatsWithFilters gets usage statistics with optional filters
-func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters UsageLogFilters) (*UsageStats, error) {
+func usageStatsWhere(filters UsageLogFilters) (string, []any) {
 	conditions := make([]string, 0, 9)
 	args := make([]any, 0, 9)
 
@@ -704,6 +703,12 @@ func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters Us
 		args = append(args, *filters.EndTime)
 	}
 
+	return buildWhere(conditions), args
+}
+
+// GetStatsWithFilters gets usage statistics with optional filters.
+func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters UsageLogFilters) (*UsageStats, error) {
+	where, args := usageStatsWhere(filters)
 	query := fmt.Sprintf(`
 		WITH scoped AS (
 			SELECT
@@ -745,7 +750,7 @@ func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters Us
 			(upstream_endpoint),
 			(inbound_endpoint, upstream_endpoint)
 		)
-	`, usageCostExpression(filters.PrincipalCostOnly, ""), buildWhere(conditions))
+	`, usageCostExpression(filters.PrincipalCostOnly, ""), where)
 
 	stats := &UsageStats{}
 	var totalAccountCost, totalWalletCost, totalBonusCost float64

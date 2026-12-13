@@ -498,3 +498,12 @@ func (s *UsageService) GetStatsWithFilters(ctx context.Context, filters usagesta
 	}
 	return stats, nil
 }
+
+// GetUpstreamAccountUsage aggregates recorded requests for the selected period by upstream account.
+func (s *UsageService) GetUpstreamAccountUsage(ctx context.Context, filters usagestats.UsageLogFilters) ([]usagestats.UpstreamAccountUsage, error) {
+	rows, err := s.usageRepo.GetUpstreamAccountUsage(ctx, filters)
+	if err != nil {
+		return nil, fmt.Errorf("get upstream account usage: %w", err)
+	}
+	return rows, nil
+}

@@ -29,6 +29,15 @@ export interface AdminUsageStatsResponse {
   endpoint_paths?: EndpointStat[]
 }
 
+export interface UpstreamAccountUsage {
+  account_id: number
+  account_name: string
+  base_url: string
+  requests: number
+  total_tokens: number
+  account_cost: number
+}
+
 export interface SimpleUser {
   id: number
   email: string
@@ -97,6 +106,14 @@ export interface AdminUsageQueryParams extends UsageQueryParams {
 }
 
 // ==================== API Functions ====================
+
+export async function getUpstreamAccounts(
+  params: AdminUsageQueryParams,
+  signal: AbortSignal,
+): Promise<UpstreamAccountUsage[]> {
+  const { data } = await apiClient.get<UpstreamAccountUsage[]>('/admin/usage/upstream-accounts', { params, signal })
+  return data
+}
 
 /**
  * List all usage logs with optional filters (admin only)

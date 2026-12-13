@@ -25,6 +25,7 @@ import (
 )
 
 type UsageLogRepository interface {
+	GetUpstreamAccountUsage(ctx context.Context, filters usagestats.UsageLogFilters) ([]usagestats.UpstreamAccountUsage, error)
 	// Create creates a usage log and returns whether it was actually inserted.
 	// inserted is false when the insert was skipped due to conflict (idempotent retries).
 	Create(ctx context.Context, log *UsageLog) (inserted bool, err error)

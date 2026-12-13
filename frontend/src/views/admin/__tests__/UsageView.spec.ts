@@ -720,8 +720,10 @@ describe('admin UsageView ranking tab', () => {
     expect(wrapper.find('[data-test="ranking"]').exists()).toBe(false)
 
     const tabs = wrapper.findAll('[data-testid="usage-detail-tab"]')
-    expect(tabs).toHaveLength(3)
-    await tabs[2].trigger('click')
+    expect(tabs.some(tab => tab.text() === 'usage.upstreamUsage.title')).toBe(true)
+    const rankingTab = tabs.find(tab => tab.text() === 'usage.tabs.ranking')
+    expect(rankingTab).toBeDefined()
+    await rankingTab!.trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-test="ranking"]').exists()).toBe(true)
 
