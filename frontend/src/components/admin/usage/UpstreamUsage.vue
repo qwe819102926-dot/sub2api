@@ -59,7 +59,10 @@
               </td>
               <td v-if="view === 'url'" class="whitespace-nowrap px-4 py-3 text-right tabular-nums">{{ row.accountCount.toLocaleString() }}</td>
               <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">{{ row.requests.toLocaleString() }}</td>
-              <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">{{ row.total_tokens.toLocaleString() }}</td>
+              <td
+                class="whitespace-nowrap px-4 py-3 text-right tabular-nums"
+                :title="row.total_tokens.toLocaleString()"
+              >{{ formatCompactNumber(row.total_tokens) }}</td>
               <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">${{ formatCostFixed(row.account_cost, 4) }}</td>
             </tr>
           </tbody>
@@ -81,7 +84,7 @@ import { useI18n } from 'vue-i18n'
 import { getUpstreamAccounts, type AdminUsageQueryParams, type UpstreamAccountUsage } from '@/api/admin/usage'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import { formatCostFixed } from '@/utils/format'
+import { formatCompactNumber, formatCostFixed } from '@/utils/format'
 
 const props = defineProps<{ params: AdminUsageQueryParams }>()
 const { t } = useI18n()
