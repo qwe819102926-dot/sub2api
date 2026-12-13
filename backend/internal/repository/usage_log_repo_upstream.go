@@ -59,8 +59,10 @@ func normalizeUsageBaseURL(raw string) string {
 		return ""
 	}
 	host := strings.ToLower(u.Hostname())
-	switch port := u.Port(); {
-	case port != "" && !(u.Scheme == "http" && port == "80") && !(u.Scheme == "https" && port == "443"):
+	port := u.Port()
+	isDefaultPort := (u.Scheme == "http" && port == "80") || (u.Scheme == "https" && port == "443")
+	switch {
+	case port != "" && !isDefaultPort:
 		host = net.JoinHostPort(host, port)
 	case strings.Contains(host, ":"):
 		host = "[" + host + "]"
