@@ -50,6 +50,10 @@ type ScheduledManxueRun struct {
 
 // ScheduledTestPlanRepository defines the data access interface for test plans.
 type ScheduledTestPlanRepository interface {
+	ListCandyPlans(ctx context.Context, search, result string, limit, offset int64) ([]CandyPlanSummary, int64, error)
+	GetCandyPlans(ctx context.Context, ids []int64) ([]*ScheduledTestPlan, error)
+	CreateCandyPlans(ctx context.Context, plans []*ScheduledTestPlan) (int64, error)
+	UpdateCandyPlans(ctx context.Context, plans []*ScheduledTestPlan) error
 	Create(ctx context.Context, plan *ScheduledTestPlan) (*ScheduledTestPlan, error)
 	GetByID(ctx context.Context, id int64) (*ScheduledTestPlan, error)
 	ListByAccountID(ctx context.Context, accountID int64) ([]*ScheduledTestPlan, error)

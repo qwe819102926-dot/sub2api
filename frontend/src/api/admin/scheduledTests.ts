@@ -5,6 +5,7 @@
 
 import { apiClient } from '../client'
 import type {
+  PaginatedResponse,
   ScheduledTestPlan,
   ScheduledTestResult,
   CreateScheduledTestPlanRequest,
@@ -74,7 +75,50 @@ export async function listResults(planId: number, limit?: number): Promise<Sched
   return data ?? []
 }
 
+export type CandyPlanResult = 'correct' | 'incorrect' | 'failed' | 'running' | 'not_run'
+
+export interface CandyPlanSummary extends ScheduledTestPlan {
+  account_name: string
+  result: CandyPlanResult
+  tested_at?: string
+}
+
+export interface CandyPlanSettings {
+  cron_expression?: string
+  max_results?: number
+  enabled?: boolean
+}
+
+export interface CandyPlanTarget {
+  account_id: number
+  model_id: string
+}
+
+export async function listCandyPlans(
+  params: { page: number; page_size: number; search: string; result: string },
+  signal?: AbortSignal
+): Promise<PaginatedResponse<CandyPlanSummary>> {
+  const { data } = await apiClient.get<PaginatedResponse<CandyPlanSummary>>(
+    '/admin/scheduled-test-plans/candy', { params, signal }
+  )
+  return data
+}
+
+export async function createCandyPlans(settings: CandyPlanSettings, targets: CandyPlanTarget[]) {
+  const { data } = await apiClient.post<{ created: number; skipped: number }>(
+    '/admin/scheduled-test-plans/candy/batch', { ...settings, targets }
+  )
+  return data
+}
+
+export async function updateCandyPlans(settings: CandyPlanSettings, planIDs: number[]) {
+  await apiClient.put('/admin/scheduled-test-plans/candy/batch', { ...settings, plan_ids: planIDs })
+}
+
 export const scheduledTestsAPI = {
+  listCandyPlans,
+  createCandyPlans,
+  updateCandyPlans,
   listByAccount,
   create,
   update,

@@ -560,6 +560,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/scheduled-tests',
+    name: 'AdminScheduledTests',
+    component: () => import('@/views/admin/CandyScheduledTestsView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Scheduled Tests',
+      titleKey: 'admin.scheduledTests.title',
+      descriptionKey: 'admin.candyPlans.description'
+    }
+  },
+  {
     path: '/admin/plugins',
     name: 'AdminPlugins',
     component: () => import('@/views/admin/PluginsView.vue'),

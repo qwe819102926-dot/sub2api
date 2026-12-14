@@ -179,3 +179,49 @@ func (h *ScheduledTestHandler) ListResults(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, results)
 }
+
+func (h *ScheduledTestHandler) ListCandyPlans(c *gin.Context) {
+	page, pageSize := response.ParsePagination(c)
+	pageSize = min(pageSize, 100)
+	if page > 1_000_000 {
+		response.BadRequest(c, "page out of range")
+		return
+	}
+	items, total, err := h.scheduledTestSvc.ListCandyPlans(c.Request.Context(),
+		c.Query("search"), c.Query("result"), int64(pageSize), int64(page-1)*int64(pageSize))
+	if response.ErrorFrom(c, err) {
+		return
+	}
+	response.Paginated(c, items, total, page, pageSize)
+}
+
+func (h *ScheduledTestHandler) CreateCandyPlans(c *gin.Context) {
+	var req struct {
+		service.CandyPlanSettings
+		Targets []service.CandyPlanTarget `json:"targets" binding:"required,min=1,max=100,dive"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.InvalidRequest(c)
+		return
+	}
+	created, err := h.scheduledTestSvc.CreateCandyPlans(c.Request.Context(), req.Targets, req.CandyPlanSettings)
+	if response.ErrorFrom(c, err) {
+		return
+	}
+	response.Success(c, gin.H{"created": created, "skipped": int64(len(req.Targets)) - created})
+}
+
+func (h *ScheduledTestHandler) UpdateCandyPlans(c *gin.Context) {
+	var req struct {
+		service.CandyPlanSettings
+		PlanIDs []int64 `json:"plan_ids" binding:"required,min=1,max=100,unique,dive,gt=0"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.InvalidRequest(c)
+		return
+	}
+	if response.ErrorFrom(c, h.scheduledTestSvc.UpdateCandyPlans(c.Request.Context(), req.PlanIDs, req.CandyPlanSettings)) {
+		return
+	}
+	response.Success(c, nil)
+}
