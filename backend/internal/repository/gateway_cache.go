@@ -26,6 +26,39 @@ func NewGatewayCache(rdb *redis.Client) service.GatewayCache {
 	return &gatewayCache{rdb: rdb}
 }
 
+var _ service.UserAccountExclusionCache = (*gatewayCache)(nil)
+
+const userAccountExclusionsPrefix = "gateway:user_account_exclusions:"
+
+func (c *gatewayCache) ExcludeUserAccount(ctx context.Context, userID, accountID int64, ttl time.Duration) error {
+	key := userAccountExclusionsPrefix + strconv.FormatInt(userID, 10)
+	now := time.Now()
+	pipe := c.rdb.TxPipeline()
+	pipe.ZRemRangeByScore(ctx, key, "-inf", strconv.FormatInt(now.UnixMilli(), 10))
+	pipe.ZAddGT(ctx, key, redis.Z{Score: float64(now.Add(ttl).UnixMilli()), Member: strconv.FormatInt(accountID, 10)})
+	pipe.Expire(ctx, key, ttl)
+	_, err := pipe.Exec(ctx)
+	return err
+}
+
+func (c *gatewayCache) ListUserExcludedAccounts(ctx context.Context, userID int64) ([]int64, error) {
+	key := userAccountExclusionsPrefix + strconv.FormatInt(userID, 10)
+	now := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	members, err := c.rdb.ZRangeByScore(ctx, key, &redis.ZRangeBy{Min: "(" + now, Max: "+inf"}).Result()
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(members))
+	for _, member := range members {
+		id, err := strconv.ParseInt(member, 10, 64)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
 // buildSessionKey 构建 session key，包含 groupID 实现分组隔离
 // 格式: sticky_session:{groupID}:{sessionHash}
 func buildSessionKey(groupID int64, sessionHash string) string {

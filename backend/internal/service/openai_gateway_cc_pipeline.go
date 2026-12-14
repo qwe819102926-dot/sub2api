@@ -94,8 +94,9 @@ func (s *OpenAIGatewayService) failoverOpenAIUpstreamHTTPError(
 		requestBytes = requestBodyBytes[0]
 	}
 	parameterBodyLimited := isCodeArtsLargeRequestParameterError(resp.StatusCode, respBody, requestBytes)
-	shouldFailover := s.shouldFailoverOpenAIUpstreamResponse(resp.StatusCode, upstreamMsg, respBody) || parameterBodyLimited
-	bodyLimited := shouldFailover && (parameterBodyLimited || isOpenAIRequestBodyTooLargeError(resp.StatusCode, upstreamMsg, respBody))
+	channelRejected := c != nil && !IsResponseCommitted(c) && isDeepSeekChannelVerificationError(account, resp.StatusCode, respBody)
+	shouldFailover := channelRejected || s.shouldFailoverOpenAIUpstreamResponse(resp.StatusCode, upstreamMsg, respBody) || parameterBodyLimited
+	bodyLimited := !channelRejected && shouldFailover && (parameterBodyLimited || isOpenAIRequestBodyTooLargeError(resp.StatusCode, upstreamMsg, respBody))
 	tempUnscheduled := false
 	if c != nil && account != nil && account.Platform != PlatformGrok && !shouldFailover && !IsResponseCommitted(c) && s.rateLimitService != nil {
 		tempUnscheduled = s.rateLimitService.CheckErrorPolicy(ctx, account, resp.StatusCode, respBody, upstreamModel) == ErrorPolicyTempUnscheduled
@@ -130,6 +131,15 @@ func (s *OpenAIGatewayService) failoverOpenAIUpstreamHTTPError(
 		Message:            upstreamMsg,
 		Detail:             upstreamDetail,
 	})
+	if channelRejected {
+		s.excludeDeepSeekChannelForUser(ctx, account.ID)
+		return &UpstreamFailoverError{
+			StatusCode:        http.StatusBadGateway,
+			ResponseHeaders:   resp.Header.Clone(),
+			Reason:            deepSeekChannelFailoverReason,
+			NextAccountAction: NextAccountRetry,
+		}
+	}
 	shouldDisable := tempUnscheduled
 	if account.Platform != PlatformGrok && !tempUnscheduled && !bodyLimited {
 		shouldDisable = s.handleOpenAIAccountUpstreamError(ctx, account, resp.StatusCode, resp.Header, respBody, upstreamModel)
