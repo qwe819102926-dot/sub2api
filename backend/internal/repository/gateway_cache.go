@@ -44,7 +44,9 @@ func (c *gatewayCache) ExcludeUserAccount(ctx context.Context, userID, accountID
 func (c *gatewayCache) ListUserExcludedAccounts(ctx context.Context, userID int64) ([]int64, error) {
 	key := userAccountExclusionsPrefix + strconv.FormatInt(userID, 10)
 	now := strconv.FormatInt(time.Now().UnixMilli(), 10)
-	members, err := c.rdb.ZRangeByScore(ctx, key, &redis.ZRangeBy{Min: "(" + now, Max: "+inf"}).Result()
+	members, err := c.rdb.ZRangeArgs(ctx, redis.ZRangeArgs{
+		Key: key, Start: "(" + now, Stop: "+inf", ByScore: true,
+	}).Result()
 	if err != nil {
 		return nil, err
 	}
