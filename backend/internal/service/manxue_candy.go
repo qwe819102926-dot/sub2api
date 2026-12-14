@@ -67,7 +67,7 @@ func newManxueCandyClient() *manxueCandyClient {
 
 func buildManxueCandyRequest(account *Account, model string) (manxueCandyRequest, error) {
 	if account == nil || (account.Type != AccountTypeAPIKey && account.Type != AccountTypeUpstream) {
-		return manxueCandyRequest{}, errors.New("Manxue candy checks require an API Key or upstream account")
+		return manxueCandyRequest{}, errors.New("an API Key or upstream account is required for Manxue candy checks")
 	}
 	apiKey := strings.TrimSpace(account.GetCredential("api_key"))
 	if apiKey == "" {
@@ -87,11 +87,11 @@ func buildManxueCandyRequest(account *Account, model string) (manxueCandyRequest
 
 	parsed, err := url.Parse(baseURL)
 	if err != nil || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
-		return manxueCandyRequest{}, errors.New("Manxue requires a public HTTPS base URL without embedded credentials, query, or fragment")
+		return manxueCandyRequest{}, errors.New("a public HTTPS base URL without embedded credentials, query, or fragment is required for Manxue")
 	}
 	baseURL, err = urlvalidator.ValidateHTTPSURL(baseURL, urlvalidator.ValidationOptions{})
 	if err != nil {
-		return manxueCandyRequest{}, errors.New("Manxue requires a public HTTPS upstream base URL")
+		return manxueCandyRequest{}, errors.New("a public HTTPS upstream base URL is required for Manxue")
 	}
 
 	endpoint := buildOpenAIResponsesURLForPlatform(account.Platform, baseURL)
