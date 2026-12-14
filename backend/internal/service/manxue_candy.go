@@ -113,7 +113,7 @@ func (c *manxueCandyClient) submit(ctx context.Context, payload manxueCandyReque
 		return "", err
 	}
 	if !manxueTaskIDPattern.MatchString(task.ID) {
-		return "", errors.New("Manxue did not return a valid task ID")
+		return "", errors.New("no valid task ID returned by Manxue")
 	}
 	return task.ID, nil
 }
@@ -149,7 +149,7 @@ func (c *manxueCandyClient) request(ctx context.Context, method, endpoint string
 		}
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&task); err != nil {
-		return task, errors.New("Manxue returned an invalid task response")
+		return task, errors.New("invalid task response from Manxue")
 	}
 	return task, nil
 }

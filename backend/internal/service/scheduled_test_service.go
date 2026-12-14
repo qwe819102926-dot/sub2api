@@ -96,7 +96,7 @@ func validateScheduledAnswerPlan(plan *ScheduledTestPlan) error {
 	if plan.ManxueCandy {
 		plan.ModelID = strings.TrimSpace(plan.ModelID)
 		if plan.ModelID == "" {
-			return fmt.Errorf("Manxue candy checks require a model")
+			return fmt.Errorf("a model is required for Manxue candy checks")
 		}
 		plan.Prompt = ""
 		plan.ExpectedAnswer = ""
