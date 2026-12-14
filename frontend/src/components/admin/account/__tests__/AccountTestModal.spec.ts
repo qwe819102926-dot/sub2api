@@ -77,7 +77,17 @@ function mountModal(account: Record<string, unknown> = {
     global: {
       stubs: {
         BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
-        Select: { template: '<div class="select-stub"></div>' },
+        Select: {
+          props: { modelValue: String, options: Array, valueKey: { default: 'value' }, labelKey: { default: 'label' } },
+          emits: ['update:modelValue'],
+          template: `
+            <select :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
+              <option v-for="item in options" :key="item[valueKey]" :value="item[valueKey]">
+                {{ item[labelKey] }}
+              </option>
+            </select>
+          `
+        },
         TextArea: {
           props: ['modelValue'],
           emits: ['update:modelValue'],
@@ -185,6 +195,66 @@ describe('AccountTestModal', () => {
       prompt: '',
       mode: 'text'
     })
+  })
+
+  it('saves, edits and deletes regular-request prompt templates across accounts and models', async () => {
+    const saved = new Map<string, string>()
+    vi.mocked(localStorage.getItem).mockImplementation((key) => saved.get(key) ?? null)
+    vi.mocked(localStorage.setItem).mockImplementation((key, value) => { saved.set(key, value) })
+    getAvailableModels.mockResolvedValue([
+      { id: 'gpt-6.1-sol', display_name: 'GPT-6.1 Sol' },
+      { id: 'gpt-6.1', display_name: 'GPT-6.1' }
+    ])
+    const account = { id: 42, name: 'OpenAI', platform: 'openai', type: 'apikey', status: 'active' }
+    const first = mountModal(account)
+    await first.setProps({ show: true })
+    await flushPromises()
+
+    const click = (wrapper: ReturnType<typeof mountModal>, label: string) =>
+      wrapper.findAll('button').find((button) => button.text() === label)!.trigger('click')
+    const template = (wrapper: ReturnType<typeof mountModal>) => wrapper.get('#account-test-prompt-template')
+    expect((template(first).element as HTMLSelectElement).value).toBe('default')
+    await click(first, 'admin.accounts.startTest')
+    await flushPromises()
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string).prompt).toBe('hi')
+
+    await click(first, 'admin.accounts.promptTemplates.add')
+    await first.get('input').setValue('JSON')
+    await first.get('textarea').setValue('Return {"ok":true}')
+    await click(first, 'common.save')
+    const templateId = (template(first).element as HTMLSelectElement).value
+    expect(templateId).not.toBe('default')
+    first.unmount()
+
+    const second = mountModal({ ...account, id: 43 })
+    await second.setProps({ show: true })
+    await flushPromises()
+    expect(template(second).text()).toContain('JSON')
+    await template(second).setValue(templateId)
+    await click(second, 'common.edit')
+    await second.get('input').setValue('JSON status')
+    await second.get('textarea').setValue('Return {"status":"ok"}')
+    await click(second, 'common.save')
+    vi.mocked(fetch).mockResolvedValueOnce(createStreamResponse([
+      'data: {"type":"test_complete","success":true}\n'
+    ]))
+    await second.findAll('select')[0].setValue('gpt-6.1')
+    await click(second, 'admin.accounts.startTest')
+    await flushPromises()
+
+    const [url, request] = vi.mocked(fetch).mock.calls[1]
+    expect(url).toContain('/admin/accounts/43/test')
+    expect(JSON.parse(request!.body as string)).toEqual({
+      model_id: 'gpt-6.1',
+      prompt: 'Return {"status":"ok"}',
+      mode: 'default'
+    })
+
+    await click(second, 'common.delete')
+    expect((template(second).element as HTMLSelectElement).value).toBe('default')
+    expect(template(second).text()).not.toContain('JSON status')
+    expect([...saved.values()]).toEqual(['[]'])
+    second.unmount()
   })
 
   it('OpenAI Compact 探测会携带 compact 测试模式', async () => {

@@ -81,6 +81,75 @@
         />
       </div>
 
+      <div v-if="supportsPromptTemplates" class="space-y-2">
+        <label for="account-test-prompt-template" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+          {{ t('admin.accounts.promptTemplates.label') }}
+        </label>
+        <Select
+          id="account-test-prompt-template"
+          v-model="selectedPromptTemplateId"
+          :aria-label="t('admin.accounts.promptTemplates.label')"
+          :options="promptTemplateOptions"
+          :disabled="status === 'connecting' || !!promptTemplateDraft"
+          @update:model-value="promptTemplateStorageError = false"
+        />
+        <div v-if="!promptTemplateDraft" class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            :disabled="status === 'connecting'"
+            @click="editPromptTemplate()"
+          >
+            {{ t('admin.accounts.promptTemplates.add') }}
+          </button>
+          <template v-if="selectedPromptTemplate">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              :disabled="status === 'connecting'"
+              @click="editPromptTemplate(selectedPromptTemplate)"
+            >
+              {{ t('common.edit') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              :disabled="status === 'connecting'"
+              @click="deletePromptTemplate"
+            >
+              {{ t('common.delete') }}
+            </button>
+          </template>
+        </div>
+        <div v-else class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-dark-500">
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ t('admin.accounts.promptTemplates.name') }}
+            <input v-model="promptTemplateDraft.name" type="text" class="input mt-1" />
+          </label>
+          <TextArea
+            v-model="promptTemplateDraft.prompt"
+            :label="t('admin.accounts.promptTemplates.prompt')"
+            rows="3"
+          />
+          <div class="flex justify-end gap-2">
+            <button type="button" class="btn btn-secondary btn-sm" @click="cancelPromptTemplateEdit">
+              {{ t('common.cancel') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              :disabled="!promptTemplateDraft.name.trim() || !promptTemplateDraft.prompt.trim()"
+              @click="savePromptTemplate"
+            >
+              {{ t('common.save') }}
+            </button>
+          </div>
+        </div>
+        <p v-if="promptTemplateStorageError" role="alert" class="text-sm text-red-600 dark:text-red-400">
+          {{ t('admin.accounts.promptTemplates.storageError') }}
+        </p>
+      </div>
+
       <div v-if="supportsPromptInput" class="space-y-1.5">
         <TextArea
           v-model="testPrompt"
@@ -496,6 +565,97 @@ const modelOptionsForMode = computed(() => {
   return []
 })
 
+const supportsPromptTemplates = computed(() =>
+  !!props.account && !isGrokAccount.value && !supportsImageTest.value && testMode.value === 'default'
+)
+
+interface PromptTemplate {
+  id: string
+  name: string
+  prompt: string
+}
+
+const promptTemplateStorageKey = 'sub2api.accountTest.promptTemplates'
+const defaultPromptTemplateId = 'default'
+const promptTemplates = ref<PromptTemplate[]>([])
+const selectedPromptTemplateId = ref(defaultPromptTemplateId)
+const promptTemplateDraft = ref<PromptTemplate | null>(null)
+const promptTemplateStorageError = ref(false)
+const promptTemplateOptions = computed(() => [
+  { value: defaultPromptTemplateId, label: t('admin.accounts.promptTemplates.default') },
+  ...promptTemplates.value.map(({ id, name }) => ({ value: id, label: name }))
+])
+const selectedPromptTemplate = computed(() =>
+  promptTemplates.value.find(({ id }) => id === selectedPromptTemplateId.value)
+)
+
+const loadPromptTemplates = () => {
+  promptTemplates.value = []
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(promptTemplateStorageKey) ?? '[]')
+    if (Array.isArray(saved)) {
+      promptTemplates.value = saved.filter((item): item is PromptTemplate =>
+        item && typeof item.id === 'string' && item.id !== defaultPromptTemplateId &&
+        typeof item.name === 'string' && !!item.name.trim() &&
+        typeof item.prompt === 'string' && !!item.prompt.trim()
+      )
+    }
+  } catch {
+    promptTemplateStorageError.value = true
+  }
+}
+
+const persistPromptTemplates = (templates: PromptTemplate[]) => {
+  try {
+    localStorage.setItem(promptTemplateStorageKey, JSON.stringify(templates))
+    promptTemplates.value = templates
+    promptTemplateStorageError.value = false
+    return true
+  } catch {
+    promptTemplateStorageError.value = true
+    return false
+  }
+}
+
+const editPromptTemplate = (template?: PromptTemplate) => {
+  promptTemplateStorageError.value = false
+  promptTemplateDraft.value = template ? { ...template } : { id: '', name: '', prompt: '' }
+}
+
+const cancelPromptTemplateEdit = () => {
+  promptTemplateDraft.value = null
+  promptTemplateStorageError.value = false
+}
+
+const savePromptTemplate = () => {
+  const draft = promptTemplateDraft.value
+  if (!draft) return
+
+  const name = draft.name.trim()
+  const prompt = draft.prompt.trim()
+  if (!name || !prompt) return
+
+  const template = { id: draft.id || crypto.randomUUID(), name, prompt }
+  const templates = draft.id
+    ? promptTemplates.value.map((item) => item.id === draft.id ? template : item)
+    : [...promptTemplates.value, template]
+  if (persistPromptTemplates(templates)) {
+    selectedPromptTemplateId.value = template.id
+    cancelPromptTemplateEdit()
+  }
+}
+
+const deletePromptTemplate = () => {
+  const template = selectedPromptTemplate.value
+  if (template && persistPromptTemplates(promptTemplates.value.filter(({ id }) => id !== template.id))) {
+    selectedPromptTemplateId.value = defaultPromptTemplateId
+  }
+}
+
+watch(supportsPromptTemplates, (supported) => {
+  if (!supported) cancelPromptTemplateEdit()
+})
+
 const supportsPromptInput = computed(() => {
   if (!isGrokAccount.value) {
     return supportsImageTest.value
@@ -670,11 +830,14 @@ const testModeSummary = computed(() => {
     }
   }
   if (supportsImageTest.value) return t('admin.accounts.imageTestMode')
+  if (supportsPromptTemplates.value && selectedPromptTemplate.value) {
+    return t('admin.accounts.promptTemplates.summary', { name: selectedPromptTemplate.value.name })
+  }
   return t('admin.accounts.testPrompt')
 })
 
 const canStartTest = computed(() => {
-  if (status.value === 'connecting') return false
+  if (status.value === 'connecting' || (supportsPromptTemplates.value && promptTemplateDraft.value)) return false
   if (isGrokAccount.value) {
     if (
       grokTestMode.value === 'search' ||
@@ -738,6 +901,9 @@ watch(
   async (newVal) => {
     if (newVal && props.account) {
       testPrompt.value = ''
+      selectedPromptTemplateId.value = defaultPromptTemplateId
+      cancelPromptTemplateEdit()
+      loadPromptTemplates()
       testMode.value = 'default'
       grokTestMode.value = 'text'
       resetState()
@@ -852,7 +1018,9 @@ const startTest = async () => {
       audio_data_url?: string
     } = {
       model_id: showModelSelect.value ? selectedModelId.value : '',
-      prompt: supportsPromptInput.value ? testPrompt.value.trim() : ''
+      prompt: supportsPromptInput.value
+        ? testPrompt.value.trim()
+        : supportsPromptTemplates.value ? selectedPromptTemplate.value?.prompt ?? 'hi' : ''
     }
     if (isOpenAIAccount.value) {
       requestBody.mode = testMode.value
