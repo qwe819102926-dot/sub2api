@@ -490,6 +490,74 @@ func TestForwardAsRawChatCompletions_PreservesDeepSeekReasoningContentInRequest(
 	require.Equal(t, "get_weather", gjson.GetBytes(upstream.lastBody, "messages.1.tool_calls.0.function.name").String())
 }
 
+func TestForwardAsChatCompletions_DeepSeekRawToolParameters(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	const implicitSchema = `{"properties":{"id":{"type":"string"}},"required":["id"],"additionalProperties":false}`
+	const objectSchema = `{"type":"object","properties":{"id":{"type":"string"}},"required":["id"],"additionalProperties":false}`
+	for _, tc := range []struct {
+		name       string
+		platform   string
+		parameters string
+		wantSchema string
+	}{
+		{"missing root type", PlatformDeepseek, `,"parameters":` + implicitSchema, objectSchema},
+		{"no parameters", PlatformDeepseek, "", `{"type":"object","properties":{}}`},
+		{"non-object arguments", PlatformDeepseek, `,"parameters":{"type":"array"}`, ""},
+		{"other platform", PlatformOpenAI, `,"parameters":` + implicitSchema, implicitSchema},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tools := make([]string, 0, 17)
+			for i := range 16 {
+				tools = append(tools, `{"type":"function","function":{"name":"valid_`+strconv.Itoa(i)+`","parameters":{"type":"object"}}}`)
+			}
+			tools = append(tools, `{"type":"function","function":{"name":"lookup","strict":false`+tc.parameters+`}}`)
+			body := []byte(`{"model":"deepseek-v4.1-flash","messages":[{"role":"user","content":"hello"}],"stream":true,"tools":[` +
+				strings.Join(tools, ",") + `],"tool_choice":{"type":"function","function":{"name":"lookup"}}}`)
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
+			upstream := &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+				Body: io.NopCloser(strings.NewReader(strings.Join([]string{
+					`data: {"id":"chatcmpl_tools","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}`,
+					"",
+					`data: {"id":"chatcmpl_tools","choices":[],"usage":{"prompt_tokens":4,"completion_tokens":2}}`,
+					"",
+					"data: [DONE]",
+					"",
+					"",
+				}, "\n"))),
+			}}
+			svc := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream}
+			account := forceChatResponsesFallbackAccount()
+			account.Platform = tc.platform
+			account.Credentials["api_protocol"] = APIProtocolChatCompletions
+			account.Credentials["model_mapping"] = map[string]any{"deepseek-v4.1-flash": "sn-deepseek-v4-1-flash-1017"}
+
+			_, err := svc.ForwardAsChatCompletions(context.Background(), c, account, body, "", "")
+			if tc.wantSchema == "" {
+				require.ErrorContains(t, err, `tools[16].function.parameters ("lookup")`)
+				require.Equal(t, http.StatusBadRequest, rec.Code)
+				require.Contains(t, gjson.Get(rec.Body.String(), "error.message").String(), "tools[16].function.parameters")
+				require.True(t, IsResponseCommitted(c))
+				require.Nil(t, upstream.lastReq)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, rec.Code)
+			require.Equal(t, "/v1/chat/completions", upstream.lastReq.URL.Path)
+			require.Equal(t, "sn-deepseek-v4-1-flash-1017", gjson.GetBytes(upstream.lastBody, "model").String())
+			require.JSONEq(t, tc.wantSchema, gjson.GetBytes(upstream.lastBody, "tools.16.function.parameters").Raw)
+			require.Equal(t, tools[0], gjson.GetBytes(upstream.lastBody, "tools.0").Raw)
+			require.Equal(t, "false", gjson.GetBytes(upstream.lastBody, "tools.16.function.strict").Raw)
+			require.Equal(t, "lookup", gjson.GetBytes(upstream.lastBody, "tool_choice.function.name").String())
+			require.Contains(t, rec.Body.String(), "data: [DONE]")
+		})
+	}
+}
+
 func TestForwardAsRawChatCompletions_NormalizesGLMReasoningEffortForUpstream(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

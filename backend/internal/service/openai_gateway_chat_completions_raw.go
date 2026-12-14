@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -44,7 +45,7 @@ var openaiCCRawAllowedHeaders = map[string]bool{
 //
 // 与 ForwardAsChatCompletions 的关键差异：
 //
-//   - 不调用 apicompat.ChatCompletionsToResponses，body 仅做模型 ID 改写
+//   - 不调用 apicompat.ChatCompletionsToResponses，按上游要求调整必要字段
 //   - 上游 URL 拼到 /v1/chat/completions 而非 /v1/responses
 //   - 流式响应 SSE 直接透传给客户端（上游 chunk 已是 CC 格式）
 //   - 非流式响应 JSON 直接透传，仅按需提取 usage
@@ -90,6 +91,14 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletions(
 		upstreamBody = ReplaceModelInBody(body, upstreamModel)
 	}
 	if normalizedBody, normalized := NormalizeGLMOpenAIReasoningEffort(upstreamBody, upstreamModel); normalized {
+		upstreamBody = normalizedBody
+	}
+	if account.IsDeepseek() {
+		normalizedBody, err := normalizeDeepSeekChatToolParameters(upstreamBody)
+		if err != nil {
+			writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+			return nil, err
+		}
 		upstreamBody = normalizedBody
 	}
 
@@ -242,6 +251,54 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletions(
 		result.UpstreamEndpoint = grokChatRawEndpoint
 	}
 	return result, forwardErr
+}
+
+// normalizeDeepSeekChatToolParameters updates only the function schemas in the
+// raw tools array, preserving provider-specific fields in the rest of the body.
+func normalizeDeepSeekChatToolParameters(body []byte) ([]byte, error) {
+	tools := gjson.GetBytes(body, "tools")
+	if !tools.IsArray() {
+		return body, nil
+	}
+
+	var normalizedTools []json.RawMessage
+	entries := tools.Array()
+	for i, tool := range entries {
+		function := tool.Get("function")
+		if tool.Get("type").String() != "function" || !function.IsObject() {
+			continue
+		}
+
+		parameters := function.Get("parameters").Raw
+		normalized, err := normalizeDeepSeekFunctionParameters(json.RawMessage(parameters))
+		if err != nil {
+			return nil, fmt.Errorf("tools[%d].function.parameters (%q): %w", i, function.Get("name").String(), err)
+		}
+		if string(normalized) == parameters {
+			continue
+		}
+
+		updatedTool, err := sjson.SetRaw(tool.Raw, "function.parameters", string(normalized))
+		if err != nil {
+			return nil, fmt.Errorf("update tools[%d].function.parameters: %w", i, err)
+		}
+		if normalizedTools == nil {
+			normalizedTools = make([]json.RawMessage, len(entries))
+			for i, entry := range entries {
+				normalizedTools[i] = json.RawMessage(entry.Raw)
+			}
+		}
+		normalizedTools[i] = json.RawMessage(updatedTool)
+	}
+	if normalizedTools == nil {
+		return body, nil
+	}
+
+	encoded, err := json.Marshal(normalizedTools)
+	if err != nil {
+		return nil, fmt.Errorf("encode normalized DeepSeek tools: %w", err)
+	}
+	return sjson.SetRawBytes(body, "tools", encoded)
 }
 
 func (s *OpenAIGatewayService) rawChatCompletionsURL(account *Account) (string, error) {
