@@ -14,18 +14,21 @@ var scheduledTestCronParser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom 
 
 // ScheduledTestService provides CRUD operations for scheduled test plans and results.
 type ScheduledTestService struct {
-	planRepo   ScheduledTestPlanRepository
-	resultRepo ScheduledTestResultRepository
+	planRepo    ScheduledTestPlanRepository
+	resultRepo  ScheduledTestResultRepository
+	accountRepo AccountRepository
 }
 
 // NewScheduledTestService creates a new ScheduledTestService.
 func NewScheduledTestService(
 	planRepo ScheduledTestPlanRepository,
 	resultRepo ScheduledTestResultRepository,
+	accountRepo AccountRepository,
 ) *ScheduledTestService {
 	return &ScheduledTestService{
-		planRepo:   planRepo,
-		resultRepo: resultRepo,
+		planRepo:    planRepo,
+		resultRepo:  resultRepo,
+		accountRepo: accountRepo,
 	}
 }
 
@@ -33,6 +36,11 @@ func NewScheduledTestService(
 func (s *ScheduledTestService) CreatePlan(ctx context.Context, plan *ScheduledTestPlan) (*ScheduledTestPlan, error) {
 	if err := validateScheduledAnswerPlan(plan); err != nil {
 		return nil, err
+	}
+	if plan.ManxueCandy && plan.Enabled {
+		if _, err := s.manxueRequestForPlan(ctx, plan); err != nil {
+			return nil, err
+		}
 	}
 	nextRun, err := computeNextRun(plan.CronExpression, time.Now())
 	if err != nil {
@@ -62,6 +70,11 @@ func (s *ScheduledTestService) UpdatePlan(ctx context.Context, plan *ScheduledTe
 	if err := validateScheduledAnswerPlan(plan); err != nil {
 		return nil, err
 	}
+	if plan.ManxueCandy && plan.Enabled {
+		if _, err := s.manxueRequestForPlan(ctx, plan); err != nil {
+			return nil, err
+		}
+	}
 	nextRun, err := computeNextRun(plan.CronExpression, time.Now())
 	if err != nil {
 		return nil, fmt.Errorf("invalid cron expression: %w", err)
@@ -71,7 +84,25 @@ func (s *ScheduledTestService) UpdatePlan(ctx context.Context, plan *ScheduledTe
 	return s.planRepo.Update(ctx, plan)
 }
 
+func (s *ScheduledTestService) manxueRequestForPlan(ctx context.Context, plan *ScheduledTestPlan) (manxueCandyRequest, error) {
+	account, err := s.accountRepo.GetByID(ctx, plan.AccountID)
+	if err != nil {
+		return manxueCandyRequest{}, fmt.Errorf("could not load the upstream account for Manxue")
+	}
+	return buildManxueCandyRequest(account, plan.ModelID)
+}
+
 func validateScheduledAnswerPlan(plan *ScheduledTestPlan) error {
+	if plan.ManxueCandy {
+		plan.ModelID = strings.TrimSpace(plan.ModelID)
+		if plan.ModelID == "" {
+			return fmt.Errorf("Manxue candy checks require a model")
+		}
+		plan.Prompt = ""
+		plan.ExpectedAnswer = ""
+		plan.AutoRecover = false
+		return nil
+	}
 	plan.Prompt = strings.TrimSpace(plan.Prompt)
 	plan.ExpectedAnswer = strings.TrimSpace(plan.ExpectedAnswer)
 	if plan.Prompt == "" && plan.ExpectedAnswer == "" {
@@ -118,5 +149,9 @@ func computeNextRun(cronExpr string, from time.Time) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	return sched.Next(from), nil
+	next := sched.Next(from)
+	if next.IsZero() {
+		return time.Time{}, fmt.Errorf("cron expression has no future occurrence")
+	}
+	return next, nil
 }

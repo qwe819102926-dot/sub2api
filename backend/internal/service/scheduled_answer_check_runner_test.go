@@ -56,7 +56,7 @@ func TestScheduledAnswerCheckRunnerUsesSelectedAccountAndStoresConclusion(t *tes
 	upstream := &queuedHTTPUpstream{responses: []*http.Response{newJSONResponse(http.StatusOK, sse)}}
 	accountTest := &AccountTestService{accountRepo: accountRepo, httpUpstream: upstream}
 	plans, results := &answerCheckPlanRepo{}, &answerCheckResultRepo{}
-	runner := NewScheduledTestRunnerService(plans, NewScheduledTestService(plans, results), accountTest, nil, nil)
+	runner := NewScheduledTestRunnerService(plans, NewScheduledTestService(plans, results, accountRepo), accountTest, nil, nil)
 	plan := &ScheduledTestPlan{
 		ID: 42, AccountID: accountID, ModelID: "gpt-5.4", MaxResults: 100,
 		CronExpression: "*/10 * * * *", Prompt: "请解这道糖果题。", ExpectedAnswer: "21",

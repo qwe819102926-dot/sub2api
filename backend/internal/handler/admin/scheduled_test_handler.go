@@ -28,6 +28,7 @@ type createScheduledTestPlanRequest struct {
 	AutoRecover    *bool  `json:"auto_recover"`
 	Prompt         string `json:"prompt"`
 	ExpectedAnswer string `json:"expected_answer"`
+	ManxueCandy    bool   `json:"manxue_candy"`
 }
 
 type updateScheduledTestPlanRequest struct {
@@ -38,6 +39,7 @@ type updateScheduledTestPlanRequest struct {
 	AutoRecover    *bool   `json:"auto_recover"`
 	Prompt         *string `json:"prompt"`
 	ExpectedAnswer *string `json:"expected_answer"`
+	ManxueCandy    *bool   `json:"manxue_candy"`
 }
 
 // ListByAccount GET /admin/accounts/:id/scheduled-test-plans
@@ -72,6 +74,7 @@ func (h *ScheduledTestHandler) Create(c *gin.Context) {
 		MaxResults:     req.MaxResults,
 		Prompt:         req.Prompt,
 		ExpectedAnswer: req.ExpectedAnswer,
+		ManxueCandy:    req.ManxueCandy,
 	}
 	if req.Enabled != nil {
 		plan.Enabled = *req.Enabled
@@ -128,6 +131,9 @@ func (h *ScheduledTestHandler) Update(c *gin.Context) {
 	}
 	if req.ExpectedAnswer != nil {
 		existing.ExpectedAnswer = *req.ExpectedAnswer
+	}
+	if req.ManxueCandy != nil {
+		existing.ManxueCandy = *req.ManxueCandy
 	}
 
 	updated, err := h.scheduledTestSvc.UpdatePlan(c.Request.Context(), existing)

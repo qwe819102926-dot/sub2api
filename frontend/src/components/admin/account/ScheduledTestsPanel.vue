@@ -101,7 +101,14 @@
             <Toggle v-model="newPlan.answer_check" />
             {{ t('admin.scheduledTests.answerCheck') }}
           </label>
-          <template v-if="newPlan.answer_check">
+          <div v-if="newPlan.answer_check" class="sm:col-span-2">
+            <label class="mb-1 block text-sm text-gray-700 dark:text-gray-300">{{ t('admin.scheduledTests.gradingMode') }}</label>
+            <Select v-model="newPlan.grading_mode" :options="gradingModeOptions" />
+            <p v-if="newPlan.grading_mode === 'manxue'" class="mt-1.5 text-sm text-amber-700 dark:text-amber-300">
+              {{ t('admin.scheduledTests.manxueCandyHelp') }}
+            </p>
+          </div>
+          <template v-if="newPlan.answer_check && newPlan.grading_mode === 'local'">
             <label class="block text-sm text-gray-700 dark:text-gray-300 sm:col-span-2">
               {{ t('admin.scheduledTests.answerPrompt') }}
               <textarea v-model="newPlan.prompt" class="input mt-1 w-full" rows="5" maxlength="8000"></textarea>
@@ -199,8 +206,8 @@
                 </span>
               </div>
 
-              <span v-if="plan.expected_answer" class="text-xs font-medium text-primary-600 dark:text-primary-400">
-                {{ t('admin.scheduledTests.answerCheck') }}
+              <span v-if="plan.manxue_candy || plan.expected_answer" class="text-xs font-medium text-primary-600 dark:text-primary-400">
+                {{ t(plan.manxue_candy ? 'admin.scheduledTests.manxueCandy' : 'admin.scheduledTests.answerCheck') }}
               </span>
 
               <!-- Auto Recover Badge -->
@@ -337,7 +344,14 @@
                 <Toggle v-model="editForm.answer_check" />
                 {{ t('admin.scheduledTests.answerCheck') }}
               </label>
-              <template v-if="editForm.answer_check">
+              <div v-if="editForm.answer_check" class="sm:col-span-2">
+                <label class="mb-1 block text-sm text-gray-700 dark:text-gray-300">{{ t('admin.scheduledTests.gradingMode') }}</label>
+                <Select v-model="editForm.grading_mode" :options="gradingModeOptions" />
+                <p v-if="editForm.grading_mode === 'manxue'" class="mt-1.5 text-sm text-amber-700 dark:text-amber-300">
+                  {{ t('admin.scheduledTests.manxueCandyHelp') }}
+                </p>
+              </div>
+              <template v-if="editForm.answer_check && editForm.grading_mode === 'local'">
                 <label class="block text-sm text-gray-700 dark:text-gray-300 sm:col-span-2">
                   {{ t('admin.scheduledTests.answerPrompt') }}
                   <textarea v-model="editForm.prompt" class="input mt-1 w-full" rows="5" maxlength="8000"></textarea>
@@ -433,7 +447,10 @@
                       {{ t(`admin.scheduledTests.${resultLabel(result)}`) }}
                     </span>
 
-                    <!-- Latency -->
+                    <span v-if="result.provider === 'manxue'" class="text-xs text-gray-500 dark:text-gray-400">
+                    {{ t('admin.scheduledTests.manxueCandy') }}
+                  </span>
+                  <!-- Latency -->
                     <span v-if="result.latency_ms > 0" class="text-xs text-gray-500 dark:text-gray-400">
                       {{ result.latency_ms }}ms
                     </span>
@@ -471,7 +488,7 @@
                     class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300"
                   >{{ result.error_message }}</pre>
                 </div>
-                <div v-else-if="result.response_text" class="mt-2">
+                <div v-if="result.response_text" class="mt-2">
                   <div
                     class="cursor-pointer text-xs font-medium text-gray-600 dark:text-gray-400"
                     @click="toggleResultDetail(result.id)"
@@ -513,7 +530,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue'
+import { computed, ref, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -560,6 +577,7 @@ const editForm = reactive({
   enabled: true,
   auto_recover: false,
   answer_check: false,
+  grading_mode: 'local',
   prompt: '',
   expected_answer: ''
 })
@@ -571,13 +589,21 @@ const newPlan = reactive({
   enabled: true,
   auto_recover: false,
   answer_check: false,
+  grading_mode: 'local',
   prompt: '',
   expected_answer: ''
 })
 
+const gradingModeOptions = computed<SelectOption[]>(() => [
+  { value: 'local', label: t('admin.scheduledTests.localGrading') },
+  { value: 'manxue', label: t('admin.scheduledTests.manxueCandy') }
+])
+
+const usesManxue = (form: typeof newPlan) => form.answer_check && form.grading_mode === 'manxue'
+
 const validPlan = (form: typeof newPlan) =>
   Boolean(form.model_id && form.cron_expression.trim() &&
-    (!form.answer_check || (form.prompt.trim() && /^[0-9０-９]{1,20}$/.test(form.expected_answer.trim()))))
+    (!form.answer_check || usesManxue(form) || (form.prompt.trim() && /^[0-9０-９]{1,20}$/.test(form.expected_answer.trim()))))
 
 const greenResult = 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
 const redResult = 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400'
@@ -593,6 +619,10 @@ const resultTones = {
 
 const resultLabel = (result: ScheduledTestResult): keyof typeof resultTones => {
   if (result.status === 'running') return 'running'
+  if (result.provider === 'manxue') {
+    if (result.status === 'correct' || result.status === 'incorrect') return result.status
+    return 'requestFailed'
+  }
   if (result.status !== 'success') return result.expected_answer ? 'requestFailed' : 'failed'
   if (!result.expected_answer) return 'success'
   if (!result.parsed_answer) return 'unrecognized'
@@ -606,6 +636,7 @@ const resetNewPlan = () => {
   newPlan.enabled = true
   newPlan.auto_recover = false
   newPlan.answer_check = false
+  newPlan.grading_mode = 'local'
   newPlan.prompt = ''
   newPlan.expected_answer = ''
 }
@@ -653,8 +684,9 @@ const handleCreate = async () => {
       enabled: newPlan.enabled,
       max_results: maxResults,
       auto_recover: !newPlan.answer_check && newPlan.auto_recover,
-      prompt: newPlan.answer_check ? newPlan.prompt.trim() : '',
-      expected_answer: newPlan.answer_check ? newPlan.expected_answer.trim() : ''
+      manxue_candy: usesManxue(newPlan),
+      prompt: newPlan.answer_check && !usesManxue(newPlan) ? newPlan.prompt.trim() : '',
+      expected_answer: newPlan.answer_check && !usesManxue(newPlan) ? newPlan.expected_answer.trim() : ''
     })
     appStore.showSuccess(t('admin.scheduledTests.createSuccess'))
     showAddForm.value = false
@@ -687,7 +719,8 @@ const startEdit = (plan: ScheduledTestPlan) => {
   editForm.max_results = String(plan.max_results)
   editForm.enabled = plan.enabled
   editForm.auto_recover = plan.auto_recover
-  editForm.answer_check = Boolean(plan.expected_answer)
+  editForm.answer_check = Boolean(plan.expected_answer || plan.manxue_candy)
+  editForm.grading_mode = plan.manxue_candy ? 'manxue' : 'local'
   editForm.prompt = plan.prompt ?? ''
   editForm.expected_answer = plan.expected_answer ?? ''
 }
@@ -706,8 +739,9 @@ const handleEdit = async () => {
       max_results: Number(editForm.max_results) || 100,
       enabled: editForm.enabled,
       auto_recover: !editForm.answer_check && editForm.auto_recover,
-      prompt: editForm.answer_check ? editForm.prompt.trim() : '',
-      expected_answer: editForm.answer_check ? editForm.expected_answer.trim() : ''
+      manxue_candy: usesManxue(editForm),
+      prompt: editForm.answer_check && !usesManxue(editForm) ? editForm.prompt.trim() : '',
+      expected_answer: editForm.answer_check && !usesManxue(editForm) ? editForm.expected_answer.trim() : ''
     })
     const index = plans.value.findIndex((p) => p.id === editingPlanId.value)
     if (index !== -1) {

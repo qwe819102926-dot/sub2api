@@ -2426,6 +2426,7 @@ export interface ScheduledTestPlan {
   auto_recover: boolean
   prompt?: string
   expected_answer?: string
+  manxue_candy?: boolean
   last_run_at: string | null
   next_run_at: string | null
   created_at: string
@@ -2440,6 +2441,7 @@ export interface ScheduledTestResult {
   error_message: string
   expected_answer?: string
   parsed_answer?: string
+  provider?: string
   latency_ms: number
   started_at: string
   finished_at: string
@@ -2455,6 +2457,7 @@ export interface CreateScheduledTestPlanRequest {
   auto_recover?: boolean
   prompt?: string
   expected_answer?: string
+  manxue_candy?: boolean
 }
 
 export interface UpdateScheduledTestPlanRequest {
@@ -2465,6 +2468,7 @@ export interface UpdateScheduledTestPlanRequest {
   auto_recover?: boolean
   prompt?: string
   expected_answer?: string
+  manxue_candy?: boolean
 }
 
 // Payment types

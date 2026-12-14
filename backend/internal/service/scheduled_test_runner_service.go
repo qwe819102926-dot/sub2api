@@ -19,6 +19,7 @@ type ScheduledTestRunnerService struct {
 	accountTestSvc *AccountTestService
 	rateLimitSvc   *RateLimitService
 	cfg            *config.Config
+	manxue         *manxueCandyClient
 
 	stopRecovery context.CancelFunc
 	recoveryDone chan struct{}
@@ -41,6 +42,7 @@ func NewScheduledTestRunnerService(
 		accountTestSvc: accountTestSvc,
 		rateLimitSvc:   rateLimitSvc,
 		cfg:            cfg,
+		manxue:         newManxueCandyClient(),
 	}
 }
 
@@ -113,6 +115,12 @@ func (s *ScheduledTestRunnerService) runScheduled() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
+	pollDone := make(chan struct{})
+	go func() {
+		defer close(pollDone)
+		s.pollManxueRuns(ctx)
+	}()
+	defer func() { <-pollDone }()
 	now := time.Now()
 	plans, err := s.planRepo.ListDue(ctx, now)
 	if err != nil {
@@ -142,6 +150,10 @@ func (s *ScheduledTestRunnerService) runScheduled() {
 }
 
 func (s *ScheduledTestRunnerService) runOnePlan(ctx context.Context, plan *ScheduledTestPlan) {
+	if plan.ManxueCandy {
+		s.startManxueRun(ctx, plan)
+		return
+	}
 	prompt := plan.Prompt
 	checkAnswer := plan.ExpectedAnswer != ""
 	if checkAnswer {
