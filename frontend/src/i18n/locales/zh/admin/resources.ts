@@ -1,6 +1,6 @@
 export default {
     candyPlans: {
-      description: '批量管理满血 AI 糖果测试，查看各账号的判分结果。',
+      description: '批量配置账号的定时计划，按判分结果筛选。',
       search: '搜索账号或模型',
       accountSearch: '搜索账号名称',
       account: '上游账号',
@@ -33,6 +33,7 @@ export default {
       updated: '已保存选中的计划',
       history: '测试历史',
       historyTitle: '{name} · 测试历史',
+      historyLoadFailed: '加载测试历史失败，请重试',
       loadFailed: '加载计划失败，请重试',
       saveFailed: '批量保存失败，请检查设置后重试',
       noMatches: '没有符合筛选条件的计划',

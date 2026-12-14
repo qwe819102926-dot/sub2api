@@ -566,8 +566,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
-      title: 'Scheduled Tests',
-      titleKey: 'admin.scheduledTests.title',
+      title: 'Manxue Candy Checks',
+      titleKey: 'admin.scheduledTests.manxueCandy',
       descriptionKey: 'admin.candyPlans.description'
     }
   },

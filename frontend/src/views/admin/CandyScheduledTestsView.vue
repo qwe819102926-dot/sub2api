@@ -1,17 +1,6 @@
 <template>
   <AppLayout>
     <div class="space-y-4">
-      <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-xl font-semibold text-gray-900 dark:text-white">{{ t('admin.scheduledTests.manxueCandy') }}</h1>
-          <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">{{ t('admin.candyPlans.description') }}</p>
-        </div>
-        <button type="button" class="btn btn-primary gap-1.5" @click="batchMode = 'create'">
-          <Icon name="plus" size="sm" />
-          {{ t('admin.candyPlans.create') }}
-        </button>
-      </header>
-
       <div class="card overflow-hidden">
         <form class="flex flex-wrap items-center gap-2 border-b border-gray-100 p-4 dark:border-dark-700"
           @submit.prevent="applySearch">
@@ -25,6 +14,10 @@
           <button type="button" class="btn btn-secondary gap-1.5 sm:ml-auto" :disabled="loading" @click="reload++">
             <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />
             {{ t('admin.scheduledTests.refreshResults') }}
+          </button>
+          <button type="button" class="btn btn-primary gap-1.5" @click="batchMode = 'create'">
+            <Icon name="plus" size="sm" />
+            {{ t('admin.candyPlans.create') }}
           </button>
         </form>
 
@@ -216,7 +209,7 @@ watch(historyPlan, async (plan, _, cleanup) => {
     const results = await adminAPI.scheduledTests.listResults(plan.id, 50)
     if (current) history.value = results.filter((entry) => entry.provider === 'manxue')
   } catch {
-    if (current) historyError.value = t('admin.scheduledTests.results') + ' · ' + t('common.error')
+    if (current) historyError.value = t('admin.candyPlans.historyLoadFailed')
   } finally {
     if (current) historyLoading.value = false
   }

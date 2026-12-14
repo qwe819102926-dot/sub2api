@@ -1,6 +1,6 @@
 export default {
     candyPlans: {
-      description: 'Manage scheduled Manxue candy checks and see grades across accounts.',
+      description: 'Schedule checks in batches and filter accounts by grade.',
       search: 'Search accounts or models',
       accountSearch: 'Search account names',
       account: 'Upstream account',
@@ -33,6 +33,7 @@ export default {
       updated: 'Selected plans saved',
       history: 'History',
       historyTitle: '{name} · Test history',
+      historyLoadFailed: 'Could not load test history. Please retry.',
       loadFailed: 'Could not load plans. Please retry.',
       saveFailed: 'Could not save the plans. Check the settings and retry.',
       noMatches: 'No plans match these filters',
