@@ -14,6 +14,8 @@ type ScheduledTestPlan struct {
 	Enabled        bool       `json:"enabled"`
 	MaxResults     int        `json:"max_results"`
 	AutoRecover    bool       `json:"auto_recover"`
+	Prompt         string     `json:"prompt,omitempty"`
+	ExpectedAnswer string     `json:"expected_answer,omitempty"`
 	LastRunAt      *time.Time `json:"last_run_at"`
 	NextRunAt      *time.Time `json:"next_run_at"`
 	CreatedAt      time.Time  `json:"created_at"`
@@ -22,15 +24,17 @@ type ScheduledTestPlan struct {
 
 // ScheduledTestResult represents a single test execution result.
 type ScheduledTestResult struct {
-	ID           int64     `json:"id"`
-	PlanID       int64     `json:"plan_id"`
-	Status       string    `json:"status"`
-	ResponseText string    `json:"response_text"`
-	ErrorMessage string    `json:"error_message"`
-	LatencyMs    int64     `json:"latency_ms"`
-	StartedAt    time.Time `json:"started_at"`
-	FinishedAt   time.Time `json:"finished_at"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID             int64     `json:"id"`
+	PlanID         int64     `json:"plan_id"`
+	Status         string    `json:"status"`
+	ResponseText   string    `json:"response_text"`
+	ErrorMessage   string    `json:"error_message"`
+	ExpectedAnswer string    `json:"expected_answer,omitempty"`
+	ParsedAnswer   string    `json:"parsed_answer,omitempty"`
+	LatencyMs      int64     `json:"latency_ms"`
+	StartedAt      time.Time `json:"started_at"`
+	FinishedAt     time.Time `json:"finished_at"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 // ScheduledTestPlanRepository defines the data access interface for test plans.
@@ -41,6 +45,7 @@ type ScheduledTestPlanRepository interface {
 	ListDue(ctx context.Context, now time.Time) ([]*ScheduledTestPlan, error)
 	Update(ctx context.Context, plan *ScheduledTestPlan) (*ScheduledTestPlan, error)
 	Delete(ctx context.Context, id int64) error
+	ClaimAnswerRun(ctx context.Context, plan *ScheduledTestPlan, startedAt, nextRunAt time.Time) (bool, error)
 	UpdateAfterRun(ctx context.Context, id int64, lastRunAt time.Time, nextRunAt time.Time) error
 }
 

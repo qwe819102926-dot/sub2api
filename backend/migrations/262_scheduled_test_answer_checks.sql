@@ -1,0 +1,7 @@
+ALTER TABLE scheduled_test_plans
+    ADD COLUMN IF NOT EXISTS prompt TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS expected_answer TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE scheduled_test_results
+    ADD COLUMN IF NOT EXISTS expected_answer TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS parsed_answer TEXT NOT NULL DEFAULT '';

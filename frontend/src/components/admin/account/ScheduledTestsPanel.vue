@@ -65,6 +65,13 @@
               :placeholder="'*/30 * * * *'"
               :hint="t('admin.scheduledTests.cronHelp')"
             />
+            <button
+              type="button"
+              @click="newPlan.cron_expression = '*/10 * * * *'"
+              class="mt-1.5 rounded text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+            >
+              {{ t('admin.scheduledTests.every10Minutes') }}
+            </button>
           </div>
           <div>
             <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
@@ -90,13 +97,28 @@
               placeholder="100"
             />
           </div>
+          <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2">
+            <Toggle v-model="newPlan.answer_check" />
+            {{ t('admin.scheduledTests.answerCheck') }}
+          </label>
+          <template v-if="newPlan.answer_check">
+            <label class="block text-sm text-gray-700 dark:text-gray-300 sm:col-span-2">
+              {{ t('admin.scheduledTests.answerPrompt') }}
+              <textarea v-model="newPlan.prompt" class="input mt-1 w-full" rows="5" maxlength="8000"></textarea>
+            </label>
+            <label class="block text-sm text-gray-700 dark:text-gray-300 sm:col-span-2">
+              {{ t('admin.scheduledTests.expectedAnswer') }}
+              <input v-model="newPlan.expected_answer" class="input mt-1 block w-32" inputmode="numeric" maxlength="20" placeholder="21" />
+              <span class="input-hint mt-1.5 block">{{ t('admin.scheduledTests.answerHelp') }}</span>
+            </label>
+          </template>
           <div class="flex items-end">
             <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
               <Toggle v-model="newPlan.enabled" />
               {{ t('admin.scheduledTests.enabled') }}
             </label>
           </div>
-          <div class="flex items-end">
+          <div v-if="!newPlan.answer_check" class="flex items-end">
             <div>
               <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                 <Toggle v-model="newPlan.auto_recover" />
@@ -117,7 +139,7 @@
           </button>
           <button
             @click="handleCreate"
-            :disabled="!newPlan.model_id || !newPlan.cron_expression || creating"
+            :disabled="!validPlan(newPlan) || creating"
             class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Icon v-if="creating" name="refresh" size="sm" class="animate-spin" :stroke-width="2" />
@@ -176,6 +198,10 @@
                   {{ plan.enabled ? t('admin.scheduledTests.enabled') : '' }}
                 </span>
               </div>
+
+              <span v-if="plan.expected_answer" class="text-xs font-medium text-primary-600 dark:text-primary-400">
+                {{ t('admin.scheduledTests.answerCheck') }}
+              </span>
 
               <!-- Auto Recover Badge -->
               <span
@@ -275,6 +301,13 @@
                   :placeholder="'*/30 * * * *'"
                   :hint="t('admin.scheduledTests.cronHelp')"
                 />
+                <button
+                  type="button"
+                  @click="editForm.cron_expression = '*/10 * * * *'"
+                  class="mt-1.5 rounded text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+                >
+                  {{ t('admin.scheduledTests.every10Minutes') }}
+                </button>
               </div>
               <div>
                 <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
@@ -300,13 +333,28 @@
                   placeholder="100"
                 />
               </div>
+              <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2">
+                <Toggle v-model="editForm.answer_check" />
+                {{ t('admin.scheduledTests.answerCheck') }}
+              </label>
+              <template v-if="editForm.answer_check">
+                <label class="block text-sm text-gray-700 dark:text-gray-300 sm:col-span-2">
+                  {{ t('admin.scheduledTests.answerPrompt') }}
+                  <textarea v-model="editForm.prompt" class="input mt-1 w-full" rows="5" maxlength="8000"></textarea>
+                </label>
+                <label class="block text-sm text-gray-700 dark:text-gray-300 sm:col-span-2">
+                  {{ t('admin.scheduledTests.expectedAnswer') }}
+                  <input v-model="editForm.expected_answer" class="input mt-1 block w-32" inputmode="numeric" maxlength="20" placeholder="21" />
+                  <span class="input-hint mt-1.5 block">{{ t('admin.scheduledTests.answerHelp') }}</span>
+                </label>
+              </template>
               <div class="flex items-end">
                 <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                   <Toggle v-model="editForm.enabled" />
                   {{ t('admin.scheduledTests.enabled') }}
                 </label>
               </div>
-              <div class="flex items-end">
+              <div v-if="!editForm.answer_check" class="flex items-end">
                 <div>
                   <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                     <Toggle v-model="editForm.auto_recover" />
@@ -327,7 +375,7 @@
               </button>
               <button
                 @click="handleEdit"
-                :disabled="!editForm.model_id || !editForm.cron_expression || updating"
+                :disabled="!validPlan(editForm) || updating"
                 class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Icon v-if="updating" name="refresh" size="sm" class="animate-spin" :stroke-width="2" />
@@ -341,8 +389,16 @@
             v-if="expandedPlanId === plan.id"
             class="border-t border-gray-100 px-4 py-3 dark:border-dark-700"
           >
-            <div class="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">
+            <div class="mb-2 flex items-center justify-between text-xs font-medium text-gray-600 dark:text-gray-400">
               {{ t('admin.scheduledTests.results') }}
+              <button
+                type="button"
+                :disabled="loadingResults"
+                @click="loadResults(plan.id)"
+                class="rounded px-2 py-1 text-primary-600 hover:underline disabled:opacity-50 dark:text-primary-400"
+              >
+                {{ t('admin.scheduledTests.refreshResults') }}
+              </button>
             </div>
 
             <!-- Results Loading -->
@@ -368,24 +424,13 @@
               >
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
-                    <!-- Status Badge -->
                     <span
                       :class="[
                         'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
-                        result.status === 'success'
-                          ? 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
-                          : result.status === 'running'
-                            ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400'
-                            : 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400'
+                        resultTones[resultLabel(result)]
                       ]"
                     >
-                      {{
-                        result.status === 'success'
-                          ? t('admin.scheduledTests.success')
-                          : result.status === 'running'
-                            ? t('admin.scheduledTests.running')
-                            : t('admin.scheduledTests.failed')
-                      }}
+                      {{ t(`admin.scheduledTests.${resultLabel(result)}`) }}
                     </span>
 
                     <!-- Latency -->
@@ -398,6 +443,11 @@
                   <span class="text-xs text-gray-400">
                     {{ formatDateTime(result.started_at) }}
                   </span>
+                </div>
+
+                <div v-if="result.expected_answer && result.status === 'success'" class="mt-2 flex gap-3 text-xs text-gray-500 dark:text-gray-400">
+                  <span>{{ t('admin.scheduledTests.expectedAnswer') }} {{ result.expected_answer }}</span>
+                  <span v-if="result.parsed_answer">{{ t('admin.scheduledTests.parsedAnswer') }} {{ result.parsed_answer }}</span>
                 </div>
 
                 <!-- Response / Error (collapsible) -->
@@ -508,7 +558,10 @@ const editForm = reactive({
   cron_expression: '' as string,
   max_results: '100' as string,
   enabled: true,
-  auto_recover: false
+  auto_recover: false,
+  answer_check: false,
+  prompt: '',
+  expected_answer: ''
 })
 
 const newPlan = reactive({
@@ -516,8 +569,35 @@ const newPlan = reactive({
   cron_expression: '' as string,
   max_results: '100' as string,
   enabled: true,
-  auto_recover: false
+  auto_recover: false,
+  answer_check: false,
+  prompt: '',
+  expected_answer: ''
 })
+
+const validPlan = (form: typeof newPlan) =>
+  Boolean(form.model_id && form.cron_expression.trim() &&
+    (!form.answer_check || (form.prompt.trim() && /^[0-9０-９]{1,20}$/.test(form.expected_answer.trim()))))
+
+const greenResult = 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
+const redResult = 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400'
+const resultTones = {
+  success: greenResult,
+  correct: greenResult,
+  incorrect: redResult,
+  failed: redResult,
+  requestFailed: redResult,
+  unrecognized: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+  running: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400'
+}
+
+const resultLabel = (result: ScheduledTestResult): keyof typeof resultTones => {
+  if (result.status === 'running') return 'running'
+  if (result.status !== 'success') return result.expected_answer ? 'requestFailed' : 'failed'
+  if (!result.expected_answer) return 'success'
+  if (!result.parsed_answer) return 'unrecognized'
+  return result.parsed_answer === result.expected_answer ? 'correct' : 'incorrect'
+}
 
 const resetNewPlan = () => {
   newPlan.model_id = ''
@@ -525,6 +605,9 @@ const resetNewPlan = () => {
   newPlan.max_results = '100'
   newPlan.enabled = true
   newPlan.auto_recover = false
+  newPlan.answer_check = false
+  newPlan.prompt = ''
+  newPlan.expected_answer = ''
 }
 
 // Load plans when dialog opens
@@ -538,6 +621,8 @@ watch(
       results.value = []
       expandedPlanId.value = null
       expandedResultIds.clear()
+      resetNewPlan()
+      editingPlanId.value = null
       showAddForm.value = false
       showDeleteConfirm.value = false
     }
@@ -557,7 +642,7 @@ const loadPlans = async () => {
 }
 
 const handleCreate = async () => {
-  if (!props.accountId || !newPlan.model_id || !newPlan.cron_expression) return
+  if (!props.accountId || !validPlan(newPlan)) return
   creating.value = true
   try {
     const maxResults = Number(newPlan.max_results) || 100
@@ -567,7 +652,9 @@ const handleCreate = async () => {
       cron_expression: newPlan.cron_expression,
       enabled: newPlan.enabled,
       max_results: maxResults,
-      auto_recover: newPlan.auto_recover
+      auto_recover: !newPlan.answer_check && newPlan.auto_recover,
+      prompt: newPlan.answer_check ? newPlan.prompt.trim() : '',
+      expected_answer: newPlan.answer_check ? newPlan.expected_answer.trim() : ''
     })
     appStore.showSuccess(t('admin.scheduledTests.createSuccess'))
     showAddForm.value = false
@@ -600,6 +687,9 @@ const startEdit = (plan: ScheduledTestPlan) => {
   editForm.max_results = String(plan.max_results)
   editForm.enabled = plan.enabled
   editForm.auto_recover = plan.auto_recover
+  editForm.answer_check = Boolean(plan.expected_answer)
+  editForm.prompt = plan.prompt ?? ''
+  editForm.expected_answer = plan.expected_answer ?? ''
 }
 
 const cancelEdit = () => {
@@ -607,7 +697,7 @@ const cancelEdit = () => {
 }
 
 const handleEdit = async () => {
-  if (!editingPlanId.value || !editForm.model_id || !editForm.cron_expression) return
+  if (!editingPlanId.value || !validPlan(editForm)) return
   updating.value = true
   try {
     const updated = await adminAPI.scheduledTests.update(editingPlanId.value, {
@@ -615,7 +705,9 @@ const handleEdit = async () => {
       cron_expression: editForm.cron_expression,
       max_results: Number(editForm.max_results) || 100,
       enabled: editForm.enabled,
-      auto_recover: editForm.auto_recover
+      auto_recover: !editForm.answer_check && editForm.auto_recover,
+      prompt: editForm.answer_check ? editForm.prompt.trim() : '',
+      expected_answer: editForm.answer_check ? editForm.expected_answer.trim() : ''
     })
     const index = plans.value.findIndex((p) => p.id === editingPlanId.value)
     if (index !== -1) {
@@ -663,14 +755,21 @@ const toggleExpand = async (planId: number) => {
 
   expandedPlanId.value = planId
   expandedResultIds.clear()
+  await loadResults(planId)
+}
+
+const loadResults = async (planId: number) => {
   loadingResults.value = true
   try {
-    results.value = await adminAPI.scheduledTests.listResults(planId, 20)
+    const history = await adminAPI.scheduledTests.listResults(planId, 20)
+    if (expandedPlanId.value === planId) results.value = history
   } catch (error: any) {
-    appStore.showError(error?.message || 'Failed to load results')
-    results.value = []
+    if (expandedPlanId.value === planId) {
+      appStore.showError(error?.message || 'Failed to load results')
+      results.value = []
+    }
   } finally {
-    loadingResults.value = false
+    if (expandedPlanId.value === planId) loadingResults.value = false
   }
 }
 

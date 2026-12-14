@@ -26,14 +26,18 @@ type createScheduledTestPlanRequest struct {
 	Enabled        *bool  `json:"enabled"`
 	MaxResults     int    `json:"max_results"`
 	AutoRecover    *bool  `json:"auto_recover"`
+	Prompt         string `json:"prompt"`
+	ExpectedAnswer string `json:"expected_answer"`
 }
 
 type updateScheduledTestPlanRequest struct {
-	ModelID        string `json:"model_id"`
-	CronExpression string `json:"cron_expression"`
-	Enabled        *bool  `json:"enabled"`
-	MaxResults     int    `json:"max_results"`
-	AutoRecover    *bool  `json:"auto_recover"`
+	ModelID        string  `json:"model_id"`
+	CronExpression string  `json:"cron_expression"`
+	Enabled        *bool   `json:"enabled"`
+	MaxResults     int     `json:"max_results"`
+	AutoRecover    *bool   `json:"auto_recover"`
+	Prompt         *string `json:"prompt"`
+	ExpectedAnswer *string `json:"expected_answer"`
 }
 
 // ListByAccount GET /admin/accounts/:id/scheduled-test-plans
@@ -66,6 +70,8 @@ func (h *ScheduledTestHandler) Create(c *gin.Context) {
 		CronExpression: req.CronExpression,
 		Enabled:        true,
 		MaxResults:     req.MaxResults,
+		Prompt:         req.Prompt,
+		ExpectedAnswer: req.ExpectedAnswer,
 	}
 	if req.Enabled != nil {
 		plan.Enabled = *req.Enabled
@@ -116,6 +122,12 @@ func (h *ScheduledTestHandler) Update(c *gin.Context) {
 	}
 	if req.AutoRecover != nil {
 		existing.AutoRecover = *req.AutoRecover
+	}
+	if req.Prompt != nil {
+		existing.Prompt = *req.Prompt
+	}
+	if req.ExpectedAnswer != nil {
+		existing.ExpectedAnswer = *req.ExpectedAnswer
 	}
 
 	updated, err := h.scheduledTestSvc.UpdatePlan(c.Request.Context(), existing)

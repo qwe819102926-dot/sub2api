@@ -142,14 +142,48 @@ func (s *ScheduledTestRunnerService) runScheduled() {
 }
 
 func (s *ScheduledTestRunnerService) runOnePlan(ctx context.Context, plan *ScheduledTestPlan) {
-	result, err := s.accountTestSvc.RunTestBackground(ctx, plan.AccountID, plan.ModelID)
+	prompt := plan.Prompt
+	checkAnswer := plan.ExpectedAnswer != ""
+	if checkAnswer {
+		now := time.Now()
+		nextRun, err := computeNextRun(plan.CronExpression, now)
+		if err != nil {
+			logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d computeNextRun error: %v", plan.ID, err)
+			return
+		}
+		claimed, err := s.planRepo.ClaimAnswerRun(ctx, plan, now, nextRun)
+		if err != nil {
+			logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d ClaimAnswerRun error: %v", plan.ID, err)
+			return
+		}
+		if !claimed {
+			return
+		}
+		prompt += scheduledAnswerInstruction
+	}
+
+	result, err := s.accountTestSvc.RunTestBackground(ctx, plan.AccountID, plan.ModelID, prompt)
 	if err != nil {
 		logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d RunTestBackground error: %v", plan.ID, err)
 		return
 	}
 
-	if err := s.scheduledSvc.SaveResult(ctx, plan.ID, plan.MaxResults, result); err != nil {
+	saveCtx := ctx
+	if checkAnswer {
+		result.ExpectedAnswer = plan.ExpectedAnswer
+		if result.Status == "success" {
+			result.ParsedAnswer = extractScheduledAnswer(result.ResponseText)
+		}
+		// A timeout should still appear in the administrator's test history.
+		var cancel context.CancelFunc
+		saveCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+	}
+	if err := s.scheduledSvc.SaveResult(saveCtx, plan.ID, plan.MaxResults, result); err != nil {
 		logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d SaveResult error: %v", plan.ID, err)
+	}
+	if checkAnswer {
+		return
 	}
 
 	// Auto-recover account if test succeeded and auto_recover is enabled.

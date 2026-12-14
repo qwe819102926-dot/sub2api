@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/robfig/cron/v3"
 )
@@ -29,6 +31,9 @@ func NewScheduledTestService(
 
 // CreatePlan validates the cron expression, computes next_run_at, and persists the plan.
 func (s *ScheduledTestService) CreatePlan(ctx context.Context, plan *ScheduledTestPlan) (*ScheduledTestPlan, error) {
+	if err := validateScheduledAnswerPlan(plan); err != nil {
+		return nil, err
+	}
 	nextRun, err := computeNextRun(plan.CronExpression, time.Now())
 	if err != nil {
 		return nil, fmt.Errorf("invalid cron expression: %w", err)
@@ -54,6 +59,9 @@ func (s *ScheduledTestService) ListPlansByAccount(ctx context.Context, accountID
 
 // UpdatePlan validates cron and updates the plan.
 func (s *ScheduledTestService) UpdatePlan(ctx context.Context, plan *ScheduledTestPlan) (*ScheduledTestPlan, error) {
+	if err := validateScheduledAnswerPlan(plan); err != nil {
+		return nil, err
+	}
 	nextRun, err := computeNextRun(plan.CronExpression, time.Now())
 	if err != nil {
 		return nil, fmt.Errorf("invalid cron expression: %w", err)
@@ -61,6 +69,26 @@ func (s *ScheduledTestService) UpdatePlan(ctx context.Context, plan *ScheduledTe
 	plan.NextRunAt = &nextRun
 
 	return s.planRepo.Update(ctx, plan)
+}
+
+func validateScheduledAnswerPlan(plan *ScheduledTestPlan) error {
+	plan.Prompt = strings.TrimSpace(plan.Prompt)
+	plan.ExpectedAnswer = strings.TrimSpace(plan.ExpectedAnswer)
+	if plan.Prompt == "" && plan.ExpectedAnswer == "" {
+		return nil
+	}
+	if plan.Prompt == "" || strings.TrimSpace(plan.ModelID) == "" {
+		return fmt.Errorf("answer checks require a question and a model")
+	}
+	if utf8.RuneCountInString(plan.Prompt) > 8000 {
+		return fmt.Errorf("the question must be at most 8000 characters")
+	}
+	plan.ExpectedAnswer = normalizeScheduledAnswerNumber(plan.ExpectedAnswer)
+	if plan.ExpectedAnswer == "" {
+		return fmt.Errorf("the expected answer must be a non-negative integer")
+	}
+	plan.AutoRecover = false
+	return nil
 }
 
 // DeletePlan removes a plan and its results (via CASCADE).
