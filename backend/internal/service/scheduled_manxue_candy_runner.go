@@ -7,11 +7,36 @@ import (
 	"strings"
 	"time"
 
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"golang.org/x/sync/errgroup"
 )
 
 const manxueRunDeadline = 12 * time.Minute
+
+// RunCandyPlan starts a one-off test and leaves the plan's next scheduled time in place.
+func (s *ScheduledTestRunnerService) RunCandyPlan(ctx context.Context, planID int64) (int64, error) {
+	plans, err := s.planRepo.GetCandyPlans(ctx, []int64{planID})
+	if err != nil {
+		return 0, err
+	}
+	if len(plans) == 0 {
+		return 0, infraerrors.NotFound("CANDY_PLAN_NOT_FOUND", "candy test plan not found")
+	}
+	plan := plans[0]
+	now := time.Now()
+	id, err := s.planRepo.ClaimManxueRun(ctx, plan, now, nil)
+	if err != nil {
+		return 0, err
+	}
+	if id == 0 {
+		return 0, infraerrors.Conflict("CANDY_RUN_CONFLICT", "a test is already running or the plan has changed")
+	}
+	submitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
+	s.submitManxueRun(submitCtx, plan, id, now)
+	return id, nil
+}
 
 func (s *ScheduledTestRunnerService) startManxueRun(ctx context.Context, plan *ScheduledTestPlan) {
 	now := time.Now()
@@ -20,7 +45,7 @@ func (s *ScheduledTestRunnerService) startManxueRun(ctx context.Context, plan *S
 		logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d invalid Manxue schedule", plan.ID)
 		return
 	}
-	id, err := s.planRepo.ClaimManxueRun(ctx, plan, now, nextRun)
+	id, err := s.planRepo.ClaimManxueRun(ctx, plan, now, &nextRun)
 	if err != nil {
 		logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d Manxue run claim failed: %v", plan.ID, err)
 		return
@@ -28,6 +53,10 @@ func (s *ScheduledTestRunnerService) startManxueRun(ctx context.Context, plan *S
 	if id == 0 {
 		return
 	}
+	s.submitManxueRun(ctx, plan, id, now)
+}
+
+func (s *ScheduledTestRunnerService) submitManxueRun(ctx context.Context, plan *ScheduledTestPlan, id int64, now time.Time) {
 	run := ScheduledManxueRun{ID: id, PlanID: plan.ID, MaxResults: plan.MaxResults, StartedAt: now}
 	payload, err := s.scheduledSvc.manxueRequestForPlan(ctx, plan)
 	if err != nil {

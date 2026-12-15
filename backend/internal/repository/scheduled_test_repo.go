@@ -93,15 +93,16 @@ func (r *scheduledTestPlanRepository) ClaimAnswerRun(ctx context.Context, plan *
 	return count == 1, err
 }
 
-// ClaimManxueRun advances the plan and reserves a history row in one statement.
-// A job in progress holds the plan until we collect its outcome.
-func (r *scheduledTestPlanRepository) ClaimManxueRun(ctx context.Context, plan *service.ScheduledTestPlan, startedAt, nextRunAt time.Time) (int64, error) {
+// ClaimManxueRun reserves a history row and advances the schedule only for a due run.
+// A nil nextRunAt requests a manual run, including when the plan is paused.
+func (r *scheduledTestPlanRepository) ClaimManxueRun(ctx context.Context, plan *service.ScheduledTestPlan, startedAt time.Time, nextRunAt *time.Time) (int64, error) {
 	var id int64
 	err := r.db.QueryRowContext(ctx, `
 		WITH claimed AS (
 			UPDATE scheduled_test_plans
-			SET last_run_at = $2, next_run_at = $3, updated_at = NOW()
-			WHERE id = $1 AND enabled AND manxue_candy AND next_run_at = $4 AND updated_at = $5
+			SET last_run_at = $2, next_run_at = COALESCE($3::timestamptz, next_run_at), updated_at = NOW()
+			WHERE id = $1 AND manxue_candy AND updated_at = $5
+				AND ($3::timestamptz IS NULL OR (enabled AND next_run_at = $4))
 				AND NOT EXISTS (
 					SELECT 1 FROM scheduled_test_results
 					WHERE plan_id = $1 AND provider = 'manxue' AND status = 'running'

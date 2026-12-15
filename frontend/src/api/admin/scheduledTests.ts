@@ -65,11 +65,12 @@ export async function deletePlan(id: number): Promise<void> {
  * @param limit - Optional max number of results to return
  * @returns List of test results
  */
-export async function listResults(planId: number, limit?: number): Promise<ScheduledTestResult[]> {
+export async function listResults(planId: number, limit?: number, signal?: AbortSignal): Promise<ScheduledTestResult[]> {
   const { data } = await apiClient.get<ScheduledTestResult[]>(
     `/admin/scheduled-test-plans/${planId}/results`,
     {
-      params: limit ? { limit } : undefined
+      params: limit ? { limit } : undefined,
+      signal
     }
   )
   return data ?? []
@@ -115,10 +116,16 @@ export async function updateCandyPlans(settings: CandyPlanSettings, planIDs: num
   await apiClient.put('/admin/scheduled-test-plans/candy/batch', { ...settings, plan_ids: planIDs })
 }
 
+export async function runCandyPlan(id: number) {
+  const { data } = await apiClient.post<{ result_id: number }>(`/admin/scheduled-test-plans/candy/${id}/run`)
+  return data
+}
+
 export const scheduledTestsAPI = {
   listCandyPlans,
   createCandyPlans,
   updateCandyPlans,
+  runCandyPlan,
   listByAccount,
   create,
   update,

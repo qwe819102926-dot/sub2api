@@ -16,9 +16,24 @@ import (
 
 type manxuePlanTestRepo struct {
 	ScheduledTestPlanRepository
+	pausedPlan *ScheduledTestPlan
+	manualRun  bool
 }
 
-func (*manxuePlanTestRepo) ClaimManxueRun(_ context.Context, plan *ScheduledTestPlan, _, _ time.Time) (int64, error) {
+func (r *manxuePlanTestRepo) GetCandyPlans(_ context.Context, ids []int64) ([]*ScheduledTestPlan, error) {
+	if r.pausedPlan != nil && len(ids) == 1 && ids[0] == r.pausedPlan.ID {
+		return []*ScheduledTestPlan{r.pausedPlan}, nil
+	}
+	return nil, nil
+}
+
+func (r *manxuePlanTestRepo) ClaimManxueRun(_ context.Context, plan *ScheduledTestPlan, _ time.Time, nextRunAt *time.Time) (int64, error) {
+	if nextRunAt == nil {
+		if r.manualRun {
+			return 0, nil
+		}
+		r.manualRun = true
+	}
 	return plan.ID + 100, nil
 }
 
@@ -107,8 +122,19 @@ func TestScheduledManxueCandyKeepsUpstreamAccountsSeparate(t *testing.T) {
 
 	for _, id := range []int64{1, 2} {
 		plan := &ScheduledTestPlan{ID: id + 20, AccountID: id, ModelID: "selected-model", CronExpression: "*/10 * * * *", ManxueCandy: true}
-		runner.runOnePlan(ctx, plan)
 		runID := plan.ID + 100
+		if id == 1 {
+			plan.Enabled = true
+			runner.runOnePlan(ctx, plan)
+		} else {
+			plans.pausedPlan = plan
+			manualID, err := runner.RunCandyPlan(ctx, plan.ID)
+			require.NoError(t, err)
+			require.Equal(t, runID, manualID)
+			require.True(t, plans.manualRun, "the claim must preserve the schedule")
+			_, err = runner.RunCandyPlan(ctx, plan.ID)
+			require.ErrorContains(t, err, "a test is already running")
+		}
 		require.NotEmpty(t, results.tasks[runID])
 		runner.pollManxueRun(ctx, ScheduledManxueRun{
 			ID: runID, PlanID: plan.ID, AccountID: id, TaskID: results.tasks[runID], StartedAt: time.Now(),

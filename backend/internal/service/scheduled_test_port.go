@@ -61,7 +61,7 @@ type ScheduledTestPlanRepository interface {
 	Update(ctx context.Context, plan *ScheduledTestPlan) (*ScheduledTestPlan, error)
 	Delete(ctx context.Context, id int64) error
 	ClaimAnswerRun(ctx context.Context, plan *ScheduledTestPlan, startedAt, nextRunAt time.Time) (bool, error)
-	ClaimManxueRun(ctx context.Context, plan *ScheduledTestPlan, startedAt, nextRunAt time.Time) (int64, error)
+	ClaimManxueRun(ctx context.Context, plan *ScheduledTestPlan, startedAt time.Time, nextRunAt *time.Time) (int64, error)
 	UpdateAfterRun(ctx context.Context, id int64, lastRunAt time.Time, nextRunAt time.Time) error
 }
 

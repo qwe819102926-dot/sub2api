@@ -12,11 +12,12 @@ import (
 // ScheduledTestHandler handles admin scheduled-test-plan management.
 type ScheduledTestHandler struct {
 	scheduledTestSvc *service.ScheduledTestService
+	runner           *service.ScheduledTestRunnerService
 }
 
 // NewScheduledTestHandler creates a new ScheduledTestHandler.
-func NewScheduledTestHandler(scheduledTestSvc *service.ScheduledTestService) *ScheduledTestHandler {
-	return &ScheduledTestHandler{scheduledTestSvc: scheduledTestSvc}
+func NewScheduledTestHandler(scheduledTestSvc *service.ScheduledTestService, runner *service.ScheduledTestRunnerService) *ScheduledTestHandler {
+	return &ScheduledTestHandler{scheduledTestSvc: scheduledTestSvc, runner: runner}
 }
 
 type createScheduledTestPlanRequest struct {
@@ -193,6 +194,19 @@ func (h *ScheduledTestHandler) ListCandyPlans(c *gin.Context) {
 		return
 	}
 	response.Paginated(c, items, total, page, pageSize)
+}
+
+func (h *ScheduledTestHandler) RunCandyPlan(c *gin.Context) {
+	planID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || planID <= 0 {
+		response.BadRequest(c, "invalid plan id")
+		return
+	}
+	id, err := h.runner.RunCandyPlan(c.Request.Context(), planID)
+	if response.ErrorFrom(c, err) {
+		return
+	}
+	response.Accepted(c, gin.H{"result_id": id})
 }
 
 func (h *ScheduledTestHandler) CreateCandyPlans(c *gin.Context) {

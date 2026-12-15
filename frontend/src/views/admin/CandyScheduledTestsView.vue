@@ -46,7 +46,7 @@
                 <th scope="col" class="px-3 py-3">{{ t('admin.candyPlans.testedAt') }}</th>
                 <th scope="col" class="px-3 py-3">{{ t('admin.scheduledTests.schedule') }}</th>
                 <th scope="col" class="px-3 py-3">{{ t('admin.scheduledTests.nextRun') }}</th>
-                <th scope="col" class="px-4 py-3"><span class="sr-only">{{ t('admin.candyPlans.history') }}</span></th>
+                <th scope="col" class="px-4 py-3"><span class="sr-only">{{ t('common.actions') }}</span></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 dark:divide-dark-700">
@@ -84,9 +84,16 @@
                   </td>
                   <td class="px-3 py-3 text-gray-600 dark:text-dark-300">{{ plan.enabled && plan.next_run_at ? formatDateTime(plan.next_run_at) : '—' }}</td>
                   <td class="px-4 py-3 text-right">
-                    <button type="button" class="font-medium text-primary-700 hover:underline dark:text-primary-300" @click="historyPlan = plan">
-                      {{ t('admin.candyPlans.history') }}
-                    </button>
+                    <div class="flex items-center justify-end gap-3">
+                      <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs"
+                        :disabled="plan.result === 'running' || starting.has(plan.id)"
+                        @click="runPlan = plan">
+                        {{ t(starting.has(plan.id) ? 'admin.candyPlans.startingRun' : 'admin.candyPlans.runNow') }}
+                      </button>
+                      <button type="button" class="font-medium text-primary-700 hover:underline dark:text-primary-300" @click="historyPlan = plan">
+                        {{ t('admin.candyPlans.history') }}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               </template>
@@ -102,6 +109,9 @@
 
     <CandyPlanBatchDialog v-if="batchMode" :plan-ids="batchMode === 'edit' ? Array.from(selected) : undefined"
       @close="batchMode = null" @saved="batchSaved" />
+    <ConfirmDialog v-if="runPlan" :show="true" :title="t('admin.candyPlans.runNow')"
+      :message="t('admin.candyPlans.runConfirmation', { account: runPlan.account_name, model: runPlan.model_id })"
+      :confirm-text="t('admin.candyPlans.runNow')" @confirm="startRun" @cancel="runPlan = null" />
     <BaseDialog v-if="historyPlan" :show="true" :title="t('admin.candyPlans.historyTitle', { name: historyPlan.account_name })"
       width="wide" @close="historyPlan = null">
       <p class="mb-3 font-mono text-sm text-gray-500 dark:text-dark-400">{{ historyPlan.model_id }}</p>
@@ -127,8 +137,10 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useIntervalFn } from '@vueuse/core'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import CandyPlanBatchDialog from '@/components/admin/account/CandyPlanBatchDialog.vue'
 import { Icon } from '@/components/icons'
@@ -136,8 +148,10 @@ import { adminAPI } from '@/api/admin'
 import type { CandyPlanResult, CandyPlanSummary } from '@/api/admin/scheduledTests'
 import type { ScheduledTestResult } from '@/types'
 import { formatDateTime } from '@/utils/format'
+import { useAppStore } from '@/stores/app'
 
 const { t } = useI18n()
+const appStore = useAppStore()
 const page = ref(1)
 const pageSize = 25
 const total = ref(0)
@@ -147,12 +161,16 @@ const search = ref('')
 const resultFilter = ref('')
 const filtered = computed(() => Boolean(search.value || resultFilter.value))
 const reload = ref(0)
+const liveReload = ref(0)
+let listRequest: AbortController | undefined
 const loading = ref(false)
 const loadError = ref('')
 const selected = reactive(new Set<number>())
 const allVisibleSelected = computed(() => items.value.length > 0 && items.value.every((plan) => selected.has(plan.id)))
 const someVisibleSelected = computed(() => items.value.some((plan) => selected.has(plan.id)))
 const batchMode = ref<'create' | 'edit' | null>(null)
+const runPlan = ref<CandyPlanSummary | null>(null)
+const starting = reactive(new Set<number>())
 const historyPlan = ref<CandyPlanSummary | null>(null)
 const history = ref<ScheduledTestResult[]>([])
 const historyLoading = ref(false)
@@ -174,11 +192,16 @@ const resultTones: Record<CandyPlanResult, string> = {
 }
 
 watch([search, resultFilter], () => { page.value = 1 }, { flush: 'sync' })
-watch([page, search, resultFilter, reload], async ([currentPage, query, result], _, cleanup) => {
+watch([page, search, resultFilter, reload, liveReload], async ([currentPage, query, result, revision, tick], previous, cleanup) => {
   const controller = new AbortController()
+  listRequest = controller
   cleanup(() => controller.abort())
-  loading.value = true
-  loadError.value = ''
+  const background = previous[0] === currentPage && previous[1] === query && previous[2] === result &&
+    previous[3] === revision && previous[4] !== tick
+  if (!background) {
+    loading.value = true
+    loadError.value = ''
+  }
   try {
     const data = await adminAPI.scheduledTests.listCandyPlans(
       { page: currentPage, page_size: pageSize, search: query, result }, controller.signal
@@ -188,35 +211,81 @@ watch([page, search, resultFilter, reload], async ([currentPage, query, result],
     total.value = data.total
     if (currentPage > data.pages) page.value = data.pages
   } catch {
-    if (!controller.signal.aborted) {
+    if (!controller.signal.aborted && !background) {
       items.value = []
       total.value = 0
       loadError.value = t('admin.candyPlans.loadFailed')
     }
   } finally {
+    if (listRequest === controller) listRequest = undefined
     if (!controller.signal.aborted) loading.value = false
   }
 }, { immediate: true })
 
-watch(historyPlan, async (plan, _, cleanup) => {
+useIntervalFn(() => {
+  if (!historyPlan.value && !listRequest && items.value.some((plan) => plan.result === 'running')) liveReload.value++
+}, 10000)
+
+watch(historyPlan, (plan, _, cleanup) => {
   if (!plan) return
-  let current = true
-  cleanup(() => { current = false })
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  cleanup(() => {
+    controller.abort()
+    clearTimeout(timer)
+  })
   history.value = []
   historyError.value = ''
   historyLoading.value = true
-  try {
-    const results = await adminAPI.scheduledTests.listResults(plan.id, 50)
-    if (current) history.value = results.filter((entry) => entry.provider === 'manxue')
-  } catch {
-    if (current) historyError.value = t('admin.candyPlans.historyLoadFailed')
-  } finally {
-    if (current) historyLoading.value = false
+
+  async function loadHistory(planID: number) {
+    const wasRunning = history.value.some((entry) => entry.status === 'running')
+    try {
+      const results = await adminAPI.scheduledTests.listResults(planID, 50, controller.signal)
+      if (controller.signal.aborted) return
+      history.value = results.filter((entry) => entry.provider === 'manxue')
+      historyError.value = ''
+      if (history.value.some((entry) => entry.status === 'running')) {
+        timer = setTimeout(() => { void loadHistory(planID) }, 5000)
+      } else if (wasRunning) {
+        liveReload.value++
+      }
+    } catch {
+      if (controller.signal.aborted) return
+      if (wasRunning) {
+        timer = setTimeout(() => { void loadHistory(planID) }, 10000)
+      } else {
+        historyError.value = t('admin.candyPlans.historyLoadFailed')
+      }
+    } finally {
+      if (!controller.signal.aborted) historyLoading.value = false
+    }
   }
+  void loadHistory(plan.id)
 })
 
 function historyStatus(entry: ScheduledTestResult): CandyPlanResult {
   return entry.status === 'running' || entry.status === 'correct' || entry.status === 'incorrect' ? entry.status : 'failed'
+}
+
+async function startRun() {
+  const plan = runPlan.value
+  runPlan.value = null
+  if (!plan || starting.has(plan.id)) return
+  starting.add(plan.id)
+  try {
+    await adminAPI.scheduledTests.runCandyPlan(plan.id)
+    historyPlan.value = plan
+  } catch (error) {
+    if ((error as { reason?: string })?.reason === 'CANDY_RUN_CONFLICT') {
+      appStore.showError(t('admin.candyPlans.runConflict'))
+    } else {
+      appStore.showError(t('admin.candyPlans.runFailed'))
+    }
+  } finally {
+    starting.delete(plan.id)
+    liveReload.value++
+  }
 }
 
 function applySearch() {

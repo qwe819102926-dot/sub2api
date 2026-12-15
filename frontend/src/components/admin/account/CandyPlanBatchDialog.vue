@@ -56,10 +56,15 @@
       <p v-else class="text-sm font-medium">{{ t('admin.candyPlans.selected', { count: planIds?.length ?? 0 }) }}</p>
 
       <div class="grid gap-3 sm:grid-cols-2">
-        <label v-if="creating" class="block text-sm font-medium">
-          <span class="input-label">{{ t('admin.candyPlans.commonModel') }}</span>
-          <input v-model.trim="model" class="input mt-1 w-full" maxlength="100" :disabled="busy" />
-        </label>
+        <div v-if="creating" class="space-y-1">
+          <label for="candy-common-model" class="input-label">{{ t('admin.candyPlans.commonModel') }}</label>
+          <Select id="candy-common-model" :model-value="model" :options="commonModelOptions"
+            :aria-label="t('admin.candyPlans.commonModel')" :placeholder="t('admin.candyPlans.chooseModel')"
+            :search-placeholder="t('admin.candyPlans.searchModel')" :creatable-prefix="t('admin.candyPlans.useCustomModel')"
+            :empty-text="t(modelSourcesFailed ? 'admin.candyPlans.modelLoadFailed' : 'admin.candyPlans.noCommonModels')"
+            :disabled="busy || !picked.size" :loading="modelsLoading" searchable creatable clearable
+            @update:model-value="model = typeof $event === 'string' ? $event.trim() : ''" />
+        </div>
         <label class="block text-sm font-medium">
           <span class="input-label">{{ t('admin.scheduledTests.cronExpression') }}</span>
           <input v-model.trim="cron" class="input mt-1 w-full font-mono" maxlength="100"
@@ -95,11 +100,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounce } from '@vueuse/core'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Pagination from '@/components/common/Pagination.vue'
+import Select from '@/components/common/Select.vue'
 import { adminAPI } from '@/api/admin'
 import type { CandyPlanSettings } from '@/api/admin/scheduledTests'
 import type { AccountListItem } from '@/types'
@@ -126,11 +132,28 @@ const model = ref('')
 const cron = ref(creating.value ? '*/30 * * * *' : '')
 const maxResults = ref<number | ''>(creating.value ? 100 : '')
 const enabled = ref(creating.value ? 'on' : '')
+const accountModels = reactive(new Map<number, Set<string>>())
+const loadingModelIDs = reactive(new Set<number>())
+const modelRequests = new AbortController()
+onScopeDispose(() => modelRequests.abort())
+
+const modelsLoading = computed(() => Array.from(picked.keys()).some((id) => loadingModelIDs.has(id)))
+const modelSourcesFailed = computed(() =>
+  !modelsLoading.value && Array.from(picked.keys()).some((id) => !accountModels.has(id))
+)
+const commonModelOptions = computed(() => {
+  const sources = Array.from(picked.keys(), (id) => accountModels.get(id))
+  const first = sources[0]
+  if (!first || modelsLoading.value || modelSourcesFailed.value) return []
+  return Array.from(first)
+    .filter((modelId) => sources.every((source) => source?.has(modelId)))
+    .map((modelId) => ({ value: modelId, label: modelId }))
+})
 
 const valid = computed(() => {
   if (creating.value) {
     return picked.size > 0 && Array.from(picked.values()).every((account) => account.model || model.value) &&
-      Boolean(cron.value && maxResults.value)
+      model.value.length <= 100 && Boolean(cron.value && maxResults.value)
   }
   return Boolean(cron.value || maxResults.value || enabled.value)
 })
@@ -156,8 +179,25 @@ watch([debouncedQuery, accountType, accountPage], async ([search, type, page], _
 }, { immediate: true })
 
 function pickAccount(account: AccountListItem) {
-  if (picked.has(account.id)) picked.delete(account.id)
-  else if (picked.size < 100) picked.set(account.id, { name: account.name, model: '' })
+  if (picked.has(account.id)) {
+    picked.delete(account.id)
+  } else if (picked.size < 100) {
+    picked.set(account.id, { name: account.name, model: '' })
+    void loadAccountModels(account.id)
+  }
+}
+
+async function loadAccountModels(id: number) {
+  if (accountModels.has(id) || loadingModelIDs.has(id)) return
+  loadingModelIDs.add(id)
+  try {
+    const entries = await adminAPI.accounts.getAvailableModels(id, modelRequests.signal)
+    accountModels.set(id, new Set(entries.map((entry) => entry.id)))
+  } catch {
+    // The dropdown still accepts a model ID when an account's list is unavailable.
+  } finally {
+    loadingModelIDs.delete(id)
+  }
 }
 
 function close() {
