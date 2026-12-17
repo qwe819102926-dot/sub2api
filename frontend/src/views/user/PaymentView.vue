@@ -1,8 +1,9 @@
 <template>
   <AppLayout>
+    <RechargeBackdrop v-if="isRechargeSelection && !loading && !checkoutLoadError" />
     <div
-      class="relative isolate mx-auto space-y-6"
-      :class="activeTab === 'recharge' && paymentPhase === 'select' ? 'max-w-[94rem]' : 'max-w-7xl'"
+      class="relative z-[1] isolate mx-auto space-y-6"
+      :class="isRechargeSelection ? 'max-w-[94rem]' : 'max-w-7xl'"
     >
       <div v-if="loading" class="flex items-center justify-center py-20">
         <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-t-transparent"></div>
@@ -323,14 +324,6 @@
             <p v-if="checkout.help_text" class="text-center text-sm text-gray-500 dark:text-gray-400">{{ checkout.help_text }}</p>
           </div>
         </div>
-        <div v-if="activeTab === 'recharge' && paymentPhase === 'select'" class="recharge-backdrop !mt-0" aria-hidden="true">
-          <span class="recharge-currency recharge-currency--note">$</span>
-          <span class="recharge-currency recharge-currency--coin">¥</span>
-          <span class="recharge-currency recharge-currency--note">€</span>
-          <span class="recharge-currency recharge-currency--coin">$</span>
-          <span class="recharge-currency recharge-currency--note">¥</span>
-          <span class="recharge-currency recharge-currency--coin">€</span>
-        </div>
       </template>
     </div>
     <SubscriptionActionDialog
@@ -387,6 +380,7 @@ import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel, type PeakRateFi
 import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderType } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AmountInput from '@/components/payment/AmountInput.vue'
+import RechargeBackdrop from '@/components/payment/RechargeBackdrop.vue'
 import RechargeBalanceCard from '@/components/payment/RechargeBalanceCard.vue'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
 import { METHOD_ORDER, getPaymentPopupFeatures, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
@@ -453,6 +447,7 @@ const resetPlanChoices = computed(() => checkout.value.plans.filter(plan => rese
 const previewImage = ref('')
 
 const paymentPhase = ref<'select' | 'paying'>('select')
+const isRechargeSelection = computed(() => activeTab.value === 'recharge' && paymentPhase.value === 'select')
 
 interface CreateOrderOptions {
   openid?: string
@@ -1423,54 +1418,6 @@ onMounted(initializePaymentPage)
 </script>
 
 <style scoped>
-.recharge-backdrop {
-  --recharge-line: rgb(168 117 66 / 0.12);
-  position: absolute;
-  z-index: -1;
-  inset: -1rem 0 -1.25rem;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse 50% 100% at 50% 0, transparent 96%, var(--recharge-line) 99%, transparent) 0 0 / 168px 49px,
-    radial-gradient(ellipse 50% 100% at 50% 100%, transparent 96%, var(--recharge-line) 99%, transparent) 84px 0 / 168px 49px,
-    radial-gradient(ellipse at 25% 34%, rgb(244 216 175 / 0.18), transparent 72%);
-  mask-image: linear-gradient(transparent, #000 9%, #000 90%, transparent);
-  pointer-events: none;
-}
-
-:global(.dark) .recharge-backdrop {
-  --recharge-line: rgb(237 189 119 / 0.14);
-  opacity: 0.64;
-}
-
-.recharge-currency {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  border: 3px double currentColor;
-  color: #a7662d;
-  font: 700 1.05rem/1 Georgia, serif;
-  opacity: 0.42;
-}
-
-.recharge-currency--note {
-  width: 3.3rem;
-  height: 1.65rem;
-  border-radius: 0.125rem;
-}
-
-.recharge-currency--coin {
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 50%;
-}
-
-.recharge-currency:nth-child(1) { top: 9%; left: 8%; transform: rotate(-25deg); }
-.recharge-currency:nth-child(2) { top: 15%; left: 37%; color: #208879; transform: rotate(28deg); }
-.recharge-currency:nth-child(3) { top: 43%; left: 0; color: #748196; transform: rotate(68deg); }
-.recharge-currency:nth-child(4) { bottom: 14%; left: 39%; transform: rotate(-18deg); }
-.recharge-currency:nth-child(5) { bottom: 7%; left: 7%; color: #208879; transform: rotate(24deg); }
-.recharge-currency:nth-child(6) { top: 15%; right: 8%; transform: rotate(-19deg); }
-
 .recharge-layout {
   display: grid;
   align-items: start;

@@ -91,6 +91,23 @@ function resetReflection(event: PointerEvent) {
   pointer-events: none;
 }
 
+.recharge-balance::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 25%, rgb(255 209 131 / 0.07) 42%, rgb(255 231 170 / 0.28) 49%, transparent 65%);
+  animation: recharge-card-sweep 6.5s -0.8s ease-in-out infinite;
+  content: '';
+  pointer-events: none;
+}
+
+@keyframes recharge-card-sweep {
+  0% { transform: translateX(-100%); opacity: 0; }
+  11% { opacity: 1; }
+  42% { transform: translateX(100%); opacity: 1; }
+  54%, 100% { transform: translateX(100%); opacity: 0; }
+}
+
 .recharge-ribbon {
   position: absolute;
   z-index: -2;
@@ -188,6 +205,11 @@ function resetReflection(event: PointerEvent) {
   .recharge-balance {
     transform: none;
     transition: none;
+  }
+
+  .recharge-balance::after {
+    animation: none;
+    opacity: 0;
   }
 }
 </style>
