@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -154,6 +155,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	profitVetoCount := 0
 	failedAccountIDs := make(map[int64]struct{})
 	bodyLimitFailoverState := make(openAIRequestBodyFailoverState)
+	failedUpstreamHosts := make(map[string]struct{})
 	sameAccountRetryCount := make(map[int64]int)
 	var lastFailoverErr *service.UpstreamFailoverError
 	var oauth429FailoverState service.OpenAIOAuth429FailoverState
@@ -208,6 +210,10 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			}
 		}
 		if selection == nil || selection.Account == nil {
+			if lastFailoverErr != nil {
+				h.handleFailoverExhausted(c, lastFailoverErr, streamStarted)
+				return
+			}
 			cls := classifyOpenAICompatibleNoAccountErrorFromGin(c, h.gatewayService, apiKey, reqModel, reqModel)
 			if !cls.ModelNotFound {
 				markOpsRoutingCapacityLimited(c)
@@ -217,6 +223,13 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		}
 		if bodyLimitFailoverState.skip(selection, failedAccountIDs, apiKey.GroupID) {
 			continue
+		}
+		if len(failedUpstreamHosts) > 0 {
+			_, failedHost := failedUpstreamHosts[openAIChatUpstreamHostname(selection.Account)]
+			if failedHost || !selection.Account.IsSchedulable() || !bodyFailoverAccountMatchesGroup(selection.Account, apiKey.GroupID) {
+				excludeOpenAIUpstreamSelection(selection, failedAccountIDs)
+				continue
+			}
 		}
 		account := selection.Account
 		sessionHash = ensureOpenAIPoolModeSessionHash(sessionHash, account)
@@ -365,6 +378,11 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 					h.gatewayService.RecordOpenAIAccountSwitch()
 					failedAccountIDs[account.ID] = struct{}{}
 					bodyLimitFailoverState.record(account, failoverErr)
+					if failoverErr.Reason == service.OpenAIUpstreamResponseReadFailureReason {
+						if host := openAIChatUpstreamHostname(account); host != "" {
+							failedUpstreamHosts[host] = struct{}{}
+						}
+					}
 					lastFailoverErr = failoverErr
 					if switchCount >= maxAccountSwitches {
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
@@ -378,10 +396,14 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 					reqLog.Warn("openai_chat_completions.upstream_failover_switching",
 						zap.Int64("account_id", account.ID),
 						zap.Int("upstream_status", failoverErr.StatusCode),
+						zap.String("reason", string(failoverErr.Reason)),
 						zap.Int("switch_count", switchCount),
 						zap.Int("max_switches", maxAccountSwitches),
 					)
 					continue
+				}
+				if result == nil && failoverClientGone(c) {
+					return
 				}
 				h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, reqModel, false, nil), false, nil, err)
 				upstreamErrorAlreadyCommunicated := openAIForwardErrorAlreadyCommunicated(c, writerSizeBeforeForward, err)
@@ -415,6 +437,19 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		)
 		return
 	}
+}
+
+// Accounts on the same relay can use different URL paths and keys. The
+// hostname identifies the connection peer for API-key chat upstreams.
+func openAIChatUpstreamHostname(account *service.Account) string {
+	if account.Type != service.AccountTypeAPIKey && account.Type != service.AccountTypeUpstream {
+		return ""
+	}
+	baseURL, err := url.Parse(account.GetOpenAIBaseURL())
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(strings.ToLower(baseURL.Hostname()), ".")
 }
 
 // resolveOpenAIUpstreamEndpoint returns the actual upstream endpoint for an

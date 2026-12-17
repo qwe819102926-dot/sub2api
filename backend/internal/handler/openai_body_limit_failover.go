@@ -42,12 +42,16 @@ func (s openAIRequestBodyFailoverState) skip(selection *service.AccountSelection
 	if (!limited || key == "") && selection.Account.IsSchedulable() && bodyFailoverAccountMatchesGroup(selection.Account, groupID) {
 		return false
 	}
+	excludeOpenAIUpstreamSelection(selection, excludedIDs)
+	return true
+}
+
+func excludeOpenAIUpstreamSelection(selection *service.AccountSelectionResult, excludedIDs map[int64]struct{}) {
 	excludedIDs[selection.Account.ID] = struct{}{}
 	if selection.ReleaseFunc != nil {
 		selection.ReleaseFunc()
 		selection.ReleaseFunc = nil
 	}
-	return true
 }
 
 // Enforce the original request group even if a stale snapshot or simple-mode

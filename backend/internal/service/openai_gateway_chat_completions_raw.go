@@ -17,6 +17,8 @@ import (
 	"go.uber.org/zap"
 )
 
+const OpenAIUpstreamResponseReadFailureReason GatewayFailureReason = "openai_upstream_response_read_failure"
+
 // openaiCCRawAllowedHeaders 是 CC 直转路径专用的客户端 header 透传白名单。
 //
 // **关键**：不能复用 openaiAllowedHeaders——后者含 Codex 客户端专属 header
@@ -555,10 +557,31 @@ func (s *OpenAIGatewayService) bufferRawChatCompletions(
 
 	respBody, err := ReadUpstreamResponseBody(resp.Body, s.cfg, c, openAITooLargeError)
 	if err != nil {
-		if !errors.Is(err, ErrUpstreamResponseBodyTooLarge) {
-			writeChatCompletionsError(c, http.StatusBadGateway, "api_error", "Failed to read upstream response")
+		if errors.Is(err, ErrUpstreamResponseBodyTooLarge) || c.Request.Context().Err() != nil || c.Writer.Written() {
+			return nil, fmt.Errorf("read upstream body: %w", err)
 		}
-		return nil, fmt.Errorf("read upstream body: %w", err)
+		// The non-streaming response is still buffered, so the handler can replay
+		// the request on a different upstream without exposing a partial response.
+		message := "Failed to read upstream response: " + sanitizeUpstreamErrorMessage(err.Error())
+		setOpsUpstreamError(c, 0, message, "")
+		appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
+			ProxyID:           opsUpstreamProxyID(account),
+			ProxyName:         opsUpstreamProxyName(account),
+			Platform:          account.Platform,
+			AccountID:         account.ID,
+			AccountName:       account.Name,
+			UpstreamRequestID: requestID,
+			Kind:              "request_error",
+			Message:           message,
+		})
+		return nil, &UpstreamFailoverError{
+			StatusCode:        http.StatusBadGateway,
+			ResponseBody:      openAITransportFailoverBody,
+			ResponseHeaders:   resp.Header.Clone(),
+			Scope:             GatewayFailureScopeProvider,
+			Reason:            OpenAIUpstreamResponseReadFailureReason,
+			NextAccountAction: NextAccountRetry,
+		}
 	}
 	observer := upstreamResponseModelObserverFromContext(c)
 	if observer == nil {
