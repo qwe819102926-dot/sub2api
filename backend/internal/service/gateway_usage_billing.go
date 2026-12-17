@@ -602,9 +602,20 @@ func detachStreamUpstreamContext(ctx context.Context, stream bool) (context.Cont
 	return context.WithoutCancel(ctx), func() {}
 }
 
+type upstreamRequestCancellationKey struct{}
+
+// WithUpstreamRequestCancellation keeps a request-scoped deadline attached to
+// the upstream round trip, including reads of a buffered response.
+func WithUpstreamRequestCancellation(ctx context.Context) context.Context {
+	return context.WithValue(ctx, upstreamRequestCancellationKey{}, true)
+}
+
 func detachUpstreamContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	if ctx == nil {
 		return context.Background(), func() {}
+	}
+	if ctx.Value(upstreamRequestCancellationKey{}) == true {
+		return ctx, func() {}
 	}
 	return context.WithoutCancel(ctx), func() {}
 }

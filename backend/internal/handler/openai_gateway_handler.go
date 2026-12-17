@@ -2141,6 +2141,9 @@ func (h *OpenAIGatewayHandler) acquireResponsesUserSlot(
 	ctx := c.Request.Context()
 	userReleaseFunc, err := h.concurrencyHelper.AcquireUserSlotWithWait(c, userID, userConcurrency, reqStream, streamStarted)
 	if err != nil {
+		if h.finishDeepSeekChatTimeout(c) {
+			return nil, false
+		}
 		reqLog.Warn("openai.user_slot_acquire_failed", zap.Error(err))
 		h.handleConcurrencyError(c, err, "user", *streamStarted)
 		return nil, false

@@ -93,6 +93,15 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", invalidStreamFieldTypeMessage)
 		return
 	}
+	useDeepSeekTimeout := usesDeepSeekChatTimeout(apiKey.Group, reqStream)
+	if useDeepSeekTimeout {
+		ctx, cancel := context.WithDeadlineCause(c.Request.Context(), requestStart.Add(deepSeekChatRequestTimeout), errDeepSeekChatRequestTimeout)
+		c.Request = c.Request.WithContext(ctx)
+		defer func() {
+			h.finishDeepSeekChatTimeout(c)
+			cancel()
+		}()
+	}
 	if _, err := service.ValidateOpenAIServiceTierField(body); err != nil {
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
@@ -138,6 +147,9 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	}
 
 	if err := h.billingCacheService.CheckBillingEligibility(c.Request.Context(), apiKey.User, apiKey, apiKey.Group, subscription, service.QuotaPlatform(c.Request.Context(), apiKey)); err != nil {
+		if useDeepSeekTimeout && h.finishDeepSeekChatTimeout(c) {
+			return
+		}
 		reqLog.Info("openai_chat_completions.billing_eligibility_check_failed", zap.Error(err))
 		status, code, message, retryAfter := billingErrorDetails(err)
 		if retryAfter > 0 {
@@ -156,6 +168,8 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	failedAccountIDs := make(map[int64]struct{})
 	bodyLimitFailoverState := make(openAIRequestBodyFailoverState)
 	failedUpstreamHosts := make(map[string]struct{})
+	var tokenRouterDeadline time.Time
+	var codeArtsOnly bool
 	sameAccountRetryCount := make(map[int64]int)
 	var lastFailoverErr *service.UpstreamFailoverError
 	var oauth429FailoverState service.OpenAIOAuth429FailoverState
@@ -192,6 +206,10 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 				zap.Error(openAICompatibleSelectionErrorForLog(err, requestPlatform)),
 				zap.Int("excluded_account_count", len(failedAccountIDs)),
 			)
+			if codeArtsOnly {
+				h.writeDeepSeekChatTimeout(c, "TokenRouter timed out and no CodeArts account is available")
+				return
+			}
 			if len(failedAccountIDs) == 0 {
 				cls := classifyOpenAICompatibleNoAccountErrorFromGin(c, h.gatewayService, apiKey, reqModel, reqModel)
 				cls = classifySelectionFailureError(err, cls)
@@ -210,6 +228,10 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			}
 		}
 		if selection == nil || selection.Account == nil {
+			if codeArtsOnly {
+				h.writeDeepSeekChatTimeout(c, "TokenRouter timed out and no CodeArts account is available")
+				return
+			}
 			if lastFailoverErr != nil {
 				h.handleFailoverExhausted(c, lastFailoverErr, streamStarted)
 				return
@@ -224,9 +246,11 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		if bodyLimitFailoverState.skip(selection, failedAccountIDs, apiKey.GroupID) {
 			continue
 		}
-		if len(failedUpstreamHosts) > 0 {
-			_, failedHost := failedUpstreamHosts[openAIChatUpstreamHostname(selection.Account)]
-			if failedHost || !selection.Account.IsSchedulable() || !bodyFailoverAccountMatchesGroup(selection.Account, apiKey.GroupID) {
+		if len(failedUpstreamHosts) > 0 || codeArtsOnly {
+			host := openAIChatUpstreamHostname(selection.Account)
+			_, failedHost := failedUpstreamHosts[host]
+			if failedHost || (codeArtsOnly && host != deepSeekCodeArtsHost) ||
+				!selection.Account.IsSchedulable() || !bodyFailoverAccountMatchesGroup(selection.Account, apiKey.GroupID) {
 				excludeOpenAIUpstreamSelection(selection, failedAccountIDs)
 				continue
 			}
@@ -237,7 +261,15 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		_ = scheduleDecision
 		setOpsSelectedAccount(c, account.ID, account.Platform)
 
-		accountReleaseFunc, slotResult := h.acquireResponsesAccountSlot(c, apiKey.GroupID, sessionHash, selection, reqStream, &streamStarted, reqLog)
+		var writeSlotError openAISlotErrorWriter
+		if useDeepSeekTimeout {
+			writeSlotError = func(status int, errType, code, message string) {
+				if !h.finishDeepSeekChatTimeout(c) {
+					h.handleStreamingAwareErrorWithCode(c, status, errType, code, message, streamStarted, false)
+				}
+			}
+		}
+		accountReleaseFunc, slotResult := h.acquireOpenAIAccountSlot(c, apiKey.GroupID, sessionHash, selection, reqStream, &streamStarted, reqLog, writeSlotError)
 		if slotResult == openAISlotAcquireProfitVetoed {
 			// 利润终检否决：排除该账号重新选号；否决次数达上限则按无可用账号终止。
 			if !recordOpenAIProfitVeto(failedAccountIDs, account.ID, &profitVetoCount) {
@@ -258,14 +290,48 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			forwardBody = h.gatewayService.ReplaceModelInBody(body, channelMapping.MappedModel)
 		}
 		writerSizeBeforeForward := c.Writer.Size()
+		var tokenRouterTimedOut bool
 		result, err := func() (*service.OpenAIForwardResult, error) {
 			defer func() {
 				if accountReleaseFunc != nil {
 					accountReleaseFunc()
 				}
 			}()
-			return h.gatewayService.ForwardAsChatCompletions(c.Request.Context(), c, account, forwardBody, promptCacheKey, "")
+			ctx := c.Request.Context()
+			if useDeepSeekTimeout {
+				ctx = service.WithUpstreamRequestCancellation(ctx)
+				if openAIChatUpstreamHostname(account) == deepSeekTokenRouterHost {
+					if tokenRouterDeadline.IsZero() {
+						tokenRouterDeadline = forwardStart.Add(deepSeekTokenRouterTimeout)
+					}
+					var cancel context.CancelFunc
+					ctx, cancel = context.WithDeadlineCause(ctx, tokenRouterDeadline, errDeepSeekTokenRouterTimeout)
+					defer cancel()
+				}
+			}
+			if err := ctx.Err(); useDeepSeekTimeout && err != nil {
+				tokenRouterTimedOut = context.Cause(ctx) == errDeepSeekTokenRouterTimeout
+				return nil, err
+			}
+			result, err := h.gatewayService.ForwardAsChatCompletions(ctx, c, account, forwardBody, promptCacheKey, "")
+			tokenRouterTimedOut = err != nil && context.Cause(ctx) == errDeepSeekTokenRouterTimeout
+			return result, err
 		}()
+		if useDeepSeekTimeout && h.finishDeepSeekChatTimeout(c) {
+			return
+		}
+		if tokenRouterTimedOut && !c.Writer.Written() {
+			if failoverClientGone(c) {
+				return
+			}
+			failedAccountIDs[account.ID] = struct{}{}
+			failedUpstreamHosts[deepSeekTokenRouterHost] = struct{}{}
+			codeArtsOnly = true
+			h.gatewayService.RecordOpenAIAccountSwitch()
+			reqLog.Warn("openai_chat_completions.tokenrouter_timeout_switching_to_codearts",
+				zap.Int64("account_id", account.ID), zap.Duration("upstream_timeout", deepSeekTokenRouterTimeout))
+			continue
+		}
 		var cyberBlockBodyChat []byte
 		if service.GetOpsCyberPolicy(c) != nil {
 			cyberBlockBodyChat = body
