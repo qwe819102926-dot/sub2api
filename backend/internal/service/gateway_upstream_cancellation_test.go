@@ -15,7 +15,10 @@ func TestScopedUpstreamCancellationInterruptsBufferedResponse(t *testing.T) {
 	t.Parallel()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.(http.Flusher).Flush()
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Errorf("flush headers: %v", err)
+			return
+		}
 		<-r.Context().Done()
 	}))
 	defer upstream.Close()
@@ -31,7 +34,7 @@ func TestScopedUpstreamCancellationInterruptsBufferedResponse(t *testing.T) {
 	require.NoError(t, err)
 	resp, err := client.Do(req)
 	require.NoError(t, err)
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	cancel()
 	_, err = io.ReadAll(resp.Body)
