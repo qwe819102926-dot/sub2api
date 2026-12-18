@@ -27,6 +27,27 @@ func TestCanonicalRequestedReasoningEffort(t *testing.T) {
 	require.Nil(t, CanonicalRequestedReasoningEffort([]byte(`{"model":"gpt-5.4"}`), "gpt-5.4"))
 }
 
+func TestCanonicalRequestedReasoningEffortPreservesExplicitNone(t *testing.T) {
+	t.Parallel()
+
+	for _, body := range []string{
+		`{"model":"gpt-6.3-astra","reasoning_effort":"none"}`,
+		`{"model":"gpt-6.3-astra-high","reasoning":{"effort":" NONE "}}`,
+		`{"output_config":{"effort":"none"}}`,
+	} {
+		got := CanonicalRequestedReasoningEffort([]byte(body))
+		require.NotNil(t, got)
+		require.Equal(t, "none", *got)
+	}
+	got := CanonicalRequestedReasoningEffortWithFields(nil, "", "none", "", "gpt-6.3-astra-high")
+	require.NotNil(t, got)
+	require.Equal(t, "none", *got)
+	got = CanonicalRequestedReasoningEffortFromReqBody(map[string]any{"reasoning": map[string]any{"effort": "none"}}, "gpt-6.3-astra-high")
+	require.NotNil(t, got)
+	require.Equal(t, "none", *got)
+	require.Nil(t, CanonicalRequestedReasoningEffort([]byte(`{"reasoning_effort":"unknown"}`)))
+}
+
 func TestRequestedReasoningEffortContext(t *testing.T) {
 	t.Parallel()
 

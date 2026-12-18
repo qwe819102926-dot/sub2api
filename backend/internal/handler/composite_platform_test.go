@@ -162,6 +162,29 @@ func TestOpenAIReasoningEffortPolicyForCompositeTarget(t *testing.T) {
 	require.Equal(t, body, got)
 }
 
+func TestOpenAIReasoningEffortPolicyPreservesRequestedNone(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
+	apiKey := &service.APIKey{Group: &service.Group{
+		Platform: service.PlatformOpenAI,
+		ReasoningEffortMappings: []service.ReasoningEffortMapping{
+			{From: "none", To: "low", Model: "gpt-6.3-astra", MatchType: "exact"},
+		},
+	}}
+	body := []byte(`{"model":"gpt-6.3-astra","reasoning_effort":"none"}`)
+	forwarded, changed, err := applyOpenAIReasoningEffortPolicyForRequest(c, apiKey, body)
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.Equal(t, "low", gjson.GetBytes(forwarded, "reasoning_effort").String())
+	actual := "low"
+	result := &service.OpenAIForwardResult{ReasoningEffort: &actual}
+	stampOpenAIRequestedReasoningEffort(result, c)
+	require.NotNil(t, result.RequestedReasoningEffort)
+	require.Equal(t, "none", *result.RequestedReasoningEffort)
+	require.Equal(t, "low", *result.ReasoningEffort)
+}
+
 func TestOpenAIShapedReasoningEffortPolicyForAnthropicGroup(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
