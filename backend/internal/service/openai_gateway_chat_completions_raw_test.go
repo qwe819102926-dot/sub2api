@@ -558,6 +558,103 @@ func TestForwardAsChatCompletions_DeepSeekRawToolParameters(t *testing.T) {
 	}
 }
 
+func TestDeepSeekChatReasoningEffortAcrossForwardingPaths(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	const chatEndpoint = "/v1/chat/completions"
+	const responsesEndpoint = "/v1/responses"
+	const messagesEndpoint = "/v1/messages"
+	const mappedModel = "deepseek/deepseek-v4.1-flash-1214-free"
+	for _, tt := range []struct {
+		name       string
+		endpoint   string
+		platform   string
+		fields     string
+		wantWire   string
+		wantEffort string
+		stream     bool
+	}{
+		{"minimal", chatEndpoint, PlatformDeepseek, `,"reasoning_effort":"minimal"`, "low", "low", false},
+		{"medium streaming", chatEndpoint, PlatformDeepseek, `,"reasoning_effort":"medium"`, "high", "high", true},
+		{"xhigh", chatEndpoint, PlatformDeepseek, `,"reasoning_effort":"xhigh"`, "max", "max", false},
+		{"xhigh alias streaming", chatEndpoint, PlatformDeepseek, `,"reasoning_effort":" X-High "`, "max", "max", true},
+		{"none", chatEndpoint, PlatformDeepseek, `,"reasoning_effort":"none"`, "none", "none", false},
+		{"low", chatEndpoint, PlatformDeepseek, `,"reasoning_effort":"low"`, "low", "low", false},
+		{"high", chatEndpoint, PlatformDeepseek, `,"reasoning_effort":"high"`, "high", "high", false},
+		{"max", chatEndpoint, PlatformDeepseek, `,"reasoning_effort":"max"`, "max", "max", false},
+		{"omitted", chatEndpoint, PlatformDeepseek, "", "", "", false},
+		{"unknown", chatEndpoint, PlatformDeepseek, `,"reasoning_effort":"unknown"`, "unknown", "", false},
+		{"other provider", chatEndpoint, PlatformOpenAI, `,"reasoning_effort":"medium"`, "medium", "medium", false},
+		{"responses medium", responsesEndpoint, PlatformDeepseek, `,"reasoning":{"effort":"medium"}`, "high", "high", false},
+		{"responses xhigh", responsesEndpoint, PlatformDeepseek, `,"reasoning":{"effort":"xhigh"}`, "max", "max", false},
+		{"responses omitted", responsesEndpoint, PlatformDeepseek, "", "", "", false},
+		{"messages medium", messagesEndpoint, PlatformDeepseek, `,"output_config":{"effort":"medium"}`, "high", "high", false},
+		{"messages max", messagesEndpoint, PlatformDeepseek, `,"output_config":{"effort":"max"}`, "max", "max", false},
+		{"messages default", messagesEndpoint, PlatformDeepseek, "", "high", "high", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			input := `,"messages":[{"role":"user","content":"hello"}]`
+			if tt.endpoint == responsesEndpoint {
+				input = `,"input":"hello"`
+			} else if tt.endpoint == messagesEndpoint {
+				input += `,"max_tokens":16`
+			}
+			body := []byte(`{"model":"deepseek-v4.1-flash"` + input + tt.fields + `,"stream":` + strconv.FormatBool(tt.stream) + `}`)
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest(http.MethodPost, tt.endpoint, bytes.NewReader(body))
+
+			contentType := "application/json"
+			response := `{"id":"chatcmpl_effort","object":"chat.completion","model":"` + mappedModel + `","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":2,"total_tokens":5}}`
+			if tt.stream {
+				contentType = "text/event-stream"
+				response = "data: " + `{"id":"chatcmpl_effort","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}` + "\n\n" +
+					"data: " + `{"id":"chatcmpl_effort","choices":[],"usage":{"prompt_tokens":3,"completion_tokens":2}}` + "\n\n" +
+					"data: [DONE]\n\n"
+			}
+			upstream := &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{contentType}},
+				Body:       io.NopCloser(strings.NewReader(response)),
+			}}
+			svc := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream}
+			account := forceChatResponsesFallbackAccount()
+			account.Platform = tt.platform
+			account.Credentials["api_protocol"] = APIProtocolChatCompletions
+			account.Credentials["model_mapping"] = map[string]any{"deepseek-v4.1-flash": mappedModel}
+
+			var result *OpenAIForwardResult
+			var err error
+			switch tt.endpoint {
+			case chatEndpoint:
+				result, err = svc.ForwardAsChatCompletions(context.Background(), c, account, body, "", "")
+			case responsesEndpoint:
+				result, err = svc.Forward(context.Background(), c, account, body)
+			case messagesEndpoint:
+				result, err = svc.ForwardAsAnthropic(context.Background(), c, account, body, "", "")
+			}
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			require.Equal(t, http.StatusOK, rec.Code)
+			require.Equal(t, chatEndpoint, upstream.lastReq.URL.Path)
+			require.Equal(t, mappedModel, gjson.GetBytes(upstream.lastBody, "model").String())
+			require.Equal(t, "hello", gjson.GetBytes(upstream.lastBody, "messages.0.content").String())
+			wireEffort := gjson.GetBytes(upstream.lastBody, "reasoning_effort")
+			if tt.wantWire == "" {
+				require.False(t, wireEffort.Exists())
+			} else {
+				require.Equal(t, tt.wantWire, wireEffort.String())
+			}
+			if tt.wantEffort == "" {
+				require.Nil(t, result.ReasoningEffort)
+			} else {
+				require.NotNil(t, result.ReasoningEffort)
+				require.Equal(t, tt.wantEffort, *result.ReasoningEffort)
+			}
+		})
+	}
+}
+
 func TestForwardAsRawChatCompletions_NormalizesGLMReasoningEffortForUpstream(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

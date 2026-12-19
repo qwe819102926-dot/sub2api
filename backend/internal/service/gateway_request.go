@@ -1369,6 +1369,40 @@ func ApplyThinkingEnabledFallback(effort *string, body []byte, mappedModel strin
 	return DefaultEffortForThinkingEnabled(mappedModel)
 }
 
+// normalizeDeepSeekChatReasoningEffort adapts explicit Chat Completions effort
+// values to the DeepSeek account's native scale and records the forwarded value.
+// Account platform also covers upstream model aliases without a DeepSeek prefix.
+func normalizeDeepSeekChatReasoningEffort(account *Account, body []byte, effort *string) ([]byte, *string) {
+	if !account.IsDeepseek() {
+		return body, effort
+	}
+	value := gjson.GetBytes(body, "reasoning_effort")
+	if value.Type != gjson.String {
+		return body, effort
+	}
+	mapped := normalizeReasoningEffortMappingSource(value.String())
+	switch mapped {
+	case "minimal":
+		mapped = "low"
+	case "medium":
+		mapped = "high"
+	case "xhigh":
+		mapped = "max"
+	case "none", "low", "high", "max":
+		// Native levels are accepted as-is.
+	default:
+		return body, effort
+	}
+	if mapped != value.String() {
+		updated, err := sjson.SetBytes(body, "reasoning_effort", mapped)
+		if err != nil {
+			return body, effort
+		}
+		body = updated
+	}
+	return body, &mapped
+}
+
 // NormalizeGLMOpenAIReasoningEffort rewrites OpenAI Chat Completions
 // reasoning_effort values to the GLM native scale used by z.ai: high/max.
 // It only applies to glm-* mapped models and leaves all other providers untouched.
