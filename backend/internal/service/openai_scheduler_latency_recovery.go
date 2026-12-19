@@ -52,11 +52,11 @@ func (s *defaultOpenAIAccountScheduler) latencyRecoveryCandidate(ctx context.Con
 			!candidate.loadKnown || candidate.loadInfo.WaitingCount > 0 || candidate.loadInfo.LoadRate >= 80 {
 			continue
 		}
-		value, ok := s.stats.accounts.Load(candidate.account.ID)
-		if !ok {
+		value, _ := s.stats.accounts.Load(candidate.account.ID)
+		stat, ok := value.(*openAIAccountRuntimeStat)
+		if !ok || stat == nil {
 			continue
 		}
-		stat := value.(*openAIAccountRuntimeStat)
 		stat.recoveryMu.Lock()
 		due := stat.recoveryDue
 		ready := !stat.recoveryInFlight && !due.IsZero() && !now.Before(due)
@@ -81,11 +81,11 @@ func (s *openAIAccountRuntimeStats) claimLatencyRecovery(ctx context.Context, ac
 	if ctx.Err() != nil {
 		return nil
 	}
-	value, ok := s.accounts.Load(accountID)
-	if !ok {
+	value, _ := s.accounts.Load(accountID)
+	stat, ok := value.(*openAIAccountRuntimeStat)
+	if !ok || stat == nil {
 		return nil
 	}
-	stat := value.(*openAIAccountRuntimeStat)
 	stat.recoveryMu.Lock()
 	defer stat.recoveryMu.Unlock()
 	now := s.currentTime()
