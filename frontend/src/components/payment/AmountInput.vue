@@ -1,32 +1,29 @@
 <template>
   <div class="space-y-4">
     <!-- Quick Amount Buttons -->
-    <div v-if="filteredAmounts.length">
-      <h2 class="mb-2.5 text-base font-semibold text-gray-900 dark:text-white">
+    <div>
+      <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
         {{ t('payment.quickAmounts') }}
-      </h2>
+      </label>
       <div class="grid grid-cols-3 gap-2">
         <button
           v-for="amt in filteredAmounts"
           :key="amt"
           type="button"
           :class="[
-            'min-w-0 rounded-xl border px-1.5 py-2.5 text-center font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 sm:px-2',
+            'relative rounded-lg border-2 px-4 py-3 text-center font-medium transition-colors',
             modelValue === amt
               ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/40 dark:text-primary-300'
               : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200 dark:hover:border-dark-500',
           ]"
-          :aria-pressed="modelValue === amt"
           @click="selectAmount(amt)"
         >
-          <span class="flex flex-wrap items-center justify-center gap-x-1.5">
-            <span class="text-base font-semibold tabular-nums">{{ amt }}</span>
-            <span v-if="bonusFor(amt) > 0" class="rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">{{ t('payment.activities.giftBadge') }}</span>
-          </span>
-          <span class="mt-0.5 flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 break-words text-xs text-gray-600 dark:text-gray-400">
-            <span class="min-w-0">{{ t('payment.activities.quickAmountSummary', { total: (amt * multiplier).toFixed(2) }) }}</span>
-            <span v-if="bonusFor(amt) > 0" class="min-w-0 text-amber-700 dark:text-amber-300">{{ t('payment.activities.quickAmountBonus', { amount: bonusFor(amt).toFixed(2) }) }}</span>
-            <span v-if="lotteryThreshold > 0" class="min-w-0">{{ t('payment.activities.quickAmountDraws', { draws: Math.floor(amt / lotteryThreshold) }) }}</span>
+          <span v-if="bonusFor(amt) > 0" class="absolute right-2 top-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">{{ t('payment.activities.giftBadge') }}</span>
+          <span class="block text-lg">{{ amt }}</span>
+          <span class="mt-1 flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-xs font-medium text-gray-500 dark:text-gray-400">
+            <span class="whitespace-nowrap">{{ t('payment.activities.quickAmountSummary', { total: (amt * multiplier).toFixed(2) }) }}</span>
+            <span v-if="bonusFor(amt) > 0" class="whitespace-nowrap text-amber-600 dark:text-amber-300">{{ t('payment.activities.quickAmountBonus', { amount: bonusFor(amt).toFixed(2) }) }}</span>
+            <span v-if="lotteryThreshold > 0" class="whitespace-nowrap">・{{ t('payment.activities.quickAmountDraws', { draws: Math.floor(amt / lotteryThreshold) }) }}</span>
           </span>
         </button>
       </div>
@@ -34,15 +31,14 @@
 
     <!-- Custom Amount Input -->
     <div>
-      <label :for="inputId" class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+      <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
         {{ t('payment.customAmount') }}
       </label>
       <div class="relative">
-        <span aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-dark-500">
           $
         </span>
         <input
-          :id="inputId"
           type="text"
           inputmode="decimal"
           :value="customText"
@@ -56,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useId, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RewardTier } from '@/types/payment'
 
@@ -82,7 +78,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const inputId = useId()
 
 const customText = ref('')
 
