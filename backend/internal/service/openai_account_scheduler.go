@@ -194,6 +194,7 @@ type openAIAccountRuntimeStat struct {
 	ttftEWMABits      atomic.Uint64
 	lastResultAt      atomic.Int64
 	lastTTFTAt        atomic.Int64
+	lastExtremeTTFTAt atomic.Int64
 }
 
 func newOpenAIAccountRuntimeStats() *openAIAccountRuntimeStats {
@@ -248,7 +249,15 @@ func (s *openAIAccountRuntimeStats) report(accountID int64, success bool, firstT
 	updateEWMAAtomic(&stat.errorRateEWMABits, errorSample, alpha)
 
 	if firstTokenMs != nil && *firstTokenMs > 0 {
-		stat.lastTTFTAt.Store(s.currentTime().UnixNano())
+		observed := s.currentTime().UnixNano()
+		stat.lastTTFTAt.Store(observed)
+		if *firstTokenMs >= openAISchedulerExtremeLatencyMs {
+			for old := stat.lastExtremeTTFTAt.Load(); observed > old; old = stat.lastExtremeTTFTAt.Load() {
+				if stat.lastExtremeTTFTAt.CompareAndSwap(old, observed) {
+					break
+				}
+			}
+		}
 		ttft := float64(*firstTokenMs)
 		ttftBits := math.Float64bits(ttft)
 		for {
