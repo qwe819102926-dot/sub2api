@@ -195,6 +195,11 @@ type openAIAccountRuntimeStat struct {
 	lastResultAt      atomic.Int64
 	lastTTFTAt        atomic.Int64
 	lastExtremeTTFTAt atomic.Int64
+	recoveryMu        sync.Mutex
+	recoveryDue       time.Time
+	recoveryBackoff   time.Duration
+	recoveryInFlight  bool
+	lastSlowAt        time.Time
 }
 
 func newOpenAIAccountRuntimeStats() *openAIAccountRuntimeStats {
@@ -249,31 +254,21 @@ func (s *openAIAccountRuntimeStats) report(accountID int64, success bool, firstT
 	updateEWMAAtomic(&stat.errorRateEWMABits, errorSample, alpha)
 
 	if firstTokenMs != nil && *firstTokenMs > 0 {
-		observed := s.currentTime().UnixNano()
+		stat.recoveryMu.Lock()
+		defer stat.recoveryMu.Unlock()
+		now := s.currentTime()
+		observed := now.UnixNano()
 		stat.lastTTFTAt.Store(observed)
 		if *firstTokenMs >= openAISchedulerExtremeLatencyMs {
-			for old := stat.lastExtremeTTFTAt.Load(); observed > old; old = stat.lastExtremeTTFTAt.Load() {
-				if stat.lastExtremeTTFTAt.CompareAndSwap(old, observed) {
-					break
-				}
-			}
+			stat.lastExtremeTTFTAt.Store(observed)
 		}
 		ttft := float64(*firstTokenMs)
-		ttftBits := math.Float64bits(ttft)
-		for {
-			oldBits := stat.ttftEWMABits.Load()
-			oldValue := math.Float64frombits(oldBits)
-			if math.IsNaN(oldValue) {
-				if stat.ttftEWMABits.CompareAndSwap(oldBits, ttftBits) {
-					break
-				}
-				continue
-			}
-			newValue := alpha*ttft + (1-alpha)*oldValue
-			if stat.ttftEWMABits.CompareAndSwap(oldBits, math.Float64bits(newValue)) {
-				break
-			}
+		average := math.Float64frombits(stat.ttftEWMABits.Load())
+		if !math.IsNaN(average) {
+			ttft = alpha*ttft + (1-alpha)*average
 		}
+		stat.ttftEWMABits.Store(math.Float64bits(ttft))
+		stat.observeLatencyRecovery(now, success, *firstTokenMs, ttft)
 	}
 }
 
@@ -468,6 +463,7 @@ func (s *defaultOpenAIAccountScheduler) Select(
 		return nil, decision, err
 	}
 	if selection != nil && selection.Account != nil {
+		diagnostic.LatencyRecovery = selection.IsLatencyRecoveryProbe()
 		decision.SelectedAccountID = selection.Account.ID
 		decision.SelectedAccountType = selection.Account.Type
 		if req.StickyWeighted {
@@ -685,14 +681,15 @@ func (s *defaultOpenAIAccountScheduler) shouldEscapeStickyAccount(accountID int6
 }
 
 type openAIAccountCandidateScore struct {
-	account   *Account
-	loadInfo  *AccountLoadInfo
-	loadKnown bool
-	score     float64
-	priority  int
-	errorRate float64
-	ttft      float64
-	hasTTFT   bool
+	account       *Account
+	loadInfo      *AccountLoadInfo
+	loadKnown     bool
+	score         float64
+	priority      int
+	errorRate     float64
+	ttft          float64
+	hasTTFT       bool
+	recoveryProbe bool
 }
 
 type openAIAccountCandidateHeap []openAIAccountCandidateScore
@@ -1255,14 +1252,22 @@ func (s *defaultOpenAIAccountScheduler) tryAcquireOpenAISelectionOrderWithBudget
 				continue
 			}
 		}
-		if req.SessionHash != "" && !req.PreserveStickyBinding {
+		selection := &AccountSelectionResult{Account: fresh, Acquired: true, ReleaseFunc: result.ReleaseFunc}
+		if candidate.recoveryProbe {
+			probe := s.stats.claimLatencyRecovery(ctx, fresh.ID)
+			if probe == nil {
+				release(result)
+				continue
+			}
+			selection.latencyRecovery = probe
+			selection.ReleaseFunc = func() {
+				probe.finish(nil, false, true)
+				release(result)
+			}
+		} else if req.SessionHash != "" && !req.PreserveStickyBinding {
 			_ = s.service.bindOpenAIStickySessionDuringSelection(ctx, req.GroupID, req.SessionHash, fresh.ID)
 		}
-		return attachSelectionProfitGate(ctx, &AccountSelectionResult{
-			Account:     fresh,
-			Acquired:    true,
-			ReleaseFunc: result.ReleaseFunc,
-		}), compactBlocked, nil
+		return attachSelectionProfitGate(ctx, selection), compactBlocked, nil
 	}
 	return nil, compactBlocked, nil
 }
@@ -1616,6 +1621,13 @@ func (s *defaultOpenAIAccountScheduler) trySelectByLoadBalancePool(
 		return attempt
 	}
 
+	if recovery, ok := s.latencyRecoveryCandidate(ctx, req, plan); ok {
+		selection, _, err := s.tryAcquireOpenAISelectionOrderWithBudget(ctx, req, []openAIAccountCandidateScore{recovery}, budget)
+		if err == nil && selection != nil {
+			attempt.result = selection
+			return attempt
+		}
+	}
 	result, compactBlocked, acquireErr := s.tryAcquireOpenAISelectionOrderWithBudget(ctx, req, attempt.selectionOrder, budget)
 	attempt.compactBlocked = compactBlocked
 	if acquireErr != nil {

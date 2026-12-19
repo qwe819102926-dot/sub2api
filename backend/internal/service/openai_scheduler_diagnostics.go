@@ -26,19 +26,20 @@ type SchedulerDiagnosticAccount struct {
 }
 
 type SchedulerDiagnostic struct {
-	indexes        map[int64]int
-	ID             uint64                       `json:"id"`
-	At             time.Time                    `json:"at"`
-	GroupID        int64                        `json:"group_id"`
-	Model          string                       `json:"model"`
-	Layer          string                       `json:"layer"`
-	SelectedID     int64                        `json:"selected_id"`
-	TopK           int                          `json:"top_k"`
-	CostEnabled    bool                         `json:"cost_enabled"`
-	StickyWeighted bool                         `json:"sticky_weighted"`
-	RequireCompact bool                         `json:"require_compact"`
-	Truncated      bool                         `json:"truncated"`
-	Accounts       []SchedulerDiagnosticAccount `json:"accounts"`
+	indexes         map[int64]int
+	ID              uint64                       `json:"id"`
+	At              time.Time                    `json:"at"`
+	GroupID         int64                        `json:"group_id"`
+	Model           string                       `json:"model"`
+	Layer           string                       `json:"layer"`
+	SelectedID      int64                        `json:"selected_id"`
+	TopK            int                          `json:"top_k"`
+	CostEnabled     bool                         `json:"cost_enabled"`
+	StickyWeighted  bool                         `json:"sticky_weighted"`
+	LatencyRecovery bool                         `json:"latency_recovery_probe,omitempty"`
+	RequireCompact  bool                         `json:"require_compact"`
+	Truncated       bool                         `json:"truncated"`
+	Accounts        []SchedulerDiagnosticAccount `json:"accounts"`
 }
 
 type schedulerDiagnosticKey struct{}

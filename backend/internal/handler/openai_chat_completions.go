@@ -176,6 +176,9 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 
 	// 分组利润控制：chat completions 文本入口请求级装门并固定 pricingAt。
 	ccPricingCtx, pricingAt := h.gatewayService.WithOpenAIRequestPricingContext(c.Request.Context(), apiKey.GroupID)
+	if reqStream && gjson.GetBytes(body, "messages").IsArray() && !gjson.GetBytes(body, "previous_response_id").Exists() {
+		ccPricingCtx = service.WithOpenAILatencyRecovery(ccPricingCtx)
+	}
 	c.Request = c.Request.WithContext(ccPricingCtx)
 
 	for {
@@ -314,6 +317,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 				return nil, err
 			}
 			result, err := h.gatewayService.ForwardAsChatCompletions(ctx, c, account, forwardBody, promptCacheKey, "")
+			selection.FinishLatencyRecoveryProbe(c.Request.Context(), result, err)
 			tokenRouterTimedOut = err != nil && context.Cause(ctx) == errDeepSeekTokenRouterTimeout
 			return result, err
 		}()
