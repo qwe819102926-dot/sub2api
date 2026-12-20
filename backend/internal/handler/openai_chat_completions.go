@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -93,7 +92,8 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", invalidStreamFieldTypeMessage)
 		return
 	}
-	useDeepSeekTimeout := usesDeepSeekChatTimeout(apiKey.Group, reqStream)
+	useTokenRouterFailover := isDeepSeekTokenRouterGroup(apiKey.Group)
+	useDeepSeekTimeout := useTokenRouterFailover && !reqStream
 	if useDeepSeekTimeout {
 		ctx, cancel := context.WithDeadlineCause(c.Request.Context(), requestStart.Add(deepSeekChatRequestTimeout), errDeepSeekChatRequestTimeout)
 		c.Request = c.Request.WithContext(ctx)
@@ -169,7 +169,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	bodyLimitFailoverState := make(openAIRequestBodyFailoverState)
 	failedUpstreamHosts := make(map[string]struct{})
 	var tokenRouterDeadline time.Time
-	var codeArtsOnly bool
+	var codeArtsOnly, codeArtsAfterTimeout bool
 	sameAccountRetryCount := make(map[int64]int)
 	var lastFailoverErr *service.UpstreamFailoverError
 	var oauth429FailoverState service.OpenAIOAuth429FailoverState
@@ -212,7 +212,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 				zap.Error(openAICompatibleSelectionErrorForLog(err, requestPlatform)),
 				zap.Int("excluded_account_count", len(failedAccountIDs)),
 			)
-			if codeArtsOnly {
+			if codeArtsAfterTimeout {
 				h.writeDeepSeekChatTimeout(c, "TokenRouter timed out and no CodeArts account is available")
 				return
 			}
@@ -234,7 +234,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			}
 		}
 		if selection == nil || selection.Account == nil {
-			if codeArtsOnly {
+			if codeArtsAfterTimeout {
 				h.writeDeepSeekChatTimeout(c, "TokenRouter timed out and no CodeArts account is available")
 				return
 			}
@@ -253,7 +253,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			continue
 		}
 		if len(failedUpstreamHosts) > 0 || codeArtsOnly {
-			host := openAIChatUpstreamHostname(selection.Account)
+			host := selection.Account.OpenAIChatUpstreamHostname()
 			_, failedHost := failedUpstreamHosts[host]
 			if failedHost || (codeArtsOnly && host != deepSeekCodeArtsHost) ||
 				!selection.Account.IsSchedulable() || !bodyFailoverAccountMatchesGroup(selection.Account, apiKey.GroupID) {
@@ -306,7 +306,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			ctx := c.Request.Context()
 			if useDeepSeekTimeout {
 				ctx = service.WithUpstreamRequestCancellation(ctx)
-				if openAIChatUpstreamHostname(account) == deepSeekTokenRouterHost {
+				if account.OpenAIChatUpstreamHostname() == deepSeekTokenRouterHost {
 					if tokenRouterDeadline.IsZero() {
 						tokenRouterDeadline = forwardStart.Add(deepSeekTokenRouterTimeout)
 					}
@@ -334,6 +334,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			failedAccountIDs[account.ID] = struct{}{}
 			failedUpstreamHosts[deepSeekTokenRouterHost] = struct{}{}
 			codeArtsOnly = true
+			codeArtsAfterTimeout = true
 			h.gatewayService.RecordOpenAIAccountSwitch()
 			reqLog.Warn("openai_chat_completions.tokenrouter_timeout_switching_to_codearts",
 				zap.Int64("account_id", account.ID), zap.Duration("upstream_timeout", deepSeekTokenRouterTimeout))
@@ -427,6 +428,19 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
 						return
 					}
+					if useTokenRouterFailover && shouldSwitchTokenRouterToCodeArts(account, failoverErr) {
+						codeArtsOnly = true
+						lastFailoverErr = failoverErr
+						failedAccountIDs[account.ID] = struct{}{}
+						if err := h.gatewayService.ExcludeOtherOpenAIChatUpstreams(c.Request.Context(), apiKey.GroupID, requestPlatform, deepSeekCodeArtsHost, failedAccountIDs); err != nil {
+							reqLog.Warn("openai_chat_completions.codearts_candidate_lookup_failed", zap.Error(err))
+						}
+						switchCount++
+						h.gatewayService.RecordOpenAIAccountSwitch()
+						reqLog.Warn("openai_chat_completions.tokenrouter_switching_to_codearts",
+							zap.Int64("account_id", account.ID), zap.Int("upstream_status", failoverErr.StatusCode))
+						continue
+					}
 					// Pool mode: retry on the same account
 					if failoverErr.RetryableOnSameAccount {
 						retryLimit := effectiveSameAccountRetryLimit(failoverErr, account)
@@ -452,7 +466,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 					failedAccountIDs[account.ID] = struct{}{}
 					bodyLimitFailoverState.record(account, failoverErr)
 					if failoverErr.Reason == service.OpenAIUpstreamResponseReadFailureReason {
-						if host := openAIChatUpstreamHostname(account); host != "" {
+						if host := account.OpenAIChatUpstreamHostname(); host != "" {
 							failedUpstreamHosts[host] = struct{}{}
 						}
 					}
@@ -511,19 +525,6 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		)
 		return
 	}
-}
-
-// Accounts on the same relay can use different URL paths and keys. The
-// hostname identifies the connection peer for API-key chat upstreams.
-func openAIChatUpstreamHostname(account *service.Account) string {
-	if account.Type != service.AccountTypeAPIKey && account.Type != service.AccountTypeUpstream {
-		return ""
-	}
-	baseURL, err := url.Parse(account.GetOpenAIBaseURL())
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSuffix(strings.ToLower(baseURL.Hostname()), ".")
 }
 
 // resolveOpenAIUpstreamEndpoint returns the actual upstream endpoint for an

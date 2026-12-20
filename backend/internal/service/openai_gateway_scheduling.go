@@ -1528,6 +1528,21 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 	return nil, ErrNoAvailableAccounts
 }
 
+// ExcludeOtherOpenAIChatUpstreams restricts a retry before the scheduler
+// acquires slots or updates affinity on accounts outside the target relay.
+func (s *OpenAIGatewayService) ExcludeOtherOpenAIChatUpstreams(ctx context.Context, groupID *int64, platform, hostname string, excludedIDs map[int64]struct{}) error {
+	accounts, err := s.listSchedulableAccounts(ctx, groupID, platform)
+	if err != nil {
+		return err
+	}
+	for i := range accounts {
+		if account := &accounts[i]; account.OpenAIChatUpstreamHostname() != hostname {
+			excludedIDs[account.ID] = struct{}{}
+		}
+	}
+	return nil
+}
+
 func (s *OpenAIGatewayService) listSchedulableAccounts(ctx context.Context, groupID *int64, platform string) ([]Account, error) {
 	platform = NormalizeOpenAICompatiblePlatform(platform)
 	if s.schedulerSnapshot != nil {

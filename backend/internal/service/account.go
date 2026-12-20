@@ -1376,6 +1376,18 @@ func (a *Account) IsOpenAIApiKey() bool {
 	return a.IsOpenAI() && a.Type == AccountTypeAPIKey
 }
 
+// OpenAIChatUpstreamHostname identifies API-key chat accounts that share a relay.
+func (a *Account) OpenAIChatUpstreamHostname() string {
+	if a.Type != AccountTypeAPIKey && a.Type != AccountTypeUpstream {
+		return ""
+	}
+	baseURL, err := url.Parse(a.GetOpenAIBaseURL())
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(strings.ToLower(baseURL.Hostname()), ".")
+}
+
 // GetOpenAIBaseURL 解析 OpenAI 协议族账号的上游 base_url。
 // 适用 openai 与国产 OpenAI 兼容供应商（kimi/zhipu/deepseek）；grok 走 GetGrokBaseURL，
 // 此处对 grok 返回 "" 以保持原有行为。
