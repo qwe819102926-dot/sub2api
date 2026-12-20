@@ -20,6 +20,7 @@ type SchedulerDiagnosticAccount struct {
 	Score            *float64           `json:"score"`
 	Parts            map[string]float64 `json:"parts,omitempty"`
 	TTFT             *float64           `json:"ttft_ms"`
+	OutputTPS        float64            `json:"output_tps,omitempty"`
 	ErrorRate        float64            `json:"error_rate"`
 	LatencyFreshness float64            `json:"latency_freshness"`
 	Order            int                `json:"order"`
@@ -131,7 +132,7 @@ func (s *defaultOpenAIAccountScheduler) recordDiagnosticScore(ctx context.Contex
 	if d == nil {
 		return
 	}
-	row := SchedulerDiagnosticAccount{ID: item.account.ID, Name: item.account.Name, Score: &item.score, Parts: parts, ErrorRate: item.errorRate}
+	row := SchedulerDiagnosticAccount{ID: item.account.ID, Name: item.account.Name, Score: &item.score, Parts: parts, ErrorRate: item.errorRate, OutputTPS: item.outputTPS}
 	if req.UseUpstreamTokenCost {
 		if rate, source, ok := openAISchedulingRateWithSource(item.account, now, s.service.openAIOAuthSchedulingRateMultiplier(ctx)); ok {
 			row.Rate = &rate

@@ -503,7 +503,9 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		}
 	}
 
-	return resultWithUsage(), nil
+	result := resultWithUsage()
+	result.ClientDisconnect = clientAborted || clientDisconnected
+	return result, nil
 }
 
 // ensureOpenAIChatStreamUsage 确保 raw Chat Completions 流式请求会让上游返回 usage。

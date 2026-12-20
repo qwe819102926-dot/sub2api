@@ -279,6 +279,7 @@ type SystemSettings struct {
 	OpenAIAdvancedSchedulerWeightQueue                     string
 	OpenAIAdvancedSchedulerWeightErrorRate                 string
 	OpenAIAdvancedSchedulerWeightTTFT                      string
+	OpenAIAdvancedSchedulerWeightOutputTPS                 string
 	OpenAIAdvancedSchedulerWeightReset                     string
 	OpenAIAdvancedSchedulerWeightQuotaHeadroom             string
 	OpenAIAdvancedSchedulerWeightUpstreamCost              string
@@ -290,6 +291,7 @@ type SystemSettings struct {
 	OpenAIAdvancedSchedulerEffectiveWeightQueue            string
 	OpenAIAdvancedSchedulerEffectiveWeightErrorRate        string
 	OpenAIAdvancedSchedulerEffectiveWeightTTFT             string
+	OpenAIAdvancedSchedulerEffectiveWeightOutputTPS        string
 	OpenAIAdvancedSchedulerEffectiveWeightReset            string
 	OpenAIAdvancedSchedulerEffectiveWeightQuotaHeadroom    string
 	OpenAIAdvancedSchedulerEffectiveWeightUpstreamCost     string

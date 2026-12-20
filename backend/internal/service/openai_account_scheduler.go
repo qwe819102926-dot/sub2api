@@ -200,6 +200,8 @@ type openAIAccountRuntimeStat struct {
 	recoveryBackoff   time.Duration
 	recoveryInFlight  bool
 	lastSlowAt        time.Time
+	outputTPSMu       sync.Mutex
+	outputTPSByModel  map[string]openAIOutputTPSSample
 }
 
 func newOpenAIAccountRuntimeStats() *openAIAccountRuntimeStats {
@@ -690,6 +692,7 @@ type openAIAccountCandidateScore struct {
 	ttft          float64
 	hasTTFT       bool
 	recoveryProbe bool
+	outputTPS     float64
 }
 
 type openAIAccountCandidateHeap []openAIAccountCandidateScore
@@ -958,7 +961,11 @@ func (s *defaultOpenAIAccountScheduler) buildOpenAIAccountLoadPlan(
 	plan.loadSkew = calcLoadSkewByMoments(loadRateSum, loadRateSumSquares, len(candidates))
 
 	weights := s.service.openAIWSSchedulerWeightsForRequest(ctx)
-	now := time.Now()
+	now := s.stats.currentTime()
+	outputTPSModel := ""
+	if ctx.Value(openAIOutputTPSKey{}) == true && (weights.OutputTPS > 0 || schedulerDiagnosticFromContext(ctx) != nil) {
+		outputTPSModel = normalizeOpenAIAccountModelTransientModel(req.RequestedModel)
+	}
 	upstreamCostFactors := map[int64]float64(nil)
 	if req.UseUpstreamTokenCost && weights.UpstreamCost > 0 {
 		accounts := make([]*Account, 0, len(candidates))
@@ -1013,6 +1020,12 @@ func (s *defaultOpenAIAccountScheduler) buildOpenAIAccountLoadPlan(
 		if item.hasTTFT {
 			ttftFactor = s.stats.latencyFactor(item.account.ID, item.ttft, now)
 		}
+		var outputTPSScore float64
+		if outputTPSModel != "" {
+			sample := s.stats.outputTPS(item.account.ID, outputTPSModel, now)
+			item.outputTPS = sample.rate
+			outputTPSScore = weights.OutputTPS * sample.factor(now)
+		}
 		resetFactor := 0.0
 		if weights.Reset > 0 && hasResetSample {
 			if end := item.account.SessionWindowEnd; end != nil && now.Before(*end) {
@@ -1033,14 +1046,16 @@ func (s *defaultOpenAIAccountScheduler) buildOpenAIAccountLoadPlan(
 			upstreamCostFactor = factor
 		}
 
-		item.score = weights.Priority*priorityFactor +
+		baseScore := weights.Priority*priorityFactor +
 			weights.Load*loadFactor +
 			weights.Queue*queueFactor +
 			weights.ErrorRate*errorFactor +
 			weights.TTFT*ttftFactor +
+			outputTPSScore +
 			weights.Reset*resetFactor +
 			weights.QuotaHeadroom*quotaHeadroomFactor +
 			weights.UpstreamCost*(upstreamCostFactor-openAIUpstreamCostNeutralFactor)
+		item.score = baseScore
 		if req.StickyWeighted {
 			if req.PreviousResponseCanMove && req.StickyPreviousAccountID > 0 && item.account.ID == req.StickyPreviousAccountID {
 				item.score += weights.Previous
@@ -1054,9 +1069,10 @@ func (s *defaultOpenAIAccountScheduler) buildOpenAIAccountLoadPlan(
 				"priority": weights.Priority * priorityFactor, "load": weights.Load * loadFactor,
 				"queue": weights.Queue * queueFactor, "error": weights.ErrorRate * errorFactor,
 				"latency": weights.TTFT * ttftFactor, "reset": weights.Reset * resetFactor,
-				"quota":  weights.QuotaHeadroom * quotaHeadroomFactor,
-				"cost":   weights.UpstreamCost * (upstreamCostFactor - openAIUpstreamCostNeutralFactor),
-				"sticky": item.score - (weights.Priority*priorityFactor + weights.Load*loadFactor + weights.Queue*queueFactor + weights.ErrorRate*errorFactor + weights.TTFT*ttftFactor + weights.Reset*resetFactor + weights.QuotaHeadroom*quotaHeadroomFactor + weights.UpstreamCost*(upstreamCostFactor-openAIUpstreamCostNeutralFactor)),
+				"output_tps": outputTPSScore,
+				"quota":      weights.QuotaHeadroom * quotaHeadroomFactor,
+				"cost":       weights.UpstreamCost * (upstreamCostFactor - openAIUpstreamCostNeutralFactor),
+				"sticky":     item.score - baseScore,
 			}, now)
 		}
 	}
@@ -2061,6 +2077,7 @@ func openAIAdvancedSchedulerWeightOverrideSpecs() []openAIAdvancedSchedulerWeigh
 		{key: SettingKeyOpenAIAdvancedSchedulerWeightQueue, name: "queue"},
 		{key: SettingKeyOpenAIAdvancedSchedulerWeightErrorRate, name: "error_rate"},
 		{key: SettingKeyOpenAIAdvancedSchedulerWeightTTFT, name: "ttft"},
+		{key: SettingKeyOpenAIAdvancedSchedulerWeightOutputTPS, name: "output_tps"},
 		{key: SettingKeyOpenAIAdvancedSchedulerWeightReset, name: "reset"},
 		{key: SettingKeyOpenAIAdvancedSchedulerWeightQuotaHeadroom, name: "quota_headroom"},
 		{key: SettingKeyOpenAIAdvancedSchedulerWeightUpstreamCost, name: "upstream_cost"},
@@ -2610,6 +2627,7 @@ func (s *OpenAIGatewayService) openAIWSSchedulerWeights() GatewayOpenAIWSSchedul
 			Queue:         s.cfg.Gateway.OpenAIWS.SchedulerScoreWeights.Queue,
 			ErrorRate:     s.cfg.Gateway.OpenAIWS.SchedulerScoreWeights.ErrorRate,
 			TTFT:          s.cfg.Gateway.OpenAIWS.SchedulerScoreWeights.TTFT,
+			OutputTPS:     s.cfg.Gateway.OpenAIWS.SchedulerScoreWeights.OutputTPS,
 			Reset:         s.cfg.Gateway.OpenAIWS.SchedulerScoreWeights.Reset,
 			QuotaHeadroom: s.cfg.Gateway.OpenAIWS.SchedulerScoreWeights.QuotaHeadroom,
 			UpstreamCost:  s.cfg.Gateway.OpenAIWS.SchedulerScoreWeights.UpstreamCost,
@@ -2661,6 +2679,8 @@ func applyOpenAIAdvancedSchedulerWeightOverrides(
 			weights.ErrorRate = value
 		case "ttft":
 			weights.TTFT = value
+		case "output_tps":
+			weights.OutputTPS = value
 		case "reset":
 			weights.Reset = value
 		case "quota_headroom":
@@ -2682,6 +2702,7 @@ type GatewayOpenAIWSSchedulerScoreWeightsView struct {
 	Queue     float64
 	ErrorRate float64
 	TTFT      float64
+	OutputTPS float64
 	// Reset 倾向「会话窗口最早重置」的账号；0 表示关闭（默认）。
 	Reset         float64
 	QuotaHeadroom float64
@@ -2697,6 +2718,7 @@ func (w GatewayOpenAIWSSchedulerScoreWeightsView) configWeights() config.Gateway
 		Queue:            w.Queue,
 		ErrorRate:        w.ErrorRate,
 		TTFT:             w.TTFT,
+		OutputTPS:        w.OutputTPS,
 		Reset:            w.Reset,
 		QuotaHeadroom:    w.QuotaHeadroom,
 		UpstreamCost:     w.UpstreamCost,

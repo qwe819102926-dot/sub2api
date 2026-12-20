@@ -663,6 +663,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	if reqStream && !imageIntent && !nativeV2 {
 		pricingCtx = service.WithOpenAILatencyRecovery(pricingCtx)
 	}
+	if reqStream && !imageIntent && !requireCompact {
+		pricingCtx = service.WithOpenAIOutputTPS(pricingCtx)
+	}
 	c.Request = c.Request.WithContext(pricingCtx)
 
 	var (
@@ -998,6 +1001,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		}
 
 		// 使用量记录通过有界 worker 池提交，避免请求热路径创建无界 goroutine。
+		h.gatewayService.ObserveOpenAISchedulerOutputTPS(c.Request.Context(), account.ID, forwardModel, result, err)
 		submitResponsesUsage(result)
 		reqLog.Debug("openai.request_completed",
 			zap.Int64("account_id", account.ID),
@@ -1288,6 +1292,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 	msgPricingCtx, pricingAt := h.gatewayService.WithOpenAIRequestPricingContext(c.Request.Context(), apiKey.GroupID)
 	if reqStream {
 		msgPricingCtx = service.WithOpenAILatencyRecovery(msgPricingCtx)
+		msgPricingCtx = service.WithOpenAIOutputTPS(msgPricingCtx)
 	}
 	c.Request = c.Request.WithContext(msgPricingCtx)
 
@@ -1548,6 +1553,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, currentRoutingModel, false, result), true, nil)
 		}
 
+		h.gatewayService.ObserveOpenAISchedulerOutputTPS(c.Request.Context(), account.ID, currentRoutingModel, result, err)
 		submitMessagesUsage(result)
 		reqLog.Debug("openai_messages.request_completed",
 			zap.Int64("account_id", account.ID),
@@ -2741,6 +2747,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	// 建连时刻只用于选号/准入，不作为任何 turn 的计费定价时刻。
 	wsPricingCtx, _ := h.gatewayService.WithOpenAIRequestPricingContext(ctx, apiKey.GroupID)
 	ctx = wsPricingCtx
+	if !imageIntent {
+		ctx = service.WithOpenAIOutputTPS(ctx)
+	}
 
 	for {
 		if ctx.Err() != nil {
@@ -3117,6 +3126,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					scheduleModel = turnRequestedModel
 				}
 				h.gatewayService.ReportOpenAIAccountScheduleResult(account, scheduleModel, openAIForwardSucceededForScheduling(result), result.FirstTokenMs)
+				h.gatewayService.ObserveOpenAISchedulerOutputTPS(ctx, account.ID, openAIChannelForwardModel(turnMapping, turnRequestedModel), result, turnErr)
 				inboundEndpoint := GetInboundEndpoint(c)
 				upstreamEndpoint := resolveOpenAIUpstreamEndpoint(c, account, result)
 				quotaPlatform := service.QuotaPlatform(c.Request.Context(), apiKey)

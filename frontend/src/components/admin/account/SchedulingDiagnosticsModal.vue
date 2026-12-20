@@ -30,7 +30,7 @@
         <div v-if="current.accounts.length" class="overflow-x-auto rounded-lg border border-gray-200 dark:border-dark-700">
           <table class="w-full text-left text-sm">
             <thead class="bg-gray-50 dark:bg-dark-800"><tr>
-              <th v-for="key in ['account','status','rate','latency','score','parts','order']" :key="key" class="whitespace-nowrap p-3">{{ t(`schedulingDiagnostics.${key}`) }}</th>
+              <th v-for="key in ['account','status','rate','latency','outputTPS','score','parts','order']" :key="key" class="whitespace-nowrap p-3">{{ t(`schedulingDiagnostics.${key}`) }}</th>
             </tr></thead>
             <tbody>
               <tr v-for="row in current.accounts" :key="row.id" :class="row.id === current.selected_id ? 'bg-emerald-50 dark:bg-emerald-900/20' : ''" class="border-t border-gray-100 dark:border-dark-700">
@@ -38,6 +38,7 @@
                 <td class="p-3"><span v-if="row.id === current.selected_id" class="font-medium text-emerald-600">{{ t('schedulingDiagnostics.selected') }}</span><span v-else>{{ row.reason ? translated('reasons', row.reason) : t(row.score == null ? 'schedulingDiagnostics.notScored' : 'schedulingDiagnostics.scored') }}</span></td>
                 <td class="whitespace-nowrap p-3">{{ row.rate == null ? '—' : `${row.rate}×` }}<div v-if="row.rate_source" class="mt-1 text-xs text-gray-500">{{ translated('rateSources', row.rate_source) }}</div></td>
                 <td class="p-3"><template v-if="row.ttft_ms != null"><div>{{ Math.round(row.ttft_ms) }} ms</div><div class="mt-1 text-xs text-gray-500">{{ t('schedulingDiagnostics.freshness') }} {{ Math.round(row.latency_freshness * 100) }}%</div></template><span v-else>—</span><div v-if="row.score != null" class="mt-1 text-xs text-gray-500">{{ t('schedulingDiagnostics.errorRate') }} {{ (row.error_rate * 100).toFixed(1) }}%</div></td>
+                <td class="whitespace-nowrap p-3 tabular-nums">{{ row.output_tps == null ? '—' : row.output_tps.toFixed(1) + ' tok/s' }}</td>
                 <td class="p-3 font-semibold tabular-nums">{{ row.score == null ? '—' : row.score.toFixed(3) }}</td>
                 <td class="p-3"><div v-if="row.parts" class="flex min-w-64 flex-wrap gap-x-3 gap-y-1 text-xs"><span v-for="(value, key) in row.parts" :key="key">{{ t(`schedulingDiagnostics.partsLabels.${key}`) }} {{ value.toFixed(3) }}</span></div></td>
                 <td class="p-3">{{ row.order || '—' }}</td>

@@ -11,6 +11,7 @@ export interface SchedulingDiagnosticAccount {
   ttft_ms: number | null
   error_rate: number
   latency_freshness: number
+  output_tps?: number
   order: number
 }
 

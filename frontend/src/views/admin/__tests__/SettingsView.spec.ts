@@ -227,6 +227,8 @@ vi.mock("vue-i18n", async () => {
     "admin.settings.openaiExperimentalScheduler.queueWeight": "排队",
     "admin.settings.openaiExperimentalScheduler.errorRateWeight": "错误率",
     "admin.settings.openaiExperimentalScheduler.ttftWeight": "首包延迟",
+    "admin.settings.openaiExperimentalScheduler.outputTPSWeight": "输出 TPS",
+    "admin.settings.openaiExperimentalScheduler.outputTPSHint": "按历史输出速度评分",
     "admin.settings.openaiExperimentalScheduler.resetWeight": "重置窗口",
     "admin.settings.openaiExperimentalScheduler.quotaHeadroomWeight": "额度余量",
     "admin.settings.openaiExperimentalScheduler.upstreamCostWeight": "计费倍率",
@@ -1601,6 +1603,14 @@ describe("admin SettingsView payment visible method controls", () => {
       weightedModeText.indexOf("调度权值覆盖"),
     );
     expect(weightedModeText).toContain("计费倍率");
+    expect(weightedModeText).toContain("输出 TPS");
+    const outputTPSWeight = wrapper.get('[name="openai_advanced_scheduler_weight_output_tps"]');
+    await outputTPSWeight.setValue("2.5");
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ openai_advanced_scheduler_weight_output_tps: "2.5" }),
+    );
   });
 
   it("passes translated upload and remove labels to the payment help image uploader", async () => {

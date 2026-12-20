@@ -1263,6 +1263,8 @@ export default {
         queueWeight: '排队',
         errorRateWeight: '错误率',
         ttftWeight: '首包延迟',
+        outputTPSWeight: '输出 TPS',
+        outputTPSHint: '默认为 0。启用后，按同模型流式文本的历史首包后输出速度评分。',
         resetWeight: '重置窗口',
         quotaHeadroomWeight: '额度余量',
         upstreamCostWeight: '计费倍率',

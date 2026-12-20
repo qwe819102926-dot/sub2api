@@ -710,6 +710,7 @@ export interface SystemSettings {
   openai_advanced_scheduler_weight_queue?: string;
   openai_advanced_scheduler_weight_error_rate?: string;
   openai_advanced_scheduler_weight_ttft?: string;
+  openai_advanced_scheduler_weight_output_tps?: string;
   openai_advanced_scheduler_weight_reset?: string;
   openai_advanced_scheduler_weight_quota_headroom?: string;
   openai_advanced_scheduler_weight_upstream_cost?: string;
@@ -721,6 +722,7 @@ export interface SystemSettings {
   openai_advanced_scheduler_effective_weight_queue?: string;
   openai_advanced_scheduler_effective_weight_error_rate?: string;
   openai_advanced_scheduler_effective_weight_ttft?: string;
+  openai_advanced_scheduler_effective_weight_output_tps?: string;
   openai_advanced_scheduler_effective_weight_reset?: string;
   openai_advanced_scheduler_effective_weight_quota_headroom?: string;
   openai_advanced_scheduler_effective_weight_upstream_cost?: string;
@@ -1035,6 +1037,7 @@ export interface UpdateSettingsRequest {
   openai_advanced_scheduler_weight_queue?: string;
   openai_advanced_scheduler_weight_error_rate?: string;
   openai_advanced_scheduler_weight_ttft?: string;
+  openai_advanced_scheduler_weight_output_tps?: string;
   openai_advanced_scheduler_weight_reset?: string;
   openai_advanced_scheduler_weight_quota_headroom?: string;
   openai_advanced_scheduler_weight_upstream_cost?: string;

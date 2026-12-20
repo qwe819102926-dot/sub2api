@@ -1362,6 +1362,7 @@ type GatewayOpenAIWSSchedulerScoreWeights struct {
 	Queue     float64 `mapstructure:"queue"`
 	ErrorRate float64 `mapstructure:"error_rate"`
 	TTFT      float64 `mapstructure:"ttft"`
+	OutputTPS float64 `mapstructure:"output_tps"`
 	// Reset 倾向「会话窗口最早重置」的账号（use-it-or-lose-it）。
 	// >0 时，剩余重置时间越短的账号得分越高，从而被优先用尽。默认 0（关闭，不改变原有行为）。
 	Reset float64 `mapstructure:"reset"`
@@ -1375,7 +1376,7 @@ type GatewayOpenAIWSSchedulerScoreWeights struct {
 }
 
 func (w GatewayOpenAIWSSchedulerScoreWeights) BaseWeightSum() float64 {
-	return w.Priority + w.Load + w.Queue + w.ErrorRate + w.TTFT + w.Reset + w.QuotaHeadroom + w.UpstreamCost
+	return w.Priority + w.Load + w.Queue + w.ErrorRate + w.TTFT + w.OutputTPS + w.Reset + w.QuotaHeadroom + w.UpstreamCost
 }
 
 func (w GatewayOpenAIWSSchedulerScoreWeights) TotalWeightSum() float64 {
@@ -1384,7 +1385,7 @@ func (w GatewayOpenAIWSSchedulerScoreWeights) TotalWeightSum() float64 {
 
 func (w GatewayOpenAIWSSchedulerScoreWeights) IsValid() bool {
 	for _, weight := range []float64{
-		w.Priority, w.Load, w.Queue, w.ErrorRate, w.TTFT, w.Reset,
+		w.Priority, w.Load, w.Queue, w.ErrorRate, w.TTFT, w.OutputTPS, w.Reset,
 		w.QuotaHeadroom, w.UpstreamCost, w.PreviousResponse, w.SessionSticky,
 	} {
 		if weight < 0 || math.IsNaN(weight) || math.IsInf(weight, 0) {
@@ -2470,6 +2471,7 @@ func setDefaults() {
 	viper.SetDefault("gateway.openai_ws.scheduler_score_weights.queue", 0.7)
 	viper.SetDefault("gateway.openai_ws.scheduler_score_weights.error_rate", 0.8)
 	viper.SetDefault("gateway.openai_ws.scheduler_score_weights.ttft", 0.5)
+	viper.SetDefault("gateway.openai_ws.scheduler_score_weights.output_tps", 0.0)
 	viper.SetDefault("gateway.openai_ws.scheduler_score_weights.reset", 0.0)
 	viper.SetDefault("gateway.openai_ws.scheduler_score_weights.quota_headroom", 0.0)
 	viper.SetDefault("gateway.openai_ws.scheduler_score_weights.upstream_cost", 0.0)
@@ -3575,7 +3577,7 @@ func (c *Config) Validate() error {
 	}
 	weights := c.Gateway.OpenAIWS.SchedulerScoreWeights
 	for _, weight := range []float64{
-		weights.Priority, weights.Load, weights.Queue, weights.ErrorRate, weights.TTFT,
+		weights.Priority, weights.Load, weights.Queue, weights.ErrorRate, weights.TTFT, weights.OutputTPS,
 		weights.Reset, weights.QuotaHeadroom, weights.UpstreamCost,
 		weights.PreviousResponse, weights.SessionSticky,
 	} {

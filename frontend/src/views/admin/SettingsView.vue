@@ -5344,11 +5344,15 @@
                     </span>
                     <input
                       v-model="form[field.key]"
+                      :name="field.key"
                       class="input mt-1"
                       inputmode="decimal"
                       :placeholder="field.placeholder"
                       type="text"
                     />
+                    <span v-if="field.hint" class="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+                      {{ field.hint }}
+                    </span>
                   </label>
                 </div>
               </div>
@@ -9819,6 +9823,7 @@ type SettingsForm = Omit<
   openai_advanced_scheduler_weight_queue: string;
   openai_advanced_scheduler_weight_error_rate: string;
   openai_advanced_scheduler_weight_ttft: string;
+  openai_advanced_scheduler_weight_output_tps: string;
   openai_advanced_scheduler_weight_reset: string;
   openai_advanced_scheduler_weight_quota_headroom: string;
   openai_advanced_scheduler_weight_upstream_cost: string;
@@ -10062,6 +10067,7 @@ const form = reactive<SettingsForm>({
   openai_advanced_scheduler_weight_queue: "",
   openai_advanced_scheduler_weight_error_rate: "",
   openai_advanced_scheduler_weight_ttft: "",
+  openai_advanced_scheduler_weight_output_tps: "",
   openai_advanced_scheduler_weight_reset: "",
   openai_advanced_scheduler_weight_quota_headroom: "",
   openai_advanced_scheduler_weight_upstream_cost: "",
@@ -10188,6 +10194,7 @@ type OpenAIAdvancedSchedulerOverrideKey =
   | "openai_advanced_scheduler_weight_queue"
   | "openai_advanced_scheduler_weight_error_rate"
   | "openai_advanced_scheduler_weight_ttft"
+  | "openai_advanced_scheduler_weight_output_tps"
   | "openai_advanced_scheduler_weight_reset"
   | "openai_advanced_scheduler_weight_quota_headroom"
   | "openai_advanced_scheduler_weight_upstream_cost"
@@ -10201,6 +10208,7 @@ type OpenAIAdvancedSchedulerEffectiveKey =
   | "openai_advanced_scheduler_effective_weight_queue"
   | "openai_advanced_scheduler_effective_weight_error_rate"
   | "openai_advanced_scheduler_effective_weight_ttft"
+  | "openai_advanced_scheduler_effective_weight_output_tps"
   | "openai_advanced_scheduler_effective_weight_reset"
   | "openai_advanced_scheduler_effective_weight_quota_headroom"
   | "openai_advanced_scheduler_effective_weight_upstream_cost"
@@ -10212,6 +10220,7 @@ const openAIAdvancedSchedulerWeightFields = computed<
     key: OpenAIAdvancedSchedulerOverrideKey;
     label: string;
     placeholder: string;
+    hint?: string;
   }>
 >(() => {
   const placeholder = (
@@ -10256,6 +10265,12 @@ const openAIAdvancedSchedulerWeightFields = computed<
       key: "openai_advanced_scheduler_weight_ttft",
       label: t("admin.settings.openaiExperimentalScheduler.ttftWeight"),
       placeholder: placeholder("openai_advanced_scheduler_effective_weight_ttft", "0.5"),
+    },
+    {
+      key: "openai_advanced_scheduler_weight_output_tps",
+      label: t("admin.settings.openaiExperimentalScheduler.outputTPSWeight"),
+      placeholder: placeholder("openai_advanced_scheduler_effective_weight_output_tps", "0"),
+      hint: t("admin.settings.openaiExperimentalScheduler.outputTPSHint"),
     },
     {
       key: "openai_advanced_scheduler_weight_reset",
@@ -11768,6 +11783,8 @@ async function saveSettings() {
         form.openai_advanced_scheduler_weight_error_rate.trim(),
       openai_advanced_scheduler_weight_ttft:
         form.openai_advanced_scheduler_weight_ttft.trim(),
+      openai_advanced_scheduler_weight_output_tps:
+        form.openai_advanced_scheduler_weight_output_tps.trim(),
       openai_advanced_scheduler_weight_reset:
         form.openai_advanced_scheduler_weight_reset.trim(),
       openai_advanced_scheduler_weight_quota_headroom:

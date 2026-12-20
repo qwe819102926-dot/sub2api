@@ -1269,6 +1269,8 @@ export default {
         queueWeight: 'Queue',
         errorRateWeight: 'Error rate',
         ttftWeight: 'TTFT',
+        outputTPSWeight: 'Output TPS',
+        outputTPSHint: 'Defaults to 0. When enabled, streaming text is scored using the historical output rate after the first token for the same model.',
         resetWeight: 'Reset window',
         quotaHeadroomWeight: 'Quota headroom',
         upstreamCostWeight: 'Billing rate',

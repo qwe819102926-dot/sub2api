@@ -540,6 +540,9 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.OpenAIAdvancedSchedulerWeightTTFT != after.OpenAIAdvancedSchedulerWeightTTFT {
 		changed = append(changed, "openai_advanced_scheduler_weight_ttft")
 	}
+	if before.OpenAIAdvancedSchedulerWeightOutputTPS != after.OpenAIAdvancedSchedulerWeightOutputTPS {
+		changed = append(changed, "openai_advanced_scheduler_weight_output_tps")
+	}
 	if before.OpenAIAdvancedSchedulerWeightReset != after.OpenAIAdvancedSchedulerWeightReset {
 		changed = append(changed, "openai_advanced_scheduler_weight_reset")
 	}
