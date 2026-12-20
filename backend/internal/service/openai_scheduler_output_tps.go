@@ -84,11 +84,11 @@ func (s *openAIAccountRuntimeStats) outputTPS(accountID int64, model string, now
 	if s == nil {
 		return openAIOutputTPSSample{}
 	}
-	value, ok := s.accounts.Load(accountID)
-	if !ok {
+	value, _ := s.accounts.Load(accountID)
+	stat, ok := value.(*openAIAccountRuntimeStat)
+	if !ok || stat == nil {
 		return openAIOutputTPSSample{}
 	}
-	stat := value.(*openAIAccountRuntimeStat)
 	stat.outputTPSMu.Lock()
 	sample := stat.outputTPSByModel[model]
 	stat.outputTPSMu.Unlock()
