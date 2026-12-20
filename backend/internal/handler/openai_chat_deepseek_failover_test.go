@@ -53,6 +53,7 @@ func TestDeepSeekTokenRouterChatFailover(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	const model = "deepseek-v4.1-flash"
 	const forbidden = "<html><h1>403 Forbidden</h1></html>"
+	const rateLimited = `{"error":{"message":"Too many requests. Try again later."}}`
 	const overload = `{"error":{"type":"ServiceUnavailable","message":"gateway overloaded: cache-aware admission is unavailable (request id: test)"}}`
 	newAccount := func(id int64, host, mappedModel string) service.Account {
 		account := bodyLimitTestAccount(id, int(id), "https://"+host+"/v1")
@@ -78,6 +79,8 @@ func TestDeepSeekTokenRouterChatFailover(t *testing.T) {
 		calls    []int64
 		code     int
 	}{
+		{"rate limit skips same relay", http.StatusTooManyRequests, rateLimited, deepSeekTokenRouterGroup,
+			[]service.Account{first, sameProvider, otherProvider, codeArts}, []int64{1, 4}, http.StatusOK},
 		{"forbidden skips same relay", http.StatusForbidden, forbidden, deepSeekTokenRouterGroup,
 			[]service.Account{first, sameProvider, otherProvider, codeArts}, []int64{1, 4}, http.StatusOK},
 		{"overload skips same relay", http.StatusServiceUnavailable, overload, deepSeekTokenRouterGroup,
@@ -86,8 +89,8 @@ func TestDeepSeekTokenRouterChatFailover(t *testing.T) {
 			[]service.Account{first, sameProvider, otherProvider, outsideGroup}, []int64{1}, http.StatusBadGateway},
 		{"other group keeps its retry policy", http.StatusForbidden, forbidden, "other group",
 			[]service.Account{first, sameProvider, codeArts}, []int64{1, 1}, http.StatusOK},
-		{"other 503 keeps its retry policy", http.StatusServiceUnavailable, `{"error":{"message":"Maintenance in progress"}}`, deepSeekTokenRouterGroup,
-			[]service.Account{first, sameProvider, codeArts}, []int64{1, 1}, http.StatusOK},
+		{"all 503 skips same relay", http.StatusServiceUnavailable, `{"error":{"message":"Maintenance in progress"}}`, deepSeekTokenRouterGroup,
+			[]service.Account{first, sameProvider, codeArts}, []int64{1, 4}, http.StatusOK},
 	} {
 		for _, stream := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/stream=%t", tt.name, stream), func(t *testing.T) {

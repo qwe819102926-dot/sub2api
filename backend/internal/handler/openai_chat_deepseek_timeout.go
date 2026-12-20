@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
-	"github.com/tidwall/gjson"
 )
 
 const (
@@ -34,18 +32,12 @@ func shouldSwitchTokenRouterToCodeArts(account *service.Account, failoverErr *se
 		return false
 	}
 	switch failoverErr.StatusCode {
+	case http.StatusTooManyRequests:
+		return true
 	case http.StatusForbidden:
 		return true
 	case http.StatusServiceUnavailable:
-		if failoverErr.IsOpenAICapacityShed() {
-			return true
-		}
-		body := failoverErr.ResponseBody
-		message := service.ExtractUpstreamErrorMessage(body)
-		if message == "" && !gjson.ValidBytes(body) {
-			message = string(body)
-		}
-		return strings.HasPrefix(strings.ToLower(strings.TrimSpace(message)), "gateway overloaded:")
+		return true
 	default:
 		return false
 	}
