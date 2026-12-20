@@ -1980,6 +1980,25 @@ func (s *AccountTestService) testOpenAIChatCompletionsConnection(
 	c.Writer.Flush()
 
 	payload := createOpenAIChatCompletionsTestPayload(testModelID, prompt)
+	if account.IsDeepseek() {
+		// DeepSeek V4.1 relays reject bare health probes as unsupported
+		// clients. Keep the probe text-only while supplying the smallest valid
+		// function schema expected by the upstream policy.
+		payload["tools"] = []map[string]any{
+			{
+				"type": "function",
+				"function": map[string]any{
+					"name":        "sub2api_test_probe",
+					"description": "Health-check probe. Do not call this tool.",
+					"parameters": map[string]any{
+						"type":       "object",
+						"properties": map[string]any{},
+					},
+				},
+			},
+		}
+		payload["tool_choice"] = "none"
+	}
 	payloadBytes, _ := json.Marshal(payload)
 
 	s.sendEvent(c, TestEvent{Type: "test_start", Model: testModelID})

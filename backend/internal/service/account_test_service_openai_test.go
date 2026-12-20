@@ -282,6 +282,49 @@ func TestAccountTestService_DeepSeekCustomBaseURLUsesV1ResponsesPath(t *testing.
 	require.Equal(t, "https://relay.example.com/v1/responses", upstream.requests[0].URL.String())
 }
 
+func TestAccountTestService_DeepSeekChatProbeIncludesMinimalToolSchema(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ctx, _ := newTestContext()
+
+	resp := newJSONResponse(http.StatusOK, "")
+	resp.Body = io.NopCloser(strings.NewReader(`data: {"choices":[{"delta":{"content":"hi"},"finish_reason":"stop"}]}
+
+data: [DONE]
+
+`))
+	upstream := &queuedHTTPUpstream{responses: []*http.Response{resp}}
+	svc := &AccountTestService{
+		httpUpstream: upstream,
+		cfg:          &config.Config{Security: config.SecurityConfig{URLAllowlist: config.URLAllowlistConfig{Enabled: false}}},
+	}
+	account := &Account{
+		ID:          94,
+		Platform:    PlatformDeepseek,
+		Type:        AccountTypeAPIKey,
+		Concurrency: 1,
+		Credentials: map[string]any{"api_key": "sk-test"},
+	}
+
+	err := svc.testOpenAIChatCompletionsConnection(
+		ctx,
+		account,
+		"deepseek-v4.1-flash-1214",
+		"hi",
+		"https://relay.example.com",
+		"sk-test",
+	)
+	require.NoError(t, err)
+	require.Len(t, upstream.requests, 1)
+
+	body, err := io.ReadAll(upstream.requests[0].Body)
+	require.NoError(t, err)
+	require.Equal(t, "function", gjson.GetBytes(body, "tools.0.type").String())
+	require.Equal(t, "sub2api_test_probe", gjson.GetBytes(body, "tools.0.function.name").String())
+	require.Equal(t, "object", gjson.GetBytes(body, "tools.0.function.parameters.type").String())
+	require.True(t, gjson.GetBytes(body, "tools.0.function.parameters.properties").IsObject())
+	require.Equal(t, "none", gjson.GetBytes(body, "tool_choice").String())
+}
+
 func TestAccountTestService_DeepSeekResponsesRoutesToOpenAIProbe(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	ctx, _ := newTestContext()
