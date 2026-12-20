@@ -120,6 +120,36 @@ func TestForwardAsAnthropic_StreamingBareErrorAfterOutputIsVisible(t *testing.T)
 	require.NotContains(t, err.Error(), "missing terminal event")
 }
 
+func TestForwardAsAnthropic_StreamingReadErrorAfterOutputIsVisible(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, keepalive := range []int{0, 60} {
+		t.Run(fmt.Sprintf("keepalive_%d", keepalive), func(t *testing.T) {
+			body := []byte(`{"model":"gpt-5.4","max_tokens":32,"messages":[{"role":"user","content":"hello"}],"stream":true}`)
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(body))
+			payload := `data: {"type":"response.output_text.delta","output_index":0,"content_index":0,"delta":"partial"}` + "\n\n"
+			upstream := &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+				Body:       &openAIChatStreamReadErrorCloser{payload: []byte(payload), err: io.ErrUnexpectedEOF},
+			}}
+			cfg := rawChatCompletionsTestConfig()
+			cfg.Gateway.StreamKeepaliveInterval = keepalive
+			cfg.Gateway.StreamDataIntervalTimeout = 0
+			svc := &OpenAIGatewayService{cfg: cfg, httpUpstream: upstream}
+			result, err := svc.ForwardAsAnthropic(context.Background(), c, rawChatCompletionsTestAccount(), body, "", "")
+
+			require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+			require.NotNil(t, result)
+			require.Contains(t, rec.Body.String(), `"text":"partial"`)
+			require.Equal(t, 1, strings.Count(rec.Body.String(), "event: error\n"))
+			require.Contains(t, rec.Body.String(), "Upstream stream interrupted")
+			require.NotContains(t, rec.Body.String(), "event: message_stop")
+		})
+	}
+}
+
 func TestForwardAsAnthropic_StreamingBareErrorBeforeOutputFailsOver(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

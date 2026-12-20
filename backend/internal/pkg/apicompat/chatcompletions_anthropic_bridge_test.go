@@ -284,6 +284,13 @@ func TestAnthropicToChatCompletionsRequest_ServerToolDropped(t *testing.T) {
 		MaxTokens: 100,
 		Tools: []AnthropicTool{
 			{Type: "web_search_20250305", Name: "web_search"},
+			{Type: "code_execution_20260521", Name: "code_execution"},
+			{Type: "web_fetch_20260318", Name: "web_fetch"},
+			{Type: "advisor_20260301", Name: "advisor"},
+			{Type: "tool_search_tool_regex_20251119", Name: "tool_search_tool_regex"},
+			{Type: "tool_search_tool_bm25_20251119", Name: "tool_search_tool_bm25"},
+			{Name: "web_fetch"},
+			{Type: "computer_20250124", Name: "computer"},
 			{Name: "get_weather", InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)},
 		},
 		Messages: []AnthropicMessage{{Role: "user", Content: json.RawMessage(`"hi"`)}},
@@ -291,8 +298,10 @@ func TestAnthropicToChatCompletionsRequest_ServerToolDropped(t *testing.T) {
 
 	out, err := AnthropicToChatCompletionsRequest(req)
 	require.NoError(t, err)
-	require.Len(t, out.Tools, 1, "web_search server tool should be dropped")
-	require.Equal(t, "get_weather", out.Tools[0].Function.Name)
+	require.Len(t, out.Tools, 3)
+	require.Equal(t, "web_fetch", out.Tools[0].Function.Name)
+	require.Equal(t, "computer", out.Tools[1].Function.Name)
+	require.Equal(t, "get_weather", out.Tools[2].Function.Name)
 }
 
 // ---------------------------------------------------------------------------

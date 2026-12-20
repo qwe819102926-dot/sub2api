@@ -2117,6 +2117,9 @@ func TestForwardAsAnthropic_MissingTerminalAfterOutputRecordsOpsWithoutFailover(
 	require.True(t, c.Writer.Written())
 	require.Contains(t, rec.Body.String(), "event: message_start")
 	require.Contains(t, rec.Body.String(), "partial")
+	require.Equal(t, 1, strings.Count(rec.Body.String(), "event: error\n"))
+	require.Contains(t, rec.Body.String(), "Upstream stream interrupted")
+	require.NotContains(t, rec.Body.String(), "event: message_stop")
 
 	events := openAICompatOpsEvents(t, c)
 	require.Len(t, events, 1)

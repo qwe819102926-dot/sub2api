@@ -65,12 +65,21 @@ func TestPrepareOpenAICompactFallbackRetryPreservesNativeTriggerAndContext(t *te
 
 func TestResolveOpenAICompactFallbackModelPrefersAccountMapping(t *testing.T) {
 	svc := &OpenAIGatewayService{cfg: &config.Config{Gateway: config.GatewayConfig{OpenAICompactModel: "global-compact"}}}
-	account := &Account{Credentials: map[string]any{
+	account := &Account{Platform: PlatformOpenAI, Credentials: map[string]any{
 		"compact_model_mapping": map[string]any{"gpt-5.5": "account-compact"},
 	}}
 
 	require.Equal(t, "account-compact", svc.resolveOpenAICompactFallbackModel(account, "gpt-5.5"))
 	require.Equal(t, "global-compact", svc.resolveOpenAICompactFallbackModel(account, "unmapped-model"))
+}
+
+func TestResolveOpenAICompactFallbackModelOnlyUsesAccountMappingForNonOpenAI(t *testing.T) {
+	svc := &OpenAIGatewayService{cfg: &config.Config{Gateway: config.GatewayConfig{OpenAICompactModel: "global-compact"}}}
+	account := &Account{Platform: PlatformDeepseek, Credentials: map[string]any{
+		"compact_model_mapping": map[string]any{"deepseek-v4-pro": "deepseek-v4-flash"},
+	}}
+	require.Equal(t, "deepseek-v4-flash", svc.resolveOpenAICompactFallbackModel(account, "deepseek-v4-pro"))
+	require.Empty(t, svc.resolveOpenAICompactFallbackModel(account, "unmapped-model"))
 }
 
 func TestOpenAIGatewayForwardUsesGlobalCompactModelOnInitialLegacyRequest(t *testing.T) {

@@ -50,8 +50,8 @@ func isExplicitOpenAICompactRequest(c *gin.Context, body []byte) bool {
 }
 
 // resolveOpenAICompactFallbackModel prefers the account's compact-only rule
-// for the client-visible model. The process-wide fallback is used only when
-// that account has no matching compact rule.
+// for the client-visible model. The process-wide fallback names an OpenAI
+// model and is only used for OpenAI accounts without a matching compact rule.
 func (s *OpenAIGatewayService) resolveOpenAICompactFallbackModel(account *Account, requestedModel string) string {
 	requestedModel = strings.TrimSpace(requestedModel)
 	if account != nil {
@@ -61,7 +61,7 @@ func (s *OpenAIGatewayService) resolveOpenAICompactFallbackModel(account *Accoun
 			}
 		}
 	}
-	if s == nil || s.cfg == nil {
+	if s == nil || s.cfg == nil || (account != nil && !account.IsOpenAI()) {
 		return ""
 	}
 	fallback := strings.TrimSpace(s.cfg.Gateway.OpenAICompactModel)
