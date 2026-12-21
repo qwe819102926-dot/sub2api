@@ -247,10 +247,6 @@ func (_c *SubscriptionPlanCreate) defaults() {
 		v := subscriptionplan.DefaultDescription
 		_c.mutation.SetDescription(v)
 	}
-	if _, ok := _c.mutation.BalancePrice(); !ok {
-		v := subscriptionplan.DefaultBalancePrice
-		_c.mutation.SetBalancePrice(v)
-	}
 	if _, ok := _c.mutation.Currency(); !ok {
 		v := subscriptionplan.DefaultCurrency
 		_c.mutation.SetCurrency(v)
@@ -307,9 +303,6 @@ func (_c *SubscriptionPlanCreate) check() error {
 	}
 	if _, ok := _c.mutation.Price(); !ok {
 		return &ValidationError{Name: "price", err: errors.New(`ent: missing required field "SubscriptionPlan.price"`)}
-	}
-	if _, ok := _c.mutation.BalancePrice(); !ok {
-		return &ValidationError{Name: "balance_price", err: errors.New(`ent: missing required field "SubscriptionPlan.balance_price"`)}
 	}
 	if _, ok := _c.mutation.Currency(); !ok {
 		return &ValidationError{Name: "currency", err: errors.New(`ent: missing required field "SubscriptionPlan.currency"`)}
@@ -398,7 +391,7 @@ func (_c *SubscriptionPlanCreate) createSpec() (*SubscriptionPlan, *sqlgraph.Cre
 	}
 	if value, ok := _c.mutation.BalancePrice(); ok {
 		_spec.SetField(subscriptionplan.FieldBalancePrice, field.TypeFloat64, value)
-		_node.BalancePrice = value
+		_node.BalancePrice = &value
 	}
 	if value, ok := _c.mutation.OriginalPrice(); ok {
 		_spec.SetField(subscriptionplan.FieldOriginalPrice, field.TypeFloat64, value)
@@ -567,6 +560,12 @@ func (u *SubscriptionPlanUpsert) UpdateBalancePrice() *SubscriptionPlanUpsert {
 // AddBalancePrice adds v to the "balance_price" field.
 func (u *SubscriptionPlanUpsert) AddBalancePrice(v float64) *SubscriptionPlanUpsert {
 	u.Add(subscriptionplan.FieldBalancePrice, v)
+	return u
+}
+
+// ClearBalancePrice clears the value of the "balance_price" field.
+func (u *SubscriptionPlanUpsert) ClearBalancePrice() *SubscriptionPlanUpsert {
+	u.SetNull(subscriptionplan.FieldBalancePrice)
 	return u
 }
 
@@ -835,6 +834,13 @@ func (u *SubscriptionPlanUpsertOne) AddBalancePrice(v float64) *SubscriptionPlan
 func (u *SubscriptionPlanUpsertOne) UpdateBalancePrice() *SubscriptionPlanUpsertOne {
 	return u.Update(func(s *SubscriptionPlanUpsert) {
 		s.UpdateBalancePrice()
+	})
+}
+
+// ClearBalancePrice clears the value of the "balance_price" field.
+func (u *SubscriptionPlanUpsertOne) ClearBalancePrice() *SubscriptionPlanUpsertOne {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.ClearBalancePrice()
 	})
 }
 
@@ -1291,6 +1297,13 @@ func (u *SubscriptionPlanUpsertBulk) AddBalancePrice(v float64) *SubscriptionPla
 func (u *SubscriptionPlanUpsertBulk) UpdateBalancePrice() *SubscriptionPlanUpsertBulk {
 	return u.Update(func(s *SubscriptionPlanUpsert) {
 		s.UpdateBalancePrice()
+	})
+}
+
+// ClearBalancePrice clears the value of the "balance_price" field.
+func (u *SubscriptionPlanUpsertBulk) ClearBalancePrice() *SubscriptionPlanUpsertBulk {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.ClearBalancePrice()
 	})
 }
 

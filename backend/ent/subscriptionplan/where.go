@@ -379,6 +379,16 @@ func BalancePriceLTE(v float64) predicate.SubscriptionPlan {
 	return predicate.SubscriptionPlan(sql.FieldLTE(FieldBalancePrice, v))
 }
 
+// BalancePriceIsNil applies the IsNil predicate on the "balance_price" field.
+func BalancePriceIsNil() predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldIsNull(FieldBalancePrice))
+}
+
+// BalancePriceNotNil applies the NotNil predicate on the "balance_price" field.
+func BalancePriceNotNil() predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldNotNull(FieldBalancePrice))
+}
+
 // OriginalPriceEQ applies the EQ predicate on the "original_price" field.
 func OriginalPriceEQ(v float64) predicate.SubscriptionPlan {
 	return predicate.SubscriptionPlan(sql.FieldEQ(FieldOriginalPrice, v))

@@ -26,7 +26,7 @@ type SubscriptionPlan struct {
 	// Price holds the value of the "price" field.
 	Price float64 `json:"price,omitempty"`
 	// BalancePrice holds the value of the "balance_price" field.
-	BalancePrice float64 `json:"balance_price,omitempty"`
+	BalancePrice *float64 `json:"balance_price,omitempty"`
 	// OriginalPrice holds the value of the "original_price" field.
 	OriginalPrice *float64 `json:"original_price,omitempty"`
 	// Currency holds the value of the "currency" field.
@@ -114,7 +114,8 @@ func (_m *SubscriptionPlan) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullFloat64); !ok {
 				return fmt.Errorf("unexpected type %T for field balance_price", values[i])
 			} else if value.Valid {
-				_m.BalancePrice = value.Float64
+				_m.BalancePrice = new(float64)
+				*_m.BalancePrice = value.Float64
 			}
 		case subscriptionplan.FieldOriginalPrice:
 			if value, ok := values[i].(*sql.NullFloat64); !ok {
@@ -225,8 +226,10 @@ func (_m *SubscriptionPlan) String() string {
 	builder.WriteString("price=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Price))
 	builder.WriteString(", ")
-	builder.WriteString("balance_price=")
-	builder.WriteString(fmt.Sprintf("%v", _m.BalancePrice))
+	if v := _m.BalancePrice; v != nil {
+		builder.WriteString("balance_price=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	if v := _m.OriginalPrice; v != nil {
 		builder.WriteString("original_price=")

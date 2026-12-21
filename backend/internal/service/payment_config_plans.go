@@ -62,6 +62,9 @@ func validatePlanRequired(name string, groupID int64, price float64, validityDay
 
 // validatePlanPatch validates only the non-nil fields in a patch update.
 func validatePlanPatch(req UpdatePlanRequest) error {
+	if req.UseDefaultBalancePrice && req.BalancePrice != nil {
+		return infraerrors.BadRequest("PLAN_BALANCE_PRICE_INVALID", "provide a balance price or use the default")
+	}
 	if req.BalancePrice != nil {
 		if err := validatePlanBalancePrice(*req.BalancePrice); err != nil {
 			return err
@@ -159,8 +162,10 @@ func (s *PaymentConfigService) CreatePlan(ctx context.Context, req CreatePlanReq
 	if err := validatePlanRequired(req.Name, req.GroupID, req.Price, req.ValidityDays, req.ValidityUnit, req.OriginalPrice); err != nil {
 		return nil, err
 	}
-	if err := validatePlanBalancePrice(req.BalancePrice); err != nil {
-		return nil, err
+	if req.BalancePrice != nil {
+		if err := validatePlanBalancePrice(*req.BalancePrice); err != nil {
+			return nil, err
+		}
 	}
 	currency, err := normalizePlanCurrency(req.Currency)
 	if err != nil {
@@ -168,7 +173,7 @@ func (s *PaymentConfigService) CreatePlan(ctx context.Context, req CreatePlanReq
 	}
 	b := s.entClient.SubscriptionPlan.Create().
 		SetGroupID(req.GroupID).SetName(req.Name).SetDescription(req.Description).
-		SetPrice(req.Price).SetBalancePrice(req.BalancePrice).SetCurrency(currency).SetValidityDays(req.ValidityDays).SetValidityUnit(req.ValidityUnit).
+		SetPrice(req.Price).SetNillableBalancePrice(req.BalancePrice).SetCurrency(currency).SetValidityDays(req.ValidityDays).SetValidityUnit(req.ValidityUnit).
 		SetFeatures(req.Features).SetProductName(req.ProductName).
 		SetForSale(req.ForSale).SetSortOrder(req.SortOrder)
 	if req.OriginalPrice != nil {
@@ -197,7 +202,9 @@ func (s *PaymentConfigService) UpdatePlan(ctx context.Context, id int64, req Upd
 	if req.Price != nil {
 		u.SetPrice(*req.Price)
 	}
-	if req.BalancePrice != nil {
+	if req.UseDefaultBalancePrice {
+		u.ClearBalancePrice()
+	} else if req.BalancePrice != nil {
 		u.SetBalancePrice(*req.BalancePrice)
 	}
 	if req.OriginalPrice != nil {

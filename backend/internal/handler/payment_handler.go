@@ -149,7 +149,13 @@ func (h *PaymentHandler) ClaimDailyCheckin(c *gin.Context) {
 // GetPlans returns subscription plans available for sale.
 // GET /api/v1/payment/plans
 func (h *PaymentHandler) GetPlans(c *gin.Context) {
-	plans, err := h.configService.ListPlansForSale(c.Request.Context())
+	ctx := c.Request.Context()
+	plans, err := h.configService.ListPlansForSale(ctx)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	cfg, err := h.configService.GetPaymentConfig(ctx)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -178,7 +184,7 @@ func (h *PaymentHandler) GetPlans(c *gin.Context) {
 		ForSale            bool     `json:"for_sale"`
 		SortOrder          int      `json:"sort_order"`
 	}
-	groupInfo := h.configService.GetGroupInfoMap(c.Request.Context(), plans)
+	groupInfo := h.configService.GetGroupInfoMap(ctx, plans)
 	result := make([]planWithPlatform, 0, len(plans))
 	for _, p := range plans {
 		gi := groupInfo[p.GroupID]
@@ -187,7 +193,7 @@ func (h *PaymentHandler) GetPlans(c *gin.Context) {
 			GroupPlatform: gi.Platform, GroupName: gi.Name,
 			RateMultiplier: gi.RateMultiplier, PeakRateEnabled: gi.PeakRateEnabled,
 			PeakStart: gi.PeakStart, PeakEnd: gi.PeakEnd, PeakRateMultiplier: gi.PeakRateMultiplier,
-			Name: p.Name, Description: p.Description, Price: p.Price, BalancePrice: p.BalancePrice, OriginalPrice: p.OriginalPrice,
+			Name: p.Name, Description: p.Description, Price: p.Price, BalancePrice: service.SubscriptionBalancePrice(p, cfg), OriginalPrice: p.OriginalPrice,
 			Currency:     p.Currency,
 			ValidityDays: p.ValidityDays, ValidityUnit: p.ValidityUnit, Features: p.Features,
 			ProductName: p.ProductName, ForSale: p.ForSale, SortOrder: p.SortOrder,
@@ -241,7 +247,7 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 			WeeklyLimitUSD:  gi.WeeklyLimitUSD, MonthlyLimitUSD: gi.MonthlyLimitUSD,
 			WeeklyTokenLimit: gi.WeeklyTokenLimit, MonthlyTokenLimit: gi.MonthlyTokenLimit,
 			ModelScopes: gi.ModelScopes,
-			Name:        p.Name, Description: p.Description, Price: p.Price, BalancePrice: p.BalancePrice, OriginalPrice: p.OriginalPrice,
+			Name:        p.Name, Description: p.Description, Price: p.Price, BalancePrice: service.SubscriptionBalancePrice(p, cfg), OriginalPrice: p.OriginalPrice,
 			Currency:     p.Currency,
 			ValidityDays: p.ValidityDays, ValidityUnit: p.ValidityUnit, Features: parseFeatures(p.Features),
 			ProductName: p.ProductName,

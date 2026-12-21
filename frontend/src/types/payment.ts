@@ -208,7 +208,7 @@ export interface SubscriptionPlan {
   name: string
   description: string
   price: number
-  balance_price?: number
+  balance_price?: number | null
   original_price?: number
   /** Display-only ISO 4217 currency label (e.g. "NZD"); empty means no label */
   currency?: string

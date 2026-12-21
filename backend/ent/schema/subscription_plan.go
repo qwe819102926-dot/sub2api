@@ -41,7 +41,8 @@ func (SubscriptionPlan) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "decimal(20,2)"}),
 		field.Float("balance_price").
 			SchemaType(map[string]string{dialect.Postgres: "decimal(20,2)"}).
-			Default(0),
+			Optional().
+			Nillable(),
 		field.Float("original_price").
 			SchemaType(map[string]string{dialect.Postgres: "decimal(20,2)"}).
 			Optional().

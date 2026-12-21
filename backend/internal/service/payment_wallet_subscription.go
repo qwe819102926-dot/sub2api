@@ -22,6 +22,31 @@ type WalletSubscriptionRequest struct {
 	ExpectedPrice float64 `json:"expected_price" binding:"required,gt=0"`
 }
 
+// SubscriptionBalancePrice returns the number of main-balance dollars credited
+// by a recharge with the same cost as the subscription's CNY checkout.
+func SubscriptionBalancePrice(plan *dbent.SubscriptionPlan, cfg *PaymentConfig) float64 {
+	if !cfg.Enabled {
+		return 0
+	}
+	if plan.BalancePrice != nil {
+		return *plan.BalancePrice
+	}
+	if !isValidProviderAmount(plan.Price) {
+		return 0
+	}
+	// The same gateway fee schedule applies to subscription and recharge orders.
+	// Use the base charge to avoid counting that fee twice.
+	base := calculateSubscriptionGatewayBaseAmount(plan.Price, cfg.SubscriptionUSDToCNYRate, payment.DefaultPaymentCurrency)
+	if !isValidProviderAmount(base) {
+		return 0
+	}
+	price := calculateCreditedBalance(base, cfg.BalanceRechargeMultiplier)
+	if validatePlanBalancePrice(price) != nil {
+		return 0
+	}
+	return price
+}
+
 func (s *PaymentService) PaySubscriptionWithWallet(ctx context.Context, userID int64, req WalletSubscriptionRequest, key, clientIP, host string) (*dbent.PaymentOrder, error) {
 	requestID, err := uuid.Parse(key)
 	if err != nil || requestID == uuid.Nil || requestID.String() != key {
@@ -32,7 +57,11 @@ func (s *PaymentService) PaySubscriptionWithWallet(ctx context.Context, userID i
 	}
 	// Scope the idempotency key to the customer and reuse the order's unique reference.
 	ref := fmt.Sprintf("wallet_%d_%x", userID, requestID[:])
-	order, created, err := s.settleWalletSubscription(ctx, userID, req, ref, clientIP, host)
+	cfg, err := s.configService.GetPaymentConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
+	order, created, err := s.settleWalletSubscription(ctx, userID, req, ref, clientIP, host, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +81,7 @@ func (s *PaymentService) PaySubscriptionWithWallet(ctx context.Context, userID i
 	return order, nil
 }
 
-func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID int64, req WalletSubscriptionRequest, ref, clientIP, host string) (*dbent.PaymentOrder, bool, error) {
+func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID int64, req WalletSubscriptionRequest, ref, clientIP, host string, cfg *PaymentConfig) (*dbent.PaymentOrder, bool, error) {
 	tx, err := s.entClient.Tx(ctx)
 	if err != nil {
 		return nil, false, err
@@ -79,7 +108,7 @@ func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID in
 	if !dbent.IsNotFound(err) {
 		return nil, false, err
 	}
-	if !s.configService.IsPaymentEnabled(txCtx) {
+	if !cfg.Enabled {
 		return nil, false, infraerrors.Forbidden("PAYMENT_DISABLED", "payment system is disabled")
 	}
 	plan, err := tx.SubscriptionPlan.Query().Where(subscriptionplan.IDEQ(req.PlanID), subscriptionplan.ForSaleEQ(true)).ForShare().Only(txCtx)
@@ -89,7 +118,8 @@ func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID in
 	if err != nil {
 		return nil, false, err
 	}
-	if plan.BalancePrice <= 0 || plan.BalancePrice != req.ExpectedPrice {
+	price := SubscriptionBalancePrice(plan, cfg)
+	if price <= 0 || price != req.ExpectedPrice {
 		return nil, false, infraerrors.Conflict("WALLET_PRICE_CHANGED", "review the current balance price before paying")
 	}
 	eligibleGroup, err := tx.Group.Query().Where(group.IDEQ(plan.GroupID)).ForShare().Only(txCtx)
@@ -100,12 +130,12 @@ func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID in
 		return nil, false, err
 	}
 
-	debited, err := tx.User.Update().Where(user.IDEQ(userID), user.BalanceGTE(plan.BalancePrice)).AddBalance(-plan.BalancePrice).Save(txCtx)
+	debited, err := tx.User.Update().Where(user.IDEQ(userID), user.BalanceGTE(price)).AddBalance(-price).Save(txCtx)
 	if err != nil {
 		return nil, false, err
 	}
 	if debited == 0 {
-		shortfall := decimal.NewFromFloat(plan.BalancePrice).Sub(decimal.NewFromFloat(payer.Balance)).RoundCeil(2)
+		shortfall := decimal.NewFromFloat(price).Sub(decimal.NewFromFloat(payer.Balance)).RoundCeil(2)
 		return nil, false, infraerrors.Conflict("WALLET_INSUFFICIENT_BALANCE", "insufficient main balance").
 			WithMetadata(map[string]string{"shortfall": shortfall.StringFixed(2)})
 	}
@@ -114,7 +144,7 @@ func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID in
 	days := psComputeValidityDays(plan.ValidityDays, plan.ValidityUnit)
 	order, err := tx.PaymentOrder.Create().
 		SetUserID(userID).SetUserEmail(payer.Email).SetUserName(payer.Username).SetNillableUserNotes(psNilIfEmpty(payer.Notes)).
-		SetAmount(plan.BalancePrice).SetPayAmount(plan.BalancePrice).SetOutTradeNo(ref).SetRechargeCode("").
+		SetAmount(price).SetPayAmount(price).SetOutTradeNo(ref).SetRechargeCode("").
 		SetPaymentType(payment.TypeWallet).SetPaymentTradeNo("").SetOrderType(payment.OrderTypeSubscription).
 		SetPlanID(plan.ID).SetSubscriptionGroupID(plan.GroupID).SetSubscriptionDays(days).
 		SetStatus(OrderStatusCompleted).SetExpiresAt(now).SetPaidAt(now).SetCompletedAt(now).
@@ -128,7 +158,7 @@ func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID in
 		return nil, false, fmt.Errorf("apply wallet subscription: %w", err)
 	}
 	if _, err := tx.PaymentAuditLog.Create().SetOrderID(fmt.Sprint(order.ID)).SetOperator("system").
-		SetAction("SUBSCRIPTION_SUCCESS").SetDetail(fmt.Sprintf(`{"walletDebit":%.2f,"currency":"USD"}`, plan.BalancePrice)).Save(txCtx); err != nil {
+		SetAction("SUBSCRIPTION_SUCCESS").SetDetail(fmt.Sprintf(`{"walletDebit":%.2f,"currency":"USD"}`, price)).Save(txCtx); err != nil {
 		return nil, false, fmt.Errorf("record wallet payment audit: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

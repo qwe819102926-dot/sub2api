@@ -41506,7 +41506,7 @@ func (m *SubscriptionPlanMutation) BalancePrice() (r float64, exists bool) {
 // OldBalancePrice returns the old "balance_price" field's value of the SubscriptionPlan entity.
 // If the SubscriptionPlan object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SubscriptionPlanMutation) OldBalancePrice(ctx context.Context) (v float64, err error) {
+func (m *SubscriptionPlanMutation) OldBalancePrice(ctx context.Context) (v *float64, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldBalancePrice is only allowed on UpdateOne operations")
 	}
@@ -41538,10 +41538,24 @@ func (m *SubscriptionPlanMutation) AddedBalancePrice() (r float64, exists bool) 
 	return *v, true
 }
 
+// ClearBalancePrice clears the value of the "balance_price" field.
+func (m *SubscriptionPlanMutation) ClearBalancePrice() {
+	m.balance_price = nil
+	m.addbalance_price = nil
+	m.clearedFields[subscriptionplan.FieldBalancePrice] = struct{}{}
+}
+
+// BalancePriceCleared returns if the "balance_price" field was cleared in this mutation.
+func (m *SubscriptionPlanMutation) BalancePriceCleared() bool {
+	_, ok := m.clearedFields[subscriptionplan.FieldBalancePrice]
+	return ok
+}
+
 // ResetBalancePrice resets all changes to the "balance_price" field.
 func (m *SubscriptionPlanMutation) ResetBalancePrice() {
 	m.balance_price = nil
 	m.addbalance_price = nil
+	delete(m.clearedFields, subscriptionplan.FieldBalancePrice)
 }
 
 // SetOriginalPrice sets the "original_price" field.
@@ -42354,6 +42368,9 @@ func (m *SubscriptionPlanMutation) AddField(name string, value ent.Value) error 
 // mutation.
 func (m *SubscriptionPlanMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(subscriptionplan.FieldBalancePrice) {
+		fields = append(fields, subscriptionplan.FieldBalancePrice)
+	}
 	if m.FieldCleared(subscriptionplan.FieldOriginalPrice) {
 		fields = append(fields, subscriptionplan.FieldOriginalPrice)
 	}
@@ -42371,6 +42388,9 @@ func (m *SubscriptionPlanMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *SubscriptionPlanMutation) ClearField(name string) error {
 	switch name {
+	case subscriptionplan.FieldBalancePrice:
+		m.ClearBalancePrice()
+		return nil
 	case subscriptionplan.FieldOriginalPrice:
 		m.ClearOriginalPrice()
 		return nil

@@ -27,13 +27,18 @@ func TestSubscriptionWalletPostgres(t *testing.T) {
 	require.NoError(t, err)
 	_, err = f.db.Exec(string(walletMigration))
 	require.NoError(t, err)
+	defaultPricingMigration, err := migrations.FS.ReadFile("265_subscription_balance_default_price.sql")
+	require.NoError(t, err)
+	_, err = f.db.Exec(string(defaultPricingMigration))
+	require.NoError(t, err)
 	settings := NewSettingRepository(f.client)
 	require.NoError(t, settings.Set(ctx, service.SettingPaymentEnabled, "true"))
 	config := service.NewPaymentConfigService(f.client, settings, nil)
 	group, err := f.client.Group.Create().SetName("paid subscriptions").SetSubscriptionType("subscription").SetDailyLimitUsd(5).Save(ctx)
 	require.NoError(t, err)
+	override := 5.25
 	plan, err := config.CreatePlan(ctx, service.CreatePlanRequest{
-		GroupID: group.ID, Name: "Wallet plan", Price: 9.9, BalancePrice: 5.25, Currency: "CNY",
+		GroupID: group.ID, Name: "Wallet plan", Price: 9.9, BalancePrice: &override, Currency: "CNY",
 		ValidityDays: 30, ValidityUnit: "days", ForSale: true,
 	})
 	require.NoError(t, err)
@@ -136,7 +141,17 @@ func TestSubscriptionWalletPostgres(t *testing.T) {
 	disabled := 0.0
 	updated, err := config.UpdatePlan(ctx, plan.ID, service.UpdatePlanRequest{BalancePrice: &disabled})
 	require.NoError(t, err)
-	require.Zero(t, updated.BalancePrice)
+	require.NotNil(t, updated.BalancePrice)
+	require.Zero(t, *updated.BalancePrice)
 	_, err = pay(request, uuid.NewString())
 	require.Equal(t, "WALLET_PRICE_CHANGED", infraerrors.Reason(err))
+
+	updated, err = config.UpdatePlan(ctx, plan.ID, service.UpdatePlanRequest{UseDefaultBalancePrice: true})
+	require.NoError(t, err)
+	require.Nil(t, updated.BalancePrice)
+	require.NoError(t, settings.Set(ctx, service.SettingBalanceRechargeMult, "1.00"))
+	require.NoError(t, f.client.User.UpdateOneID(f.user.ID).SetBalance(9.9).Exec(ctx))
+	_, err = pay(service.WalletSubscriptionRequest{PlanID: plan.ID, ExpectedPrice: 9.9}, uuid.NewString())
+	require.NoError(t, err)
+	checkBalance(0)
 }

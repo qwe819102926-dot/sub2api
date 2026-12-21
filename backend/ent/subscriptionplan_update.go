@@ -119,6 +119,12 @@ func (_u *SubscriptionPlanUpdate) AddBalancePrice(v float64) *SubscriptionPlanUp
 	return _u
 }
 
+// ClearBalancePrice clears the value of the "balance_price" field.
+func (_u *SubscriptionPlanUpdate) ClearBalancePrice() *SubscriptionPlanUpdate {
+	_u.mutation.ClearBalancePrice()
+	return _u
+}
+
 // SetOriginalPrice sets the "original_price" field.
 func (_u *SubscriptionPlanUpdate) SetOriginalPrice(v float64) *SubscriptionPlanUpdate {
 	_u.mutation.ResetOriginalPrice()
@@ -366,6 +372,9 @@ func (_u *SubscriptionPlanUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.AddedBalancePrice(); ok {
 		_spec.AddField(subscriptionplan.FieldBalancePrice, field.TypeFloat64, value)
 	}
+	if _u.mutation.BalancePriceCleared() {
+		_spec.ClearField(subscriptionplan.FieldBalancePrice, field.TypeFloat64)
+	}
 	if value, ok := _u.mutation.OriginalPrice(); ok {
 		_spec.SetField(subscriptionplan.FieldOriginalPrice, field.TypeFloat64, value)
 	}
@@ -513,6 +522,12 @@ func (_u *SubscriptionPlanUpdateOne) SetNillableBalancePrice(v *float64) *Subscr
 // AddBalancePrice adds value to the "balance_price" field.
 func (_u *SubscriptionPlanUpdateOne) AddBalancePrice(v float64) *SubscriptionPlanUpdateOne {
 	_u.mutation.AddBalancePrice(v)
+	return _u
+}
+
+// ClearBalancePrice clears the value of the "balance_price" field.
+func (_u *SubscriptionPlanUpdateOne) ClearBalancePrice() *SubscriptionPlanUpdateOne {
+	_u.mutation.ClearBalancePrice()
 	return _u
 }
 
@@ -792,6 +807,9 @@ func (_u *SubscriptionPlanUpdateOne) sqlSave(ctx context.Context) (_node *Subscr
 	}
 	if value, ok := _u.mutation.AddedBalancePrice(); ok {
 		_spec.AddField(subscriptionplan.FieldBalancePrice, field.TypeFloat64, value)
+	}
+	if _u.mutation.BalancePriceCleared() {
+		_spec.ClearField(subscriptionplan.FieldBalancePrice, field.TypeFloat64)
 	}
 	if value, ok := _u.mutation.OriginalPrice(); ok {
 		_spec.SetField(subscriptionplan.FieldOriginalPrice, field.TypeFloat64, value)

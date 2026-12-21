@@ -1880,10 +1880,6 @@ func init() {
 	subscriptionplanDescDescription := subscriptionplanFields[2].Descriptor()
 	// subscriptionplan.DefaultDescription holds the default value on creation for the description field.
 	subscriptionplan.DefaultDescription = subscriptionplanDescDescription.Default.(string)
-	// subscriptionplanDescBalancePrice is the schema descriptor for balance_price field.
-	subscriptionplanDescBalancePrice := subscriptionplanFields[4].Descriptor()
-	// subscriptionplan.DefaultBalancePrice holds the default value on creation for the balance_price field.
-	subscriptionplan.DefaultBalancePrice = subscriptionplanDescBalancePrice.Default.(float64)
 	// subscriptionplanDescCurrency is the schema descriptor for currency field.
 	subscriptionplanDescCurrency := subscriptionplanFields[6].Descriptor()
 	// subscriptionplan.DefaultCurrency holds the default value on creation for the currency field.

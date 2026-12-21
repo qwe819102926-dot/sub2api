@@ -50,6 +50,7 @@ func TestSanitizeAdminPaymentOrderForResponseAddsCurrency(t *testing.T) {
 
 func TestAdminSubscriptionPlansForResponseIncludesCompositeGroupInfo(t *testing.T) {
 	weekly := 25.0
+	balancePrice := 12.50
 	now := time.Now()
 	plans := []*dbent.SubscriptionPlan{
 		{
@@ -58,6 +59,7 @@ func TestAdminSubscriptionPlansForResponseIncludesCompositeGroupInfo(t *testing.
 			Name:         "All models",
 			Description:  "Composite access",
 			Price:        19.99,
+			BalancePrice: &balancePrice,
 			Currency:     "CNY",
 			ValidityDays: 30,
 			ValidityUnit: "days",
@@ -100,6 +102,9 @@ func TestAdminSubscriptionPlansForResponseIncludesCompositeGroupInfo(t *testing.
 	// 静默清空套餐货币（PlanEditDialog 回传空串 → SetCurrency("")）。
 	if got[0].Currency != "CNY" {
 		t.Fatalf("expected currency to be preserved, got %q", got[0].Currency)
+	}
+	if got[0].BalancePrice == nil || *got[0].BalancePrice != balancePrice {
+		t.Fatalf("expected balance price override %v, got %v", balancePrice, got[0].BalancePrice)
 	}
 	if !got[0].CreatedAt.Equal(now) || !got[0].UpdatedAt.Equal(now) {
 		t.Fatalf("expected created_at/updated_at to be preserved, got %v / %v", got[0].CreatedAt, got[0].UpdatedAt)

@@ -117,7 +117,11 @@
             <span class="font-medium text-gray-900 dark:text-white">{{ planCurrencySymbol(row.currency) }}{{ (value ?? 0).toFixed(2) }}</span>
             <span v-if="row.currency" class="ml-1 text-xs text-gray-400">{{ row.currency }}</span>
             <span v-if="row.original_price" class="ml-1 text-xs text-gray-400 line-through">{{ planCurrencySymbol(row.currency) }}{{ row.original_price.toFixed(2) }}</span>
-            <div v-if="row.balance_price" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.balancePrice') }} ${{ row.balance_price.toFixed(2) }}</div>
+            <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <template v-if="row.balance_price == null">{{ t('payment.admin.defaultBalancePrice') }}</template>
+              <template v-else-if="row.balance_price === 0">{{ t('payment.admin.balancePaymentOff') }}</template>
+              <template v-else>{{ t('payment.admin.balancePrice') }} ${{ row.balance_price.toFixed(2) }}</template>
+            </div>
           </div>
         </template>
         <template #cell-validity_days="{ value, row }">

@@ -140,6 +140,16 @@ function mountDialog({
 }
 
 describe('PlanEditDialog', () => {
+  it('uses the default price when the balance price is left blank', async () => {
+    const wrapper = mountDialog({ groups: [groupFixture({ id: 1 })] })
+    await wrapper.findAll('select')[1].setValue('1')
+    await wrapper.find('input[type="number"]').setValue('9.90')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(adminPaymentAPI.createPlan).toHaveBeenLastCalledWith(expect.objectContaining({ price: 9.9, use_default_balance_price: true }))
+    wrapper.unmount()
+  })
+
   it('saves the USD balance price separately from the online price', async () => {
     const wrapper = mountDialog({ groups: [groupFixture({ id: 1 })] })
     await wrapper.findAll('select')[1].setValue('1')

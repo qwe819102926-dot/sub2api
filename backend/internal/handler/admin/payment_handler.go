@@ -347,6 +347,7 @@ type AdminSubscriptionPlanResult struct {
 	Name              string    `json:"name"`
 	Description       string    `json:"description"`
 	Price             float64   `json:"price"`
+	BalancePrice      *float64  `json:"balance_price,omitempty"`
 	OriginalPrice     *float64  `json:"original_price,omitempty"`
 	Currency          string    `json:"currency,omitempty"`
 	ValidityDays      int       `json:"validity_days"`
@@ -382,6 +383,7 @@ func adminSubscriptionPlansForResponse(plans []*dbent.SubscriptionPlan, groupInf
 			Name:              p.Name,
 			Description:       p.Description,
 			Price:             p.Price,
+			BalancePrice:      p.BalancePrice,
 			OriginalPrice:     p.OriginalPrice,
 			Currency:          p.Currency,
 			ValidityDays:      p.ValidityDays,
