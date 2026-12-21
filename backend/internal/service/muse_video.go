@@ -344,7 +344,9 @@ func musePublicStatus(task *MuseVideoTask, upstream museUpstreamStatus) json.Raw
 		}
 	}
 	if task.Status == "failed" {
-		response["error_code"], response["error"] = museTaskFailure(upstream.ErrorCode)
+		code, message := museTaskFailure(upstream.ErrorCode)
+		response["error_code"] = code
+		response["error"] = message
 	}
 	body, _ := json.Marshal(response)
 	return body

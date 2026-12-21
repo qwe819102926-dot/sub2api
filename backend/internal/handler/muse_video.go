@@ -14,6 +14,8 @@ import (
 	"go.uber.org/zap"
 )
 
+const museVideoTaskStatusContextKey = "sub2api.muse_video.task_status"
+
 func (h *OpenAIGatewayHandler) MuseVideoModels(c *gin.Context) {
 	key, ok := h.museVideoAPIKey(c)
 	if !ok {
@@ -101,6 +103,8 @@ func (h *OpenAIGatewayHandler) MuseVideoCreate(c *gin.Context) {
 
 func (h *OpenAIGatewayHandler) MuseVideoStatus(c *gin.Context) {
 	if task := h.museVideoTask(c); task != nil {
+		// Keep the sanitized in-band task failure distinct from a gateway HTTP failure.
+		c.Set(museVideoTaskStatusContextKey, true)
 		c.Data(http.StatusOK, "application/json", task.Response)
 	}
 }

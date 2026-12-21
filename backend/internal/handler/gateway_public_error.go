@@ -75,8 +75,9 @@ func (w *gatewayPublicErrorWriter) Write(body []byte) (int, error) {
 	hasError := err.IsObject() || err.Type == gjson.String
 	errorType := err.Get("type").String()
 	imageTaskPoll := strings.HasSuffix(w.context.FullPath(), "/images/tasks/:task_id")
+	museTaskPoll := w.context.GetBool(museVideoTaskStatusContextKey)
 	if status >= 500 || (status >= 400 && upstreamStatus > 0) || errorType == "upstream_error" ||
-		(status < 400 && hasError && !imageTaskPoll) {
+		(status < 400 && hasError && !imageTaskPoll && !museTaskPoll) {
 		if diagnostic == "" && hasError {
 			service.SetOpsUpstreamError(w.context, upstreamStatus, service.ExtractUpstreamErrorMessage(body), "")
 		}
@@ -104,7 +105,7 @@ func filterGatewayErrorHeaders(header http.Header) {
 	for key := range header {
 		switch http.CanonicalHeaderKey(key) {
 		case "Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "Access-Control-Expose-Headers",
-			"Vary", "X-Client-Request-Id", "X-Content-Type-Options", "X-Frame-Options",
+			"Vary", "X-Client-Request-Id", "X-Content-Type-Options", "X-Frame-Options", "Cache-Control", "X-Video-Task-Id",
 			"Strict-Transport-Security", "Content-Security-Policy", "Referrer-Policy", "Permissions-Policy":
 			continue
 		case "Retry-After":

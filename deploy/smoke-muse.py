@@ -141,7 +141,12 @@ def smoke(base, token, upstream):
         assert b'ftypmp42' in call(path + '/content', bearer)
         assert b'ftypmp42' in call(path + '/content', bearer)
     third_path = '/v1/videos/' + third['id']
-    assert call(third_path, other['key'])['error_code'] == 'content_rejected'
+    for _ in range(18):
+        failed = call(third_path, other['key'])
+        if failed.get('status') == 'failed':
+            break
+        time.sleep(1)
+    assert failed.get('status') == 'failed' and failed.get('error_code') == 'content_rejected', failed
     call(third_path + '/content', other['key'], expected=409)
     assert get_key(other)['quota_used'] == 0
     assert abs(get_key(key)['quota_used'] - 0.72) < 0.000001

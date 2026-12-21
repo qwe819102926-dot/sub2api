@@ -52,6 +52,20 @@ func TestGatewayPublicErrorsOtherProvidersAndLocalValidation(t *testing.T) {
 	require.Contains(t, recorder.Body.String(), "model is required")
 }
 
+func TestMuseTaskStatusPreservesSanitizedFailure(t *testing.T) {
+	router := gin.New()
+	router.Use(GatewayPublicErrors(0))
+	const body = `{"id":"task_example","status":"failed","error":"Muse rejected the requested content","error_code":"content_rejected"}`
+	router.GET("/v1/videos/:request_id", func(c *gin.Context) {
+		c.Set(museVideoTaskStatusContextKey, true)
+		c.Data(http.StatusOK, "application/json", []byte(body))
+	})
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/v1/videos/task_example", nil))
+	require.Equal(t, http.StatusOK, recorder.Code)
+	require.JSONEq(t, body, recorder.Body.String())
+}
+
 func TestGatewayPublicErrorsSSE(t *testing.T) {
 	router := gin.New()
 	router.Use(GatewayPublicErrors(0))
