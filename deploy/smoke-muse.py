@@ -91,6 +91,10 @@ def smoke(base, token, upstream):
         assert response['code'] == 0, (path, response)
         return response['data']
 
+    # The Docker smoke admin and database are created for this run only.
+    compliance = call('/api/v1/admin/compliance')['data']
+    if compliance['required']:
+        admin('compliance/accept', {'phrase': compliance['ack_phrase_en'], 'language': 'en'})
     owner_id = call('/api/v1/user/profile')['data']['id']
     admin('users/' + str(owner_id) + '/balance', {'operation': 'set', 'balance': 2})
     group = admin('groups', {'name': 'Muse smoke', 'platform': 'muse', 'rate_multiplier': 1})
