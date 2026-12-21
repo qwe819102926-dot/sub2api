@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -18,8 +19,9 @@ import (
 )
 
 type WalletSubscriptionRequest struct {
-	PlanID        int64   `json:"plan_id" binding:"required,gt=0"`
-	ExpectedPrice float64 `json:"expected_price" binding:"required,gt=0"`
+	PlanID              int64   `json:"plan_id" binding:"required,gt=0"`
+	ExpectedPrice       float64 `json:"expected_price" binding:"required,gt=0"`
+	SubscriptionResetID int64   `json:"subscription_reset_id,omitempty" binding:"gte=0"`
 }
 
 // SubscriptionBalancePrice returns the number of main-balance dollars credited
@@ -48,6 +50,9 @@ func SubscriptionBalancePrice(plan *dbent.SubscriptionPlan, cfg *PaymentConfig) 
 }
 
 func (s *PaymentService) PaySubscriptionWithWallet(ctx context.Context, userID int64, req WalletSubscriptionRequest, key, clientIP, host string) (*dbent.PaymentOrder, error) {
+	if req.SubscriptionResetID < 0 {
+		return nil, infraerrors.BadRequest("INVALID_SUBSCRIPTION_RESET", "invalid subscription reset target")
+	}
 	requestID, err := uuid.Parse(key)
 	if err != nil || requestID == uuid.Nil || requestID.String() != key {
 		return nil, infraerrors.BadRequest("INVALID_IDEMPOTENCY_KEY", "a UUID idempotency key is required")
@@ -100,7 +105,8 @@ func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID in
 	previous, err := tx.PaymentOrder.Query().Where(paymentorder.OutTradeNoEQ(ref)).Only(txCtx)
 	if err == nil {
 		if previous.UserID != userID || previous.PaymentType != payment.TypeWallet || previous.PlanID == nil ||
-			*previous.PlanID != req.PlanID || previous.PayAmount != req.ExpectedPrice || previous.SubscriptionGroupID == nil {
+			*previous.PlanID != req.PlanID || previous.PayAmount != req.ExpectedPrice || previous.SubscriptionGroupID == nil ||
+			!matchesWalletSubscriptionAction(previous, req.SubscriptionResetID) {
 			return nil, false, infraerrors.Conflict("WALLET_REQUEST_CONFLICT", "this request key is already associated with another purchase")
 		}
 		return previous, false, nil
@@ -130,6 +136,25 @@ func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID in
 		return nil, false, err
 	}
 
+	days := psComputeValidityDays(plan.ValidityDays, plan.ValidityUnit)
+	var resetSub *UserSubscription
+	var resetSnapshot map[string]any
+	if req.SubscriptionResetID > 0 {
+		resetSub, err = s.subscriptionSvc.userSubRepo.GetByIDForUpdate(txCtx, req.SubscriptionResetID)
+		if errors.Is(err, ErrSubscriptionNotFound) {
+			return nil, false, infraerrors.NotFound("SUBSCRIPTION_NOT_FOUND", "subscription not found")
+		}
+		if err != nil {
+			return nil, false, err
+		}
+		quote, err := s.subscriptionResetQuote(txCtx, userID, resetSub, plan.ID)
+		if err != nil {
+			return nil, false, err
+		}
+		days = quote.ValidityDays
+		resetSnapshot = map[string]any{"subscription_action": "reset", "subscription_reset_id": req.SubscriptionResetID}
+	}
+
 	debited, err := tx.User.Update().Where(user.IDEQ(userID), user.BalanceGTE(price)).AddBalance(-price).Save(txCtx)
 	if err != nil {
 		return nil, false, err
@@ -141,20 +166,25 @@ func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID in
 	}
 
 	now := time.Now()
-	days := psComputeValidityDays(plan.ValidityDays, plan.ValidityUnit)
 	order, err := tx.PaymentOrder.Create().
 		SetUserID(userID).SetUserEmail(payer.Email).SetUserName(payer.Username).SetNillableUserNotes(psNilIfEmpty(payer.Notes)).
 		SetAmount(price).SetPayAmount(price).SetOutTradeNo(ref).SetRechargeCode("").
 		SetPaymentType(payment.TypeWallet).SetPaymentTradeNo("").SetOrderType(payment.OrderTypeSubscription).
 		SetPlanID(plan.ID).SetSubscriptionGroupID(plan.GroupID).SetSubscriptionDays(days).
+		SetProviderSnapshot(resetSnapshot).
 		SetStatus(OrderStatusCompleted).SetExpiresAt(now).SetPaidAt(now).SetCompletedAt(now).
 		SetClientIP(clientIP).SetSrcHost(host).Save(txCtx)
 	if err != nil {
 		return nil, false, fmt.Errorf("record wallet subscription order: %w", err)
 	}
-	if _, _, err := s.subscriptionSvc.assignOrExtendSubscription(txCtx, &AssignSubscriptionInput{
-		UserID: userID, GroupID: plan.GroupID, ValidityDays: days, SourcePlanID: &plan.ID, Notes: paymentSubscriptionOrderNote(order.ID),
-	}, true); err != nil {
+	if resetSub != nil {
+		err = s.applyPaidSubscriptionReset(txCtx, resetSub, userID, plan.GroupID, order.PlanID, days, now)
+	} else {
+		_, _, err = s.subscriptionSvc.assignOrExtendSubscription(txCtx, &AssignSubscriptionInput{
+			UserID: userID, GroupID: plan.GroupID, ValidityDays: days, SourcePlanID: &plan.ID, Notes: paymentSubscriptionOrderNote(order.ID),
+		}, true)
+	}
+	if err != nil {
 		return nil, false, fmt.Errorf("apply wallet subscription: %w", err)
 	}
 	if _, err := tx.PaymentAuditLog.Create().SetOrderID(fmt.Sprint(order.ID)).SetOperator("system").
@@ -165,4 +195,12 @@ func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID in
 		return nil, false, fmt.Errorf("commit wallet payment: %w", err)
 	}
 	return order, true, nil
+}
+
+func matchesWalletSubscriptionAction(order *dbent.PaymentOrder, resetID int64) bool {
+	if !IsSubscriptionResetOrder(order) {
+		return resetID == 0
+	}
+	target, err := subscriptionResetTarget(order)
+	return err == nil && target == resetID
 }

@@ -85,10 +85,11 @@ export const paymentAPI = {
     return apiClient.post<CreateOrderResult>('/payment/orders', data)
   },
 
-  paySubscriptionWithWallet(planId: number, expectedPrice: number, requestId: string) {
+  paySubscriptionWithWallet(planId: number, expectedPrice: number, requestId: string, subscriptionResetId?: number) {
     return apiClient.post<PaymentOrder>('/payment/subscriptions/wallet-payment', {
       plan_id: planId,
       expected_price: expectedPrice,
+      ...(subscriptionResetId ? { subscription_reset_id: subscriptionResetId } : {}),
     }, { headers: { 'Idempotency-Key': requestId } })
   },
 

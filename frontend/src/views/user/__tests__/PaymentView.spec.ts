@@ -576,11 +576,37 @@ describe('PaymentView subscription balance payments', () => {
     await pay!.trigger('click')
     await flushPromises()
     expect(paySubscriptionWithWallet).toHaveBeenCalledTimes(2)
-    expect(paySubscriptionWithWallet.mock.calls[0]).toEqual([7, 5.25, expect.any(String)])
+    expect(paySubscriptionWithWallet.mock.calls[0]).toEqual([7, 5.25, expect.any(String), undefined])
     expect(paySubscriptionWithWallet.mock.calls[1]).toEqual(paySubscriptionWithWallet.mock.calls[0])
     expect(showSuccess).toHaveBeenCalledWith('payment.wallet.success')
     expect(refreshUser).toHaveBeenCalled()
     expect(createOrder).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('pays for the specific reset and returns to subscriptions', async () => {
+    walletUser.balance = 80
+    paySubscriptionWithWallet.mockResolvedValueOnce({ data: { id: 6 } })
+    const wrapper = await mountSubscriptionConfirm({ plan: { balance_price: 79.9 } }, 'success')
+    await wrapper.get('button[aria-pressed="false"]').trigger('click')
+    const pay = wrapper.findAll('button').find(button => button.text() === 'userSubscriptions.resetPay ' + formatPaymentAmount(79.9, 'USD'))!
+    await pay.trigger('click')
+    await flushPromises()
+    expect(paySubscriptionWithWallet).toHaveBeenCalledWith(7, 79.9, expect.any(String), 5)
+    expect(createOrder).not.toHaveBeenCalled()
+    expect(showSuccess).toHaveBeenCalledWith('userSubscriptions.resetSuccess')
+    expect(routerPush).toHaveBeenCalledWith('/subscriptions')
+    wrapper.unmount()
+  })
+
+  it('opens recharge when a paid reset exceeds main balance', async () => {
+    const wrapper = await mountSubscriptionConfirm({ plan: { balance_price: 5.25 } }, 'success')
+    await wrapper.get('button[aria-pressed="false"]').trigger('click')
+    await wrapper.get('[data-testid="subscription-wallet-payment"] button').trigger('click')
+    await flushPromises()
+    expect(routerReplace).toHaveBeenCalledWith({ path: '/purchase', query: { tab: 'recharge' } })
+    expect(wrapper.findComponent(AmountInput).exists()).toBe(true)
+    expect(paySubscriptionWithWallet).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 })

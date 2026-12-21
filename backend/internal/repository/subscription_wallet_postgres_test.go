@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/ent/paymentorder"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
@@ -153,5 +154,63 @@ func TestSubscriptionWalletPostgres(t *testing.T) {
 	require.NoError(t, f.client.User.UpdateOneID(f.user.ID).SetBalance(9.9).Exec(ctx))
 	_, err = pay(service.WalletSubscriptionRequest{PlanID: plan.ID, ExpectedPrice: 9.9}, uuid.NewString())
 	require.NoError(t, err)
+	checkBalance(0)
+
+	// Reset uses the original 30-day term, even if the plan now sells 60 days.
+	changedTerm := 60
+	_, err = config.UpdatePlan(ctx, plan.ID, service.UpdatePlanRequest{ValidityDays: &changedTerm})
+	require.NoError(t, err)
+	require.NoError(t, f.client.UserSubscription.UpdateOneID(first.ID).
+		SetDailyUsageUsd(1).SetWeeklyUsageUsd(2).SetMonthlyUsageUsd(3).
+		SetDailyTokenUsage(10).SetWeeklyTokenUsage(20).SetMonthlyTokenUsage(30).Exec(ctx))
+	require.NoError(t, f.client.User.UpdateOneID(f.user.ID).SetBalance(9.9).Exec(ctx))
+	resetReq := service.WalletSubscriptionRequest{PlanID: plan.ID, ExpectedPrice: 9.9, SubscriptionResetID: first.ID}
+	resetKey := uuid.NewString()
+	other, err := f.client.User.Create().SetEmail("other-wallet@test").SetPasswordHash("hash").SetBalance(9.9).Save(ctx)
+	require.NoError(t, err)
+	_, err = f.svc.PaySubscriptionWithWallet(ctx, other.ID, resetReq, uuid.NewString(), "127.0.0.1", "test.local")
+	require.Equal(t, "SUBSCRIPTION_NOT_FOUND", infraerrors.Reason(err))
+	other, err = f.client.User.Get(ctx, other.ID)
+	require.NoError(t, err)
+	require.InDelta(t, 9.9, other.Balance, 1e-9)
+	_, err = f.db.Exec(`ALTER TABLE payment_audit_logs ADD CONSTRAINT test_wallet_reset_audit_failure CHECK (action <> 'SUBSCRIPTION_SUCCESS') NOT VALID`)
+	require.NoError(t, err)
+	_, err = pay(resetReq, resetKey)
+	require.ErrorContains(t, err, "record wallet payment audit")
+	checkBalance(9.9)
+	unchanged, err := f.client.UserSubscription.Get(ctx, first.ID)
+	require.NoError(t, err)
+	require.EqualValues(t, 10, unchanged.DailyTokenUsage)
+	_, err = f.db.Exec(`ALTER TABLE payment_audit_logs DROP CONSTRAINT test_wallet_reset_audit_failure`)
+	require.NoError(t, err)
+	resetID, err := pay(resetReq, resetKey)
+	require.NoError(t, err)
+	resetOrder, err := f.client.PaymentOrder.Get(ctx, resetID)
+	require.NoError(t, err)
+	require.True(t, service.IsSubscriptionResetOrder(resetOrder))
+	require.Equal(t, 30, *resetOrder.SubscriptionDays)
+	reset, err := f.client.UserSubscription.Get(ctx, first.ID)
+	require.NoError(t, err)
+	require.True(t, reset.StartsAt.Equal(*resetOrder.PaidAt))
+	require.True(t, reset.ExpiresAt.Equal(reset.StartsAt.AddDate(0, 0, 30)))
+	require.WithinDuration(t, time.Now(), reset.StartsAt, time.Minute)
+	require.Zero(t, reset.DailyUsageUsd)
+	require.Zero(t, reset.WeeklyUsageUsd)
+	require.Zero(t, reset.MonthlyUsageUsd)
+	require.Zero(t, reset.DailyTokenUsage)
+	require.Zero(t, reset.WeeklyTokenUsage)
+	require.Zero(t, reset.MonthlyTokenUsage)
+	require.NoError(t, f.client.UserSubscription.UpdateOneID(first.ID).SetDailyTokenUsage(17).Exec(ctx))
+	repeatedID, err := pay(resetReq, resetKey)
+	require.NoError(t, err)
+	require.Equal(t, resetID, repeatedID)
+	afterRetry, err := f.client.UserSubscription.Get(ctx, first.ID)
+	require.NoError(t, err)
+	require.EqualValues(t, 17, afterRetry.DailyTokenUsage, "retry must preserve usage incurred after the reset")
+	require.True(t, reset.ExpiresAt.Equal(afterRetry.ExpiresAt))
+	_, err = pay(service.WalletSubscriptionRequest{PlanID: plan.ID, ExpectedPrice: 9.9}, resetKey)
+	require.Equal(t, "WALLET_REQUEST_CONFLICT", infraerrors.Reason(err))
+	_, err = pay(resetReq, uuid.NewString())
+	require.Equal(t, "WALLET_INSUFFICIENT_BALANCE", infraerrors.Reason(err))
 	checkBalance(0)
 }

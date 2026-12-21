@@ -29,7 +29,14 @@ func (s *PaymentService) GetSubscriptionResetQuote(ctx context.Context, userID, 
 		return nil, infraerrors.ServiceUnavailable("SUBSCRIPTION_RESET_UNAVAILABLE", "subscription service is unavailable")
 	}
 	sub, err := s.subscriptionSvc.GetByID(ctx, subscriptionID)
-	if err != nil || sub == nil || sub.UserID != userID || sub.DeletedAt != nil {
+	if err != nil {
+		return nil, infraerrors.NotFound("SUBSCRIPTION_NOT_FOUND", "subscription not found")
+	}
+	return s.subscriptionResetQuote(ctx, userID, sub, selectedPlanIDs...)
+}
+
+func (s *PaymentService) subscriptionResetQuote(ctx context.Context, userID int64, sub *UserSubscription, selectedPlanIDs ...int64) (*SubscriptionResetQuote, error) {
+	if sub == nil || sub.UserID != userID || sub.DeletedAt != nil {
 		return nil, infraerrors.NotFound("SUBSCRIPTION_NOT_FOUND", "subscription not found")
 	}
 	if sub.Status != SubscriptionStatusActive || !sub.ExpiresAt.After(time.Now()) {
@@ -45,10 +52,11 @@ func (s *PaymentService) GetSubscriptionResetQuote(ctx context.Context, userID, 
 	}
 	var plan *dbent.SubscriptionPlan
 	if sub.SourcePlanID != nil {
-		plan, err = s.configService.GetPlan(ctx, *sub.SourcePlanID)
+		originalPlan, err := s.configService.GetPlan(ctx, *sub.SourcePlanID)
 		if err != nil {
 			return nil, infraerrors.BadRequest("RESET_PLAN_UNAVAILABLE", "original subscription plan is no longer available")
 		}
+		plan = originalPlan
 		if selectedPlanID > 0 && selectedPlanID != *sub.SourcePlanID {
 			return nil, infraerrors.BadRequest("RESET_PLAN_MISMATCH", "reset plan does not match the original subscription")
 		}
@@ -166,16 +174,7 @@ func (s *PaymentService) ensurePaymentSubscriptionReset(ctx context.Context, ord
 		if err != nil {
 			return err
 		}
-		if err := resetSubscriptionTerm(sub, order.UserID, groupID, days, time.Now()); err != nil {
-			return err
-		}
-		if sub.BaseValidityDays == 0 {
-			sub.BaseValidityDays = days
-		}
-		if sub.SourcePlanID == nil {
-			sub.SourcePlanID = lockedOrder.PlanID
-		}
-		if err := s.subscriptionSvc.userSubRepo.Update(txCtx, sub); err != nil {
+		if err := s.applyPaidSubscriptionReset(txCtx, sub, order.UserID, groupID, lockedOrder.PlanID, days, time.Now()); err != nil {
 			return err
 		}
 		detail, _ := json.Marshal(map[string]any{"action": "reset", "subscriptionID": target, "validityDays": days, "expiresAt": sub.ExpiresAt})
@@ -188,6 +187,19 @@ func (s *PaymentService) ensurePaymentSubscriptionReset(ctx context.Context, ord
 		return err
 	}
 	return s.subscriptionSvc.invalidateSubscriptionCaches(order.UserID, groupID)
+}
+
+func (s *PaymentService) applyPaidSubscriptionReset(ctx context.Context, sub *UserSubscription, userID, groupID int64, planID *int64, days int, now time.Time) error {
+	if err := resetSubscriptionTerm(sub, userID, groupID, days, now); err != nil {
+		return err
+	}
+	if sub.BaseValidityDays == 0 {
+		sub.BaseValidityDays = days
+	}
+	if sub.SourcePlanID == nil {
+		sub.SourcePlanID = planID
+	}
+	return s.subscriptionSvc.userSubRepo.Update(ctx, sub)
 }
 
 func resetSubscriptionTerm(sub *UserSubscription, userID, groupID int64, days int, now time.Time) error {

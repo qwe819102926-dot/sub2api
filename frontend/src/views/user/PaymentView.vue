@@ -218,7 +218,7 @@
                   <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
                   {{ t('common.processing') }}
                 </span>
-                <span v-else-if="payingWithWallet">{{ t('payment.methods.wallet') }} {{ formatPaymentAmount(walletPrice, 'USD') }}</span>
+                <span v-else-if="payingWithWallet">{{ t(resetQuote ? 'userSubscriptions.resetPay' : 'payment.methods.wallet') }} {{ formatPaymentAmount(walletPrice, 'USD') }}</span>
                 <span v-else>{{ t(resetQuote ? 'userSubscriptions.resetPay' : 'payment.createOrder') }} {{ formatSelectedPaymentAmount(subTotalAmount) }}</span>
               </button>
               <button class="btn btn-secondary w-full" :disabled="submitting" @click="resetRequested ? router.push('/subscriptions') : selectedPlan = null">{{ t('common.cancel') }}</button>
@@ -828,10 +828,13 @@ const subMethodOptions = computed<PaymentMethodOption[]>(() => {
   })
 })
 
-const walletPrice = computed(() => resetRequested.value || resetQuote.value ? 0 : selectedPlan.value?.balance_price ?? 0)
+const walletPrice = computed(() => resetRequested.value && !resetQuote.value ? 0 : selectedPlan.value?.balance_price ?? 0)
 const payingWithWallet = computed(() => walletPrice.value > 0 && (walletSelected.value || enabledMethods.value.length === 0))
 const mainBalance = computed(() => user.value?.balance ?? 0)
-const walletStorageKey = computed(() => `subscription-wallet:${user.value?.id}:${selectedPlan.value?.id}:${walletPrice.value}`)
+const walletStorageKey = computed(() => {
+  const key = `subscription-wallet:${user.value?.id}:${selectedPlan.value?.id}:${walletPrice.value}`
+  return resetQuote.value ? `${key}:reset:${resetQuote.value.subscription_id}` : key
+})
 const walletShortfall = computed(() => {
   const shortfall = Number((walletPrice.value - mainBalance.value).toFixed(8))
   const localShortfall = shortfall > 0 ? Math.ceil(Math.round(shortfall * 1e8) / 1e6) / 100 : 0
@@ -956,6 +959,7 @@ async function confirmRenewalAction(action: 'extend' | 'reset') {
 function applyResetQuote(quote: SubscriptionResetQuote) {
   resetQuote.value = quote
   if (quote.plan_ids?.length && !quote.plan_id) {
+    selectedPlan.value = null
     if (!resetPlanChoices.value.length) throw new Error(t('userSubscriptions.resetUnavailable'))
     return
   }
@@ -1005,7 +1009,9 @@ async function confirmSubscribe() {
   await createOrder(selectedPlan.value.price, 'subscription', selectedPlan.value.id)
 }
 
-function goToWalletRecharge() {
+async function goToWalletRecharge() {
+  if (resetRequested.value) await router.replace({ path: '/purchase', query: { tab: 'recharge' } })
+  resetQuote.value = null
   selectedPlan.value = null
   errorMessage.value = ''
   activeTab.value = 'recharge'
@@ -1015,6 +1021,7 @@ async function submitWalletSubscription(plan: SubscriptionPlan, price: number) {
   submitting.value = true
   errorMessage.value = ''
   const storageKey = walletStorageKey.value
+  const resetID = resetQuote.value?.subscription_id
   const clearRequest = () => {
     walletRequestId.value = ''
     try { sessionStorage.removeItem(storageKey) } catch { /* Storage can be unavailable. */ }
@@ -1022,11 +1029,12 @@ async function submitWalletSubscription(plan: SubscriptionPlan, price: number) {
   try {
     walletRequestId.value ||= globalThis.crypto.randomUUID()
     try { sessionStorage.setItem(storageKey, walletRequestId.value) } catch { /* The in-memory key still covers retries on this page. */ }
-    await paymentAPI.paySubscriptionWithWallet(plan.id, price, walletRequestId.value)
+    await paymentAPI.paySubscriptionWithWallet(plan.id, price, walletRequestId.value, resetID)
     clearRequest()
     selectedPlan.value = null
-    appStore.showSuccess(t('payment.wallet.success'))
+    appStore.showSuccess(t(resetID ? 'userSubscriptions.resetSuccess' : 'payment.wallet.success'))
     await Promise.allSettled([authStore.refreshUser(), subscriptionStore.fetchActiveSubscriptions(true)])
+    if (resetID) await router.push('/subscriptions')
   } catch (err) {
     const reason = extractApiErrorCode(err)
     if (reason === 'WALLET_INSUFFICIENT_BALANCE') {
@@ -1038,7 +1046,16 @@ async function submitWalletSubscription(plan: SubscriptionPlan, price: number) {
       const refreshed = await paymentAPI.getCheckoutInfo().catch(() => null)
       if (refreshed) {
         checkout.value = refreshed.data
-        selectedPlan.value = refreshed.data.plans.find(item => item.id === plan.id) ?? null
+        if (resetID) {
+          const quote = await paymentAPI.getSubscriptionResetQuote(resetID, plan.id).catch(() => null)
+          if (quote && refreshed.data.plans.some(item => item.id === quote.data.plan_id && item.group_id === quote.data.group_id)) {
+            applyResetQuote(quote.data)
+          } else {
+            selectedPlan.value = null
+          }
+        } else {
+          selectedPlan.value = refreshed.data.plans.find(item => item.id === plan.id) ?? null
+        }
       }
     }
     errorMessage.value = extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))
