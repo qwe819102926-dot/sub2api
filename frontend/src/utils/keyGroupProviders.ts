@@ -21,14 +21,11 @@ const PROVIDER_BY_PLATFORM: Record<Exclude<GroupPlatform, 'muse'>, PlatformKeyGr
 }
 
 export function matchesKeyGroupProvider(
-  group: Pick<Group, 'platform' | 'allow_image_generation'>,
+  group: Pick<Group, 'platform'>,
   provider: KeyGroupProvider
 ): boolean {
   if (group.platform === 'muse') return provider === 'video'
-  if (provider === 'video') {
-    // The Grok video creation route uses the group's media generation permission.
-    return group.platform === 'grok' && group.allow_image_generation
-  }
+  if (provider === 'video') return false
   return (PROVIDER_BY_PLATFORM[group.platform] ?? 'other') === provider
 }
 

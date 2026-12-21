@@ -653,8 +653,11 @@ describe('user KeysView column settings', () => {
       await wrapper.get('[data-tour="key-form-name"]').setValue('Video key')
       await groupSelect(wrapper).vm.$emit('update:modelValue', 2)
       await chooseProvider(wrapper, 'video')
-      expect(optionIds(wrapper)).toEqual([21, 11])
+      expect(optionIds(wrapper)).toEqual([21])
       expect(groupSelect(wrapper).props('modelValue')).toBeNull()
+      await chooseProvider(wrapper, 'other')
+      expect(optionIds(wrapper)).toEqual([6, 7, 8, 9, 11])
+      await chooseProvider(wrapper, 'video')
 
       await groupSelect(wrapper).vm.$emit('update:modelValue', 21)
       vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), group_id: 21 })
