@@ -169,7 +169,7 @@ func expectDailyCheckinRecharge(mock sqlmock.Sqlmock, amounts ...float64) {
 		rows.AddRow(index+1, amount, nil)
 	}
 	mock.ExpectQuery(`SELECT .* FROM "payment_orders" WHERE .*`).
-		WithArgs(int64(42), OrderStatusCompleted, float64(0), sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WithArgs(int64(42), payment.TypeWallet, OrderStatusCompleted, float64(0), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnRows(rows)
 }
 

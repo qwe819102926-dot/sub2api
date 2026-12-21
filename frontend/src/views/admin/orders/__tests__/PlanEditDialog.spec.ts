@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 import PlanEditDialog from '../PlanEditDialog.vue'
+import { adminPaymentAPI } from '@/api/admin/payment'
 import type { AdminGroup } from '@/types'
 
 vi.mock('vue-i18n', () => ({
@@ -139,6 +140,19 @@ function mountDialog({
 }
 
 describe('PlanEditDialog', () => {
+  it('saves the USD balance price separately from the online price', async () => {
+    const wrapper = mountDialog({ groups: [groupFixture({ id: 1 })] })
+    await wrapper.findAll('select')[1].setValue('1')
+    await wrapper.find('input[type="text"]').setValue('Starter')
+    await wrapper.find('textarea').setValue('Starter subscription')
+    await wrapper.find('input[type="number"]').setValue('9.90')
+    await wrapper.get('#plan-balance-price').setValue('5.25')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(adminPaymentAPI.createPlan).toHaveBeenCalledWith(expect.objectContaining({ price: 9.9, balance_price: 5.25 }))
+    wrapper.unmount()
+  })
+
   it('filters new plan groups by category without changing prices', async () => {
     const wrapper = mountDialog({ groups: [
       groupFixture({ id: 1, platform: 'openai', name: 'GPT group' }),
