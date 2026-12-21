@@ -103,6 +103,7 @@ func dailyCheckinReward(streakDay int) float64 {
 func dailyCheckinPaidTotal(ctx context.Context, orders *dbent.PaymentOrderClient, userID int64, now time.Time) (decimal.Decimal, error) {
 	matching, err := orders.Query().Where(
 		paymentorder.UserIDEQ(userID),
+		paymentorder.PaymentTypeNEQ(payment.TypeWallet),
 		paymentorder.StatusEQ(OrderStatusCompleted),
 		paymentorder.PayAmountGT(0),
 		paymentorder.PaidAtGTE(now.Add(-dailyCheckinRechargeWindow)),

@@ -156,7 +156,7 @@ const emit = defineEmits<{
 }>()
 
 function canRefund(order: PaymentOrder): boolean {
-  return canRefundStatus(order.status)
+  return order.payment_type !== 'wallet' && canRefundStatus(order.status)
 }
 
 function formatDateTime(dateStr: string): string {

@@ -74,6 +74,11 @@ func Price(v float64) predicate.SubscriptionPlan {
 	return predicate.SubscriptionPlan(sql.FieldEQ(FieldPrice, v))
 }
 
+// BalancePrice applies equality check predicate on the "balance_price" field. It's identical to BalancePriceEQ.
+func BalancePrice(v float64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldEQ(FieldBalancePrice, v))
+}
+
 // OriginalPrice applies equality check predicate on the "original_price" field. It's identical to OriginalPriceEQ.
 func OriginalPrice(v float64) predicate.SubscriptionPlan {
 	return predicate.SubscriptionPlan(sql.FieldEQ(FieldOriginalPrice, v))
@@ -332,6 +337,46 @@ func PriceLT(v float64) predicate.SubscriptionPlan {
 // PriceLTE applies the LTE predicate on the "price" field.
 func PriceLTE(v float64) predicate.SubscriptionPlan {
 	return predicate.SubscriptionPlan(sql.FieldLTE(FieldPrice, v))
+}
+
+// BalancePriceEQ applies the EQ predicate on the "balance_price" field.
+func BalancePriceEQ(v float64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldEQ(FieldBalancePrice, v))
+}
+
+// BalancePriceNEQ applies the NEQ predicate on the "balance_price" field.
+func BalancePriceNEQ(v float64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldNEQ(FieldBalancePrice, v))
+}
+
+// BalancePriceIn applies the In predicate on the "balance_price" field.
+func BalancePriceIn(vs ...float64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldIn(FieldBalancePrice, vs...))
+}
+
+// BalancePriceNotIn applies the NotIn predicate on the "balance_price" field.
+func BalancePriceNotIn(vs ...float64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldNotIn(FieldBalancePrice, vs...))
+}
+
+// BalancePriceGT applies the GT predicate on the "balance_price" field.
+func BalancePriceGT(v float64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldGT(FieldBalancePrice, v))
+}
+
+// BalancePriceGTE applies the GTE predicate on the "balance_price" field.
+func BalancePriceGTE(v float64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldGTE(FieldBalancePrice, v))
+}
+
+// BalancePriceLT applies the LT predicate on the "balance_price" field.
+func BalancePriceLT(v float64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldLT(FieldBalancePrice, v))
+}
+
+// BalancePriceLTE applies the LTE predicate on the "balance_price" field.
+func BalancePriceLTE(v float64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldLTE(FieldBalancePrice, v))
 }
 
 // OriginalPriceEQ applies the EQ predicate on the "original_price" field.

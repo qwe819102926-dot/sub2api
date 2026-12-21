@@ -12,6 +12,7 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/paymentauditlog"
 	"github.com/Wei-Shaw/sub2api/ent/paymentorder"
+	"github.com/Wei-Shaw/sub2api/internal/payment"
 )
 
 // --- Dashboard & Analytics ---
@@ -28,6 +29,7 @@ func (s *PaymentService) GetDashboardStats(ctx context.Context, days int) (*Dash
 
 	orders, err := s.entClient.PaymentOrder.Query().
 		Where(
+			paymentorder.PaymentTypeNEQ(payment.TypeWallet),
 			paymentorder.StatusIn(paidStatuses...),
 			paymentorder.PaidAtGTE(since),
 		).

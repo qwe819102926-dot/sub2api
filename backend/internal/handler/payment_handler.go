@@ -168,6 +168,7 @@ func (h *PaymentHandler) GetPlans(c *gin.Context) {
 		Name               string   `json:"name"`
 		Description        string   `json:"description"`
 		Price              float64  `json:"price"`
+		BalancePrice       float64  `json:"balance_price,omitempty"`
 		OriginalPrice      *float64 `json:"original_price,omitempty"`
 		Currency           string   `json:"currency,omitempty"`
 		ValidityDays       int      `json:"validity_days"`
@@ -186,7 +187,7 @@ func (h *PaymentHandler) GetPlans(c *gin.Context) {
 			GroupPlatform: gi.Platform, GroupName: gi.Name,
 			RateMultiplier: gi.RateMultiplier, PeakRateEnabled: gi.PeakRateEnabled,
 			PeakStart: gi.PeakStart, PeakEnd: gi.PeakEnd, PeakRateMultiplier: gi.PeakRateMultiplier,
-			Name: p.Name, Description: p.Description, Price: p.Price, OriginalPrice: p.OriginalPrice,
+			Name: p.Name, Description: p.Description, Price: p.Price, BalancePrice: p.BalancePrice, OriginalPrice: p.OriginalPrice,
 			Currency:     p.Currency,
 			ValidityDays: p.ValidityDays, ValidityUnit: p.ValidityUnit, Features: p.Features,
 			ProductName: p.ProductName, ForSale: p.ForSale, SortOrder: p.SortOrder,
@@ -240,7 +241,7 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 			WeeklyLimitUSD:  gi.WeeklyLimitUSD, MonthlyLimitUSD: gi.MonthlyLimitUSD,
 			WeeklyTokenLimit: gi.WeeklyTokenLimit, MonthlyTokenLimit: gi.MonthlyTokenLimit,
 			ModelScopes: gi.ModelScopes,
-			Name:        p.Name, Description: p.Description, Price: p.Price, OriginalPrice: p.OriginalPrice,
+			Name:        p.Name, Description: p.Description, Price: p.Price, BalancePrice: p.BalancePrice, OriginalPrice: p.OriginalPrice,
 			Currency:     p.Currency,
 			ValidityDays: p.ValidityDays, ValidityUnit: p.ValidityUnit, Features: parseFeatures(p.Features),
 			ProductName: p.ProductName,
@@ -304,6 +305,7 @@ type checkoutPlan struct {
 	Name               string   `json:"name"`
 	Description        string   `json:"description"`
 	Price              float64  `json:"price"`
+	BalancePrice       float64  `json:"balance_price,omitempty"`
 	OriginalPrice      *float64 `json:"original_price,omitempty"`
 	Currency           string   `json:"currency,omitempty"`
 	ValidityDays       int      `json:"validity_days"`
@@ -327,6 +329,24 @@ func parseFeatures(raw string) []string {
 		return []string{}
 	}
 	return out
+}
+
+func (h *PaymentHandler) PaySubscriptionWithWallet(c *gin.Context) {
+	subject, ok := requireAuth(c)
+	if !ok {
+		return
+	}
+	var req service.WalletSubscriptionRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "invalid subscription payment request")
+		return
+	}
+	order, err := h.paymentService.PaySubscriptionWithWallet(c.Request.Context(), subject.UserID, req, c.GetHeader("Idempotency-Key"), c.ClientIP(), c.Request.Host)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, sanitizePaymentOrderForResponse(order))
 }
 
 // GetLimits returns per-payment-type limits derived from enabled provider instances.

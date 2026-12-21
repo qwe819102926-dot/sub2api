@@ -43,6 +43,7 @@ func RegisterPaymentRoutes(
 		authenticated.GET("/checkout-info", paymentHandler.GetCheckoutInfo)
 		authenticated.GET("/plans", paymentHandler.GetPlans)
 		authenticated.GET("/subscriptions/:id/reset-quote", paymentHandler.GetSubscriptionResetQuote)
+		authenticated.POST("/subscriptions/wallet-payment", paymentHandler.PaySubscriptionWithWallet)
 		authenticated.GET("/limits", paymentHandler.GetLimits)
 		authenticated.GET("/lottery", paymentHandler.GetRechargeLottery)
 		authenticated.POST("/lottery/draw", paymentHandler.DrawRechargeLottery)

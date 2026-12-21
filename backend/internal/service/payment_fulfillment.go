@@ -82,6 +82,9 @@ func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo 
 		return nil
 	}
 	instanceProviderKey := ""
+	if o.PaymentType == payment.TypeWallet {
+		return fmt.Errorf("wallet order %d has no external payment provider", oid)
+	}
 	if inst, instErr := s.getOrderProviderInstance(ctx, o); instErr == nil && inst != nil {
 		instanceProviderKey = inst.ProviderKey
 	}
@@ -759,7 +762,7 @@ func (s *PaymentService) applyAffiliateRebateForOrder(ctx context.Context, o *db
 }
 
 func affiliateRebateBaseAmount(o *dbent.PaymentOrder) float64 {
-	if o == nil {
+	if o == nil || o.PaymentType == payment.TypeWallet {
 		return 0
 	}
 	switch o.OrderType {

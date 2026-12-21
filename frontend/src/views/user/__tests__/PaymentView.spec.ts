@@ -17,9 +17,12 @@ const routerReplace = vi.hoisted(() => vi.fn())
 const routerPush = vi.hoisted(() => vi.fn())
 const routerResolve = vi.hoisted(() => vi.fn(() => ({ href: '/payment/stripe?mock=1' })))
 const createOrder = vi.hoisted(() => vi.fn())
+const paySubscriptionWithWallet = vi.hoisted(() => vi.fn())
+const walletUser = vi.hoisted(() => ({ id: 17, username: 'demo-user', balance: 0, bonus_balance: 30 }))
 const refreshUser = vi.hoisted(() => vi.fn())
 const fetchActiveSubscriptions = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const showError = vi.hoisted(() => vi.fn())
+const showSuccess = vi.hoisted(() => vi.fn())
 const showInfo = vi.hoisted(() => vi.fn())
 const showWarning = vi.hoisted(() => vi.fn())
 const getCheckoutInfo = vi.hoisted(() => vi.fn())
@@ -52,10 +55,7 @@ vi.mock('vue-i18n', async () => {
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
-    user: {
-      username: 'demo-user',
-      balance: 0,
-    },
+    user: walletUser,
     refreshUser,
   }),
 }))
@@ -76,6 +76,7 @@ vi.mock('@/stores/subscriptions', () => ({
 vi.mock('@/stores', () => ({
   useAppStore: () => ({
     showError,
+    showSuccess,
     showInfo,
     showWarning,
   }),
@@ -85,6 +86,7 @@ vi.mock('@/api/payment', () => ({
   paymentAPI: {
     getCheckoutInfo,
     getSubscriptionResetQuote,
+    paySubscriptionWithWallet,
   },
 }))
 
@@ -535,6 +537,49 @@ describe('PaymentView paid subscription reset', () => {
     const wrapper = await mountSubscriptionConfirm({}, 'failure')
     expect(wrapper.get('[role="alert"]').text()).toContain('Reset unavailable')
     expect(wrapper.findComponent(SubscriptionPlanCard).exists()).toBe(false)
+    expect(createOrder).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
+describe('PaymentView subscription balance payments', () => {
+  beforeEach(() => {
+    walletUser.balance = 0
+    paySubscriptionWithWallet.mockReset()
+    showSuccess.mockClear()
+    window.sessionStorage.clear()
+  })
+
+  it('uses main balance for the shortfall and sends the user to recharge', async () => {
+    walletUser.balance = 2.25
+    const wrapper = await mountSubscriptionConfirm({ plan: { balance_price: 5.25 } })
+    await wrapper.get('button[aria-pressed="false"]').trigger('click')
+    const wallet = wrapper.get('[data-testid="subscription-wallet-payment"]')
+    expect(wallet.text()).toContain(formatPaymentAmount(5.25, 'USD'))
+    expect(wallet.text()).toContain('payment.wallet.insufficient')
+    expect(wrapper.findAll('button').find(button => button.text() === 'payment.methods.wallet ' + formatPaymentAmount(5.25, 'USD'))?.attributes('disabled')).toBeDefined()
+    await wallet.get('button').trigger('click')
+    expect(wrapper.findComponent(AmountInput).exists()).toBe(true)
+    expect(paySubscriptionWithWallet).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('uses the same request key after an ambiguous failure', async () => {
+    walletUser.balance = 10.5
+    paySubscriptionWithWallet.mockRejectedValueOnce(new Error('Network error')).mockResolvedValueOnce({ data: { id: 1 } })
+    const wrapper = await mountSubscriptionConfirm({ plan: { balance_price: 5.25 } })
+    await wrapper.get('button[aria-pressed="false"]').trigger('click')
+    const pay = wrapper.findAll('button').find(button => button.text() === 'payment.methods.wallet ' + formatPaymentAmount(5.25, 'USD'))
+    expect(pay).toBeDefined()
+    await pay!.trigger('click')
+    await flushPromises()
+    await pay!.trigger('click')
+    await flushPromises()
+    expect(paySubscriptionWithWallet).toHaveBeenCalledTimes(2)
+    expect(paySubscriptionWithWallet.mock.calls[0]).toEqual([7, 5.25, expect.any(String)])
+    expect(paySubscriptionWithWallet.mock.calls[1]).toEqual(paySubscriptionWithWallet.mock.calls[0])
+    expect(showSuccess).toHaveBeenCalledWith('payment.wallet.success')
+    expect(refreshUser).toHaveBeenCalled()
     expect(createOrder).not.toHaveBeenCalled()
     wrapper.unmount()
   })

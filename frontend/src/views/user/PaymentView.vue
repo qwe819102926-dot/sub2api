@@ -130,10 +130,10 @@
                 </div>
                 <!-- Price -->
                 <div class="flex items-baseline gap-2">
-                  <span v-if="selectedPlan.original_price" class="text-sm text-gray-400 line-through dark:text-gray-500">
+                  <span v-if="!payingWithWallet && selectedPlan.original_price" class="text-sm text-gray-400 line-through dark:text-gray-500">
                     {{ formatSelectedSubscriptionPaymentAmount(selectedPlan.original_price) }}
                   </span>
-                  <span :class="['text-3xl font-bold', planTextClass]">{{ formatSelectedSubscriptionPaymentAmount(selectedPlan.price) }}</span>
+                  <span :class="['text-3xl font-bold', planTextClass]">{{ payingWithWallet ? formatPaymentAmount(walletPrice, 'USD') : formatSelectedSubscriptionPaymentAmount(selectedPlan.price) }}</span>
                   <span class="text-sm text-gray-500 dark:text-gray-400">/ {{ planValiditySuffix }}</span>
                 </div>
                 <!-- Description -->
@@ -172,14 +172,32 @@
                   </div>
                 </div>
               </div>
-              <div v-if="enabledMethods.length >= 1" class="card p-6">
+              <div v-if="walletPrice > 0 && enabledMethods.length" class="flex flex-wrap gap-2" role="group" :aria-label="t('payment.paymentMethod')">
+                <button type="button" :class="['btn', !payingWithWallet ? 'btn-primary' : 'btn-secondary']" :aria-pressed="!payingWithWallet" :disabled="submitting" @click="walletSelected = false">{{ t('payment.wallet.online') }}</button>
+                <button type="button" :class="['btn', payingWithWallet ? 'btn-primary' : 'btn-secondary']" :aria-pressed="payingWithWallet" :disabled="submitting" @click="walletSelected = true">{{ t('payment.methods.wallet') }}</button>
+              </div>
+              <div v-if="payingWithWallet" class="card space-y-2 p-5 text-sm" data-testid="subscription-wallet-payment">
+                <div class="flex justify-between gap-3">
+                  <span>{{ t('payment.wallet.mainBalance') }}</span>
+                  <span class="font-medium">{{ formatPaymentAmount(mainBalance, 'USD') }}</span>
+                </div>
+                <div class="flex justify-between gap-3">
+                  <span>{{ t('payment.wallet.debit') }}</span>
+                  <span class="font-medium">{{ formatPaymentAmount(walletPrice, 'USD') }}</span>
+                </div>
+                <div v-if="walletShortfall > 0" class="flex flex-wrap items-center gap-x-3 text-amber-700 dark:text-amber-300" role="status">
+                  <span>{{ t('payment.wallet.insufficient', { amount: formatPaymentAmount(walletShortfall, 'USD') }) }}</span>
+                  <button v-if="!checkout.balance_disabled" type="button" class="font-medium underline" :disabled="submitting" @click="goToWalletRecharge">{{ t('payment.wallet.recharge') }}</button>
+                </div>
+              </div>
+              <div v-else-if="enabledMethods.length >= 1" class="card p-6">
                 <PaymentMethodSelector
                   :methods="subMethodOptions"
                   :selected="selectedMethod"
                   @select="selectedMethod = $event"
                 />
               </div>
-              <div v-if="feeRate > 0 && selectedPlan.price > 0" class="card p-6">
+              <div v-if="!payingWithWallet && feeRate > 0 && selectedPlan.price > 0" class="card p-6">
                 <div class="space-y-2 text-sm">
                   <div class="flex justify-between">
                     <span class="text-gray-500 dark:text-gray-400">{{ t('payment.amountLabel') }}</span>
@@ -200,9 +218,10 @@
                   <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
                   {{ t('common.processing') }}
                 </span>
+                <span v-else-if="payingWithWallet">{{ t('payment.methods.wallet') }} {{ formatPaymentAmount(walletPrice, 'USD') }}</span>
                 <span v-else>{{ t(resetQuote ? 'userSubscriptions.resetPay' : 'payment.createOrder') }} {{ formatSelectedPaymentAmount(subTotalAmount) }}</span>
               </button>
-              <button class="btn btn-secondary w-full" @click="resetRequested ? router.push('/subscriptions') : selectedPlan = null">{{ t('common.cancel') }}</button>
+              <button class="btn btn-secondary w-full" :disabled="submitting" @click="resetRequested ? router.push('/subscriptions') : selectedPlan = null">{{ t('common.cancel') }}</button>
             </template>
             <!-- Plan list -->
             <div v-else-if="resetPlanChoices.length" class="card space-y-4 p-6" data-testid="subscription-reset-plan-selection">
@@ -343,7 +362,7 @@ import { useSubscriptionStore } from '@/stores/subscriptions'
 import { useAppStore } from '@/stores'
 import { paymentAPI } from '@/api/payment'
 import type { SubscriptionResetQuote } from '@/api/payment'
-import { extractApiErrorMessage, extractI18nErrorMessage } from '@/utils/apiError'
+import { extractApiErrorCode, extractApiErrorMessage, extractApiErrorMetadata, extractI18nErrorMessage } from '@/utils/apiError'
 import { isMobileDevice } from '@/utils/device'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel, type PeakRateFields } from '@/utils/peak-rate'
 import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderType } from '@/types/payment'
@@ -408,6 +427,9 @@ const activeTab = ref<'recharge' | 'subscription'>('recharge')
 const amount = ref<number | null>(null)
 const selectedMethod = ref('')
 const selectedPlan = ref<SubscriptionPlan | null>(null)
+const walletSelected = ref(false)
+const walletServerShortfall = ref(0)
+const walletRequestId = ref('')
 const resetRequested = computed(() => route.query.reset_subscription !== undefined)
 const resetQuote = ref<SubscriptionResetQuote | null>(null)
 const resetPlanChoices = computed(() => checkout.value.plans.filter(plan => resetQuote.value?.plan_ids?.includes(plan.id) && plan.group_id === resetQuote.value.group_id))
@@ -806,7 +828,26 @@ const subMethodOptions = computed<PaymentMethodOption[]>(() => {
   })
 })
 
-const canSubmitSubscription = computed(() =>
+const walletPrice = computed(() => resetRequested.value || resetQuote.value ? 0 : selectedPlan.value?.balance_price ?? 0)
+const payingWithWallet = computed(() => walletPrice.value > 0 && (walletSelected.value || enabledMethods.value.length === 0))
+const mainBalance = computed(() => user.value?.balance ?? 0)
+const walletStorageKey = computed(() => `subscription-wallet:${user.value?.id}:${selectedPlan.value?.id}:${walletPrice.value}`)
+const walletShortfall = computed(() => {
+  const shortfall = Number((walletPrice.value - mainBalance.value).toFixed(8))
+  const localShortfall = shortfall > 0 ? Math.ceil(Math.round(shortfall * 1e8) / 1e6) / 100 : 0
+  return Math.max(localShortfall, walletServerShortfall.value)
+})
+
+watch(() => selectedPlan.value?.id, () => {
+  walletSelected.value = false
+  walletServerShortfall.value = 0
+})
+watch(walletStorageKey, (key) => {
+  try { walletRequestId.value = sessionStorage.getItem(key) ?? '' } catch { walletRequestId.value = '' }
+}, { flush: 'sync' })
+watch(mainBalance, () => { walletServerShortfall.value = 0 })
+
+const canSubmitSubscription = computed(() => payingWithWallet.value ? walletShortfall.value === 0 || walletRequestId.value !== '' :
   selectedPlan.value !== null
     && (!resetRequested.value || resetQuote.value !== null)
     && amountFitsMethod(subTotalAmount.value, selectedMethod.value)
@@ -955,9 +996,55 @@ async function handleSubmitRecharge() {
 }
 
 async function confirmSubscribe() {
-  if (!selectedPlan.value || submitting.value) return
+  if (!selectedPlan.value || submitting.value || !canSubmitSubscription.value) return
   if (resetRequested.value && !resetQuote.value) return
+  if (payingWithWallet.value) {
+    await submitWalletSubscription(selectedPlan.value, walletPrice.value)
+    return
+  }
   await createOrder(selectedPlan.value.price, 'subscription', selectedPlan.value.id)
+}
+
+function goToWalletRecharge() {
+  selectedPlan.value = null
+  errorMessage.value = ''
+  activeTab.value = 'recharge'
+}
+
+async function submitWalletSubscription(plan: SubscriptionPlan, price: number) {
+  submitting.value = true
+  errorMessage.value = ''
+  const storageKey = walletStorageKey.value
+  const clearRequest = () => {
+    walletRequestId.value = ''
+    try { sessionStorage.removeItem(storageKey) } catch { /* Storage can be unavailable. */ }
+  }
+  try {
+    walletRequestId.value ||= globalThis.crypto.randomUUID()
+    try { sessionStorage.setItem(storageKey, walletRequestId.value) } catch { /* The in-memory key still covers retries on this page. */ }
+    await paymentAPI.paySubscriptionWithWallet(plan.id, price, walletRequestId.value)
+    clearRequest()
+    selectedPlan.value = null
+    appStore.showSuccess(t('payment.wallet.success'))
+    await Promise.allSettled([authStore.refreshUser(), subscriptionStore.fetchActiveSubscriptions(true)])
+  } catch (err) {
+    const reason = extractApiErrorCode(err)
+    if (reason === 'WALLET_INSUFFICIENT_BALANCE') {
+      clearRequest()
+      walletServerShortfall.value = Number(extractApiErrorMetadata(err)?.shortfall) || 0.01
+      await authStore.refreshUser().catch(() => {})
+    } else if (reason === 'WALLET_PRICE_CHANGED') {
+      clearRequest()
+      const refreshed = await paymentAPI.getCheckoutInfo().catch(() => null)
+      if (refreshed) {
+        checkout.value = refreshed.data
+        selectedPlan.value = refreshed.data.plans.find(item => item.id === plan.id) ?? null
+      }
+    }
+    errorMessage.value = extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))
+  } finally {
+    submitting.value = false
+  }
 }
 
 async function createOrder(orderAmount: number, orderType: OrderType, planId?: number, options: CreateOrderOptions = {}) {

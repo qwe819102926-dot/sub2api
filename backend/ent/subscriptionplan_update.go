@@ -98,6 +98,27 @@ func (_u *SubscriptionPlanUpdate) AddPrice(v float64) *SubscriptionPlanUpdate {
 	return _u
 }
 
+// SetBalancePrice sets the "balance_price" field.
+func (_u *SubscriptionPlanUpdate) SetBalancePrice(v float64) *SubscriptionPlanUpdate {
+	_u.mutation.ResetBalancePrice()
+	_u.mutation.SetBalancePrice(v)
+	return _u
+}
+
+// SetNillableBalancePrice sets the "balance_price" field if the given value is not nil.
+func (_u *SubscriptionPlanUpdate) SetNillableBalancePrice(v *float64) *SubscriptionPlanUpdate {
+	if v != nil {
+		_u.SetBalancePrice(*v)
+	}
+	return _u
+}
+
+// AddBalancePrice adds value to the "balance_price" field.
+func (_u *SubscriptionPlanUpdate) AddBalancePrice(v float64) *SubscriptionPlanUpdate {
+	_u.mutation.AddBalancePrice(v)
+	return _u
+}
+
 // SetOriginalPrice sets the "original_price" field.
 func (_u *SubscriptionPlanUpdate) SetOriginalPrice(v float64) *SubscriptionPlanUpdate {
 	_u.mutation.ResetOriginalPrice()
@@ -339,6 +360,12 @@ func (_u *SubscriptionPlanUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.AddedPrice(); ok {
 		_spec.AddField(subscriptionplan.FieldPrice, field.TypeFloat64, value)
 	}
+	if value, ok := _u.mutation.BalancePrice(); ok {
+		_spec.SetField(subscriptionplan.FieldBalancePrice, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedBalancePrice(); ok {
+		_spec.AddField(subscriptionplan.FieldBalancePrice, field.TypeFloat64, value)
+	}
 	if value, ok := _u.mutation.OriginalPrice(); ok {
 		_spec.SetField(subscriptionplan.FieldOriginalPrice, field.TypeFloat64, value)
 	}
@@ -465,6 +492,27 @@ func (_u *SubscriptionPlanUpdateOne) SetNillablePrice(v *float64) *SubscriptionP
 // AddPrice adds value to the "price" field.
 func (_u *SubscriptionPlanUpdateOne) AddPrice(v float64) *SubscriptionPlanUpdateOne {
 	_u.mutation.AddPrice(v)
+	return _u
+}
+
+// SetBalancePrice sets the "balance_price" field.
+func (_u *SubscriptionPlanUpdateOne) SetBalancePrice(v float64) *SubscriptionPlanUpdateOne {
+	_u.mutation.ResetBalancePrice()
+	_u.mutation.SetBalancePrice(v)
+	return _u
+}
+
+// SetNillableBalancePrice sets the "balance_price" field if the given value is not nil.
+func (_u *SubscriptionPlanUpdateOne) SetNillableBalancePrice(v *float64) *SubscriptionPlanUpdateOne {
+	if v != nil {
+		_u.SetBalancePrice(*v)
+	}
+	return _u
+}
+
+// AddBalancePrice adds value to the "balance_price" field.
+func (_u *SubscriptionPlanUpdateOne) AddBalancePrice(v float64) *SubscriptionPlanUpdateOne {
+	_u.mutation.AddBalancePrice(v)
 	return _u
 }
 
@@ -738,6 +786,12 @@ func (_u *SubscriptionPlanUpdateOne) sqlSave(ctx context.Context) (_node *Subscr
 	}
 	if value, ok := _u.mutation.AddedPrice(); ok {
 		_spec.AddField(subscriptionplan.FieldPrice, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.BalancePrice(); ok {
+		_spec.SetField(subscriptionplan.FieldBalancePrice, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedBalancePrice(); ok {
+		_spec.AddField(subscriptionplan.FieldBalancePrice, field.TypeFloat64, value)
 	}
 	if value, ok := _u.mutation.OriginalPrice(); ok {
 		_spec.SetField(subscriptionplan.FieldOriginalPrice, field.TypeFloat64, value)

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -10,6 +11,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/subscriptionplan"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/shopspring/decimal"
 )
 
 // normalizePlanCurrency validates and normalizes the display-only currency label.
@@ -23,6 +25,16 @@ func normalizePlanCurrency(raw string) (string, error) {
 		return "", infraerrors.BadRequest("PLAN_CURRENCY_INVALID", "currency must be a 3-letter ISO currency code")
 	}
 	return currency, nil
+}
+
+func validatePlanBalancePrice(price float64) error {
+	if !math.IsNaN(price) && !math.IsInf(price, 0) && price >= 0 && price < 1e12 {
+		amount := decimal.NewFromFloat(price)
+		if amount.Equal(amount.Round(2)) {
+			return nil
+		}
+	}
+	return infraerrors.BadRequest("PLAN_BALANCE_PRICE_INVALID", "balance price must be nonnegative, less than 1 trillion, and have at most two decimal places")
 }
 
 // validatePlanRequired checks that all required fields for a plan are provided.
@@ -50,6 +62,11 @@ func validatePlanRequired(name string, groupID int64, price float64, validityDay
 
 // validatePlanPatch validates only the non-nil fields in a patch update.
 func validatePlanPatch(req UpdatePlanRequest) error {
+	if req.BalancePrice != nil {
+		if err := validatePlanBalancePrice(*req.BalancePrice); err != nil {
+			return err
+		}
+	}
 	if req.Name != nil && strings.TrimSpace(*req.Name) == "" {
 		return infraerrors.BadRequest("PLAN_NAME_REQUIRED", "plan name is required")
 	}
@@ -142,13 +159,16 @@ func (s *PaymentConfigService) CreatePlan(ctx context.Context, req CreatePlanReq
 	if err := validatePlanRequired(req.Name, req.GroupID, req.Price, req.ValidityDays, req.ValidityUnit, req.OriginalPrice); err != nil {
 		return nil, err
 	}
+	if err := validatePlanBalancePrice(req.BalancePrice); err != nil {
+		return nil, err
+	}
 	currency, err := normalizePlanCurrency(req.Currency)
 	if err != nil {
 		return nil, err
 	}
 	b := s.entClient.SubscriptionPlan.Create().
 		SetGroupID(req.GroupID).SetName(req.Name).SetDescription(req.Description).
-		SetPrice(req.Price).SetCurrency(currency).SetValidityDays(req.ValidityDays).SetValidityUnit(req.ValidityUnit).
+		SetPrice(req.Price).SetBalancePrice(req.BalancePrice).SetCurrency(currency).SetValidityDays(req.ValidityDays).SetValidityUnit(req.ValidityUnit).
 		SetFeatures(req.Features).SetProductName(req.ProductName).
 		SetForSale(req.ForSale).SetSortOrder(req.SortOrder)
 	if req.OriginalPrice != nil {
@@ -176,6 +196,9 @@ func (s *PaymentConfigService) UpdatePlan(ctx context.Context, id int64, req Upd
 	}
 	if req.Price != nil {
 		u.SetPrice(*req.Price)
+	}
+	if req.BalancePrice != nil {
+		u.SetBalancePrice(*req.BalancePrice)
 	}
 	if req.OriginalPrice != nil {
 		u.SetOriginalPrice(*req.OriginalPrice)

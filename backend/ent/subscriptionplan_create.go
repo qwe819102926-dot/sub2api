@@ -54,6 +54,20 @@ func (_c *SubscriptionPlanCreate) SetPrice(v float64) *SubscriptionPlanCreate {
 	return _c
 }
 
+// SetBalancePrice sets the "balance_price" field.
+func (_c *SubscriptionPlanCreate) SetBalancePrice(v float64) *SubscriptionPlanCreate {
+	_c.mutation.SetBalancePrice(v)
+	return _c
+}
+
+// SetNillableBalancePrice sets the "balance_price" field if the given value is not nil.
+func (_c *SubscriptionPlanCreate) SetNillableBalancePrice(v *float64) *SubscriptionPlanCreate {
+	if v != nil {
+		_c.SetBalancePrice(*v)
+	}
+	return _c
+}
+
 // SetOriginalPrice sets the "original_price" field.
 func (_c *SubscriptionPlanCreate) SetOriginalPrice(v float64) *SubscriptionPlanCreate {
 	_c.mutation.SetOriginalPrice(v)
@@ -233,6 +247,10 @@ func (_c *SubscriptionPlanCreate) defaults() {
 		v := subscriptionplan.DefaultDescription
 		_c.mutation.SetDescription(v)
 	}
+	if _, ok := _c.mutation.BalancePrice(); !ok {
+		v := subscriptionplan.DefaultBalancePrice
+		_c.mutation.SetBalancePrice(v)
+	}
 	if _, ok := _c.mutation.Currency(); !ok {
 		v := subscriptionplan.DefaultCurrency
 		_c.mutation.SetCurrency(v)
@@ -289,6 +307,9 @@ func (_c *SubscriptionPlanCreate) check() error {
 	}
 	if _, ok := _c.mutation.Price(); !ok {
 		return &ValidationError{Name: "price", err: errors.New(`ent: missing required field "SubscriptionPlan.price"`)}
+	}
+	if _, ok := _c.mutation.BalancePrice(); !ok {
+		return &ValidationError{Name: "balance_price", err: errors.New(`ent: missing required field "SubscriptionPlan.balance_price"`)}
 	}
 	if _, ok := _c.mutation.Currency(); !ok {
 		return &ValidationError{Name: "currency", err: errors.New(`ent: missing required field "SubscriptionPlan.currency"`)}
@@ -374,6 +395,10 @@ func (_c *SubscriptionPlanCreate) createSpec() (*SubscriptionPlan, *sqlgraph.Cre
 	if value, ok := _c.mutation.Price(); ok {
 		_spec.SetField(subscriptionplan.FieldPrice, field.TypeFloat64, value)
 		_node.Price = value
+	}
+	if value, ok := _c.mutation.BalancePrice(); ok {
+		_spec.SetField(subscriptionplan.FieldBalancePrice, field.TypeFloat64, value)
+		_node.BalancePrice = value
 	}
 	if value, ok := _c.mutation.OriginalPrice(); ok {
 		_spec.SetField(subscriptionplan.FieldOriginalPrice, field.TypeFloat64, value)
@@ -524,6 +549,24 @@ func (u *SubscriptionPlanUpsert) UpdatePrice() *SubscriptionPlanUpsert {
 // AddPrice adds v to the "price" field.
 func (u *SubscriptionPlanUpsert) AddPrice(v float64) *SubscriptionPlanUpsert {
 	u.Add(subscriptionplan.FieldPrice, v)
+	return u
+}
+
+// SetBalancePrice sets the "balance_price" field.
+func (u *SubscriptionPlanUpsert) SetBalancePrice(v float64) *SubscriptionPlanUpsert {
+	u.Set(subscriptionplan.FieldBalancePrice, v)
+	return u
+}
+
+// UpdateBalancePrice sets the "balance_price" field to the value that was provided on create.
+func (u *SubscriptionPlanUpsert) UpdateBalancePrice() *SubscriptionPlanUpsert {
+	u.SetExcluded(subscriptionplan.FieldBalancePrice)
+	return u
+}
+
+// AddBalancePrice adds v to the "balance_price" field.
+func (u *SubscriptionPlanUpsert) AddBalancePrice(v float64) *SubscriptionPlanUpsert {
+	u.Add(subscriptionplan.FieldBalancePrice, v)
 	return u
 }
 
@@ -771,6 +814,27 @@ func (u *SubscriptionPlanUpsertOne) AddPrice(v float64) *SubscriptionPlanUpsertO
 func (u *SubscriptionPlanUpsertOne) UpdatePrice() *SubscriptionPlanUpsertOne {
 	return u.Update(func(s *SubscriptionPlanUpsert) {
 		s.UpdatePrice()
+	})
+}
+
+// SetBalancePrice sets the "balance_price" field.
+func (u *SubscriptionPlanUpsertOne) SetBalancePrice(v float64) *SubscriptionPlanUpsertOne {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.SetBalancePrice(v)
+	})
+}
+
+// AddBalancePrice adds v to the "balance_price" field.
+func (u *SubscriptionPlanUpsertOne) AddBalancePrice(v float64) *SubscriptionPlanUpsertOne {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.AddBalancePrice(v)
+	})
+}
+
+// UpdateBalancePrice sets the "balance_price" field to the value that was provided on create.
+func (u *SubscriptionPlanUpsertOne) UpdateBalancePrice() *SubscriptionPlanUpsertOne {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.UpdateBalancePrice()
 	})
 }
 
@@ -1206,6 +1270,27 @@ func (u *SubscriptionPlanUpsertBulk) AddPrice(v float64) *SubscriptionPlanUpsert
 func (u *SubscriptionPlanUpsertBulk) UpdatePrice() *SubscriptionPlanUpsertBulk {
 	return u.Update(func(s *SubscriptionPlanUpsert) {
 		s.UpdatePrice()
+	})
+}
+
+// SetBalancePrice sets the "balance_price" field.
+func (u *SubscriptionPlanUpsertBulk) SetBalancePrice(v float64) *SubscriptionPlanUpsertBulk {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.SetBalancePrice(v)
+	})
+}
+
+// AddBalancePrice adds v to the "balance_price" field.
+func (u *SubscriptionPlanUpsertBulk) AddBalancePrice(v float64) *SubscriptionPlanUpsertBulk {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.AddBalancePrice(v)
+	})
+}
+
+// UpdateBalancePrice sets the "balance_price" field to the value that was provided on create.
+func (u *SubscriptionPlanUpsertBulk) UpdateBalancePrice() *SubscriptionPlanUpsertBulk {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.UpdateBalancePrice()
 	})
 }
 

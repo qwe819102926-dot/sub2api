@@ -215,6 +215,7 @@ type CreatePlanRequest struct {
 	Name          string   `json:"name"`
 	Description   string   `json:"description"`
 	Price         float64  `json:"price"`
+	BalancePrice  float64  `json:"balance_price"`
 	OriginalPrice *float64 `json:"original_price"`
 	Currency      string   `json:"currency"`
 	ValidityDays  int      `json:"validity_days"`
@@ -230,6 +231,7 @@ type UpdatePlanRequest struct {
 	Name          *string  `json:"name"`
 	Description   *string  `json:"description"`
 	Price         *float64 `json:"price"`
+	BalancePrice  *float64 `json:"balance_price"`
 	OriginalPrice *float64 `json:"original_price"`
 	Currency      *string  `json:"currency"`
 	ValidityDays  *int     `json:"validity_days"`

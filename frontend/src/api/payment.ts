@@ -85,6 +85,13 @@ export const paymentAPI = {
     return apiClient.post<CreateOrderResult>('/payment/orders', data)
   },
 
+  paySubscriptionWithWallet(planId: number, expectedPrice: number, requestId: string) {
+    return apiClient.post<PaymentOrder>('/payment/subscriptions/wallet-payment', {
+      plan_id: planId,
+      expected_price: expectedPrice,
+    }, { headers: { 'Idempotency-Key': requestId } })
+  },
+
   /** Get current user's orders */
   getMyOrders(params?: { page?: number; page_size?: number; status?: string }) {
     return apiClient.get<BasePaginationResponse<PaymentOrder>>('/payment/orders/my', { params })
