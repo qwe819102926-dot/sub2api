@@ -3702,10 +3702,13 @@ const tempUnschedPresets = computed(() => [
 ])
 
 // Computed: default base URL based on platform
+import { MUSE_BASE_URL } from '@/constants/platforms'
+
 const defaultBaseUrl = computed(() => {
   if (props.account?.platform === 'openai') return 'https://api.openai.com'
   if (props.account?.platform === 'gemini') return 'https://generativelanguage.googleapis.com'
   if (props.account?.platform === 'grok') return 'https://api.x.ai/v1'
+  if (props.account?.platform === 'muse') return MUSE_BASE_URL
   // CN 供应商：按当前模式/协议回落到官方预设（清空输入框提交时使用），
   // 不能落到 anthropic 默认值（会被当 CC base 拼出错误端点）。
   if (
@@ -4132,17 +4135,13 @@ const syncFormFromAccount = (newAccount: Account | null) => {
       }
     }
     const platformDefaultUrl =
-      newAccount.platform === 'openai'
-        ? 'https://api.openai.com'
-        : newAccount.platform === 'gemini'
-          ? 'https://generativelanguage.googleapis.com'
-          : newAccount.platform === 'grok'
-            ? 'https://api.x.ai/v1'
-            : newAccount.platform === 'kimi' ||
-                newAccount.platform === 'zhipu' ||
-                newAccount.platform === 'deepseek'
-              ? defaultCNBaseUrl(newAccount.platform, editAccountMode.value, editApiProtocol.value)
-              : 'https://api.anthropic.com'
+      newAccount.platform === 'muse' ? MUSE_BASE_URL :
+      newAccount.platform === 'openai' ? 'https://api.openai.com' :
+      newAccount.platform === 'gemini' ? 'https://generativelanguage.googleapis.com' :
+      newAccount.platform === 'grok' ? 'https://api.x.ai/v1' :
+      newAccount.platform === 'kimi' || newAccount.platform === 'zhipu' || newAccount.platform === 'deepseek'
+        ? defaultCNBaseUrl(newAccount.platform, editAccountMode.value, editApiProtocol.value)
+        : 'https://api.anthropic.com'
     editBaseUrl.value = isCNApiKeyAccount.value && editApiProtocol.value === 'adaptive'
       ? editAdaptiveBaseUrls.value.chat_completions
       : (credentials.base_url as string) || platformDefaultUrl

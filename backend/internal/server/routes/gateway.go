@@ -80,6 +80,10 @@ func RegisterGatewayRoutes(
 		dispatchCodexModelsGateway(c, h.OpenAIGateway.CodexModels, h.Gateway.CodexModels)
 	}
 	modelsHandler := func(c *gin.Context) {
+		if getGroupPlatform(c) == service.PlatformMuse {
+			h.OpenAIGateway.MuseVideoModels(c)
+			return
+		}
 		if c.Query("client_version") != "" {
 			codexModelsHandler(c)
 			return
@@ -107,6 +111,10 @@ func RegisterGatewayRoutes(
 		}
 	}
 	videoGenerationHandler := func(c *gin.Context) {
+		if getGroupPlatform(c) == service.PlatformMuse {
+			h.OpenAIGateway.MuseVideoCreate(c)
+			return
+		}
 		// Video status/content lookups below already allow Composite groups; keep
 		// task creation aligned so composite keys that route to Grok accounts can
 		// submit video generation jobs.
@@ -123,6 +131,10 @@ func RegisterGatewayRoutes(
 		})
 	}
 	videoStatusHandler := func(c *gin.Context) {
+		if getGroupPlatform(c) == service.PlatformMuse && !isVideoMutationLookup(c) {
+			h.OpenAIGateway.MuseVideoStatus(c)
+			return
+		}
 		// Video status requests do not carry a model, so composite groups cannot
 		// be resolved by compositeTargetPlatformMiddleware. Route them through
 		// the Grok handler and let scheduler/account selection enforce capacity.
@@ -139,6 +151,10 @@ func RegisterGatewayRoutes(
 		})
 	}
 	videoContentHandler := func(c *gin.Context) {
+		if getGroupPlatform(c) == service.PlatformMuse && !isVideoMutationLookup(c) {
+			h.OpenAIGateway.MuseVideoContent(c)
+			return
+		}
 		// Video content requests do not carry a model, so composite groups cannot
 		// be resolved by compositeTargetPlatformMiddleware. Route them through
 		// the Grok handler just like video status lookups.
@@ -545,6 +561,11 @@ func dispatchCodexModelsGateway(c *gin.Context, openAIHandler, generatedHandler 
 }
 
 // getGroupPlatform extracts the group platform from the API Key stored in context.
+func isVideoMutationLookup(c *gin.Context) bool {
+	path := strings.TrimPrefix(c.FullPath(), "/v1")
+	return strings.HasPrefix(path, "/videos/edits/") || strings.HasPrefix(path, "/videos/extensions/")
+}
+
 func getGroupPlatform(c *gin.Context) string {
 	apiKey, ok := middleware.GetAPIKeyFromContext(c)
 	if !ok || apiKey.Group == nil {

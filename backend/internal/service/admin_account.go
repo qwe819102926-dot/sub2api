@@ -420,6 +420,9 @@ func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]an
 		Status:      StatusActive,
 		Schedulable: true,
 	}
+	if err := validateMuseAccount(account); err != nil {
+		return nil, err
+	}
 	if input.ProbeEnabled != nil && *input.ProbeEnabled {
 		if !isUpstreamBillingProbeAccount(account) {
 			return nil, ErrUpstreamBillingProbeAccountInvalid
@@ -495,6 +498,9 @@ func (s *adminServiceImpl) CreateAccount(ctx context.Context, input *CreateAccou
 	}
 
 	// 检查混合渠道风险（除非用户已确认）
+	if err := s.validateMuseGroupBindings(ctx, input.Platform, groupIDs); err != nil {
+		return nil, err
+	}
 	if len(groupIDs) > 0 && !input.SkipMixedChannelCheck {
 		if err := s.checkMixedChannelRisk(ctx, 0, input.Platform, groupIDs); err != nil {
 			return nil, err
@@ -630,6 +636,9 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 		}
 		// Strip SSO/password residue that must never sit next to OAuth tokens.
 		account.Credentials = SanitizeStoredCredentials(account.Platform, account.Credentials)
+	}
+	if err := validateMuseAccount(account); err != nil {
+		return nil, err
 	}
 	// Extra 使用 map：需要区分“未提供(nil)”与“显式清空({})”。
 	// 关闭配额限制时前端会删除 quota_* 键并提交 extra:{}，此时也必须落库。
@@ -802,6 +811,9 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 	// 先验证分组是否存在（在任何写操作之前）
 	if input.GroupIDs != nil {
 		if err := s.validateGroupIDsExist(ctx, *input.GroupIDs); err != nil {
+			return nil, err
+		}
+		if err := s.validateMuseGroupBindings(ctx, account.Platform, *input.GroupIDs); err != nil {
 			return nil, err
 		}
 
@@ -1492,6 +1504,22 @@ func (s *adminServiceImpl) checkMixedChannelRisk(ctx context.Context, currentAcc
 		}
 	}
 
+	return nil
+}
+
+func (s *adminServiceImpl) validateMuseGroupBindings(ctx context.Context, platform string, groupIDs []int64) error {
+	if platform != PlatformMuse {
+		return nil
+	}
+	for _, id := range groupIDs {
+		group, err := s.groupRepo.GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if group.Platform != PlatformMuse {
+			return infraerrors.BadRequest("invalid_muse_group", "Muse accounts can only bind to Muse groups")
+		}
+	}
 	return nil
 }
 

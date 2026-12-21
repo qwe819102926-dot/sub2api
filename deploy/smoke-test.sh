@@ -4,7 +4,7 @@
 #
 # Build-free runtime smoke test: starts Postgres + Redis + the given Sub2API
 # image in Docker, waits for it to become healthy, then exercises the health,
-# setup, frontend and admin login/authenticated endpoints.
+# setup, frontend, authenticated endpoints and the Muse task lifecycle.
 #
 # Usage:
 #   deploy/smoke-test.sh [IMAGE] [HOST_PORT]
@@ -27,10 +27,14 @@ BASE="http://127.0.0.1:${HOST_PORT}"
 
 ADMIN_EMAIL="smoke@sub2api.test"
 ADMIN_PASSWORD="SmokeTest#2026pass"
+MUSE_FIXTURE="$(mktemp -d)"
+SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
 
 cleanup() {
-  docker rm -f "${PREFIX}-sub2api" "${PREFIX}-postgres" "${PREFIX}-redis" >/dev/null 2>&1 || true
+  docker rm -f "${PREFIX}-sub2api" "${PREFIX}-postgres" "${PREFIX}-redis" "${PREFIX}-muse" >/dev/null 2>&1 || true
   docker network rm "${NET}" >/dev/null 2>&1 || true
+  rm -f "${MUSE_FIXTURE}/cert.pem" "${MUSE_FIXTURE}/key.pem" "${MUSE_FIXTURE}/roots.pem"
+  rmdir "${MUSE_FIXTURE}"
 }
 trap cleanup EXIT INT TERM
 
@@ -41,6 +45,15 @@ say() { printf '\n==> %s\n' "$*"; }
 # ---------------------------------------------------------------------------
 say "Creating network ${NET}"
 docker network create "${NET}" >/dev/null
+
+say "Starting local Muse protocol fixture"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=${PREFIX}-muse" \
+  -addext "subjectAltName=DNS:${PREFIX}-muse" -keyout "${MUSE_FIXTURE}/key.pem" -out "${MUSE_FIXTURE}/cert.pem" >/dev/null 2>&1
+cat /etc/ssl/certs/ca-certificates.crt "${MUSE_FIXTURE}/cert.pem" > "${MUSE_FIXTURE}/roots.pem"
+chmod 644 "${MUSE_FIXTURE}/roots.pem"
+docker run -d --name "${PREFIX}-muse" --network "${NET}" \
+  -v "${MUSE_FIXTURE}:/fixture:ro" -v "${SCRIPT_DIR}/smoke-muse.py:/smoke-muse.py:ro" \
+  python:3.13-alpine python /smoke-muse.py serve >/dev/null
 
 say "Starting Postgres"
 docker run -d --name "${PREFIX}-postgres" --network "${NET}" \
@@ -103,6 +116,8 @@ docker run -d --name "${PREFIX}-sub2api" --network "${NET}" \
   -e ADMIN_EMAIL="${ADMIN_EMAIL}" \
   -e ADMIN_PASSWORD="${ADMIN_PASSWORD}" \
   -e JWT_SECRET="smoke-test-jwt-secret-not-for-production" \
+  -e SSL_CERT_FILE=/etc/ssl/muse-smoke.crt \
+  -v "${MUSE_FIXTURE}/roots.pem:/etc/ssl/muse-smoke.crt:ro" \
   -e TZ=UTC \
   "${IMAGE}" >/dev/null
 
@@ -159,5 +174,8 @@ say "Check 5/5: GET /api/v1/user/profile (authenticated)"
 profile="$(curl -fsS "${BASE}/api/v1/user/profile" -H "Authorization: Bearer ${token}")"
 echo "  ${profile}"
 echo "${profile}" | grep -q '"code":0' || fail "authenticated request failed: ${profile}"
+
+say "Check Muse video creation, download and settlement"
+python3 "${SCRIPT_DIR}/smoke-muse.py" smoke "${BASE}" "${token}" "https://${PREFIX}-muse:8443/v1" || fail "Muse lifecycle"
 
 say "ALL SMOKE CHECKS PASSED"

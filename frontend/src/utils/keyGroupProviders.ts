@@ -7,7 +7,7 @@ export const KEY_GROUP_PROVIDERS = [...PLATFORM_KEY_GROUP_PROVIDERS, 'video'] as
 export type KeyGroupProvider = (typeof KEY_GROUP_PROVIDERS)[number]
 
 // Classify by the configured upstream platform, never by a group's display name.
-const PROVIDER_BY_PLATFORM: Record<GroupPlatform, PlatformKeyGroupProvider> = {
+const PROVIDER_BY_PLATFORM: Record<Exclude<GroupPlatform, 'muse'>, PlatformKeyGroupProvider> = {
   anthropic: 'anthropic',
   openai: 'openai',
   kimi: 'domestic',
@@ -24,6 +24,7 @@ export function matchesKeyGroupProvider(
   group: Pick<Group, 'platform' | 'allow_image_generation'>,
   provider: KeyGroupProvider
 ): boolean {
+  if (group.platform === 'muse') return provider === 'video'
   if (provider === 'video') {
     // The Grok video creation route uses the group's media generation permission.
     return group.platform === 'grok' && group.allow_image_generation

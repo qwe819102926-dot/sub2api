@@ -124,7 +124,7 @@ export default {
     noGroup: '无分组',
     searchGroup: '搜索分组...',
     noGroupFound: '未找到匹配的分组',
-    groupCategories: { all: '全部', gpt: 'GPT', claude: 'Claude', deepseek: 'DeepSeek', minimax: 'MiniMax', grok: 'Grok', kimi: 'Kimi', zhipu: '智谱', gemini: 'Gemini', antigravity: 'Antigravity', composite: '综合' },
+    groupCategories: { all: '全部', gpt: 'GPT', claude: 'Claude', deepseek: 'DeepSeek', minimax: 'MiniMax', grok: 'Grok', kimi: 'Kimi', zhipu: '智谱', gemini: 'Gemini', antigravity: 'Antigravity', muse: 'Muse', composite: '综合' },
     created: '创建时间',
     copyToClipboard: '复制到剪贴板',
     copied: '已复制！',
@@ -179,6 +179,10 @@ export default {
     lastUsedIP: '最近使用 IP',
     useKey: '使用密钥',
     useKeyModal: {
+      muse: {
+        description: '使用 muse-video-2.0 创建视频任务，保存返回的 task_id，完成后下载 MP4。',
+        authHint: '创建、查询和下载都需要在 Authorization 请求头中传入 Bearer 和此 API 密钥。'
+      },
       title: '使用 API 密钥',
       description: '将以下环境变量添加到您的终端配置文件或直接在终端中运行。',
       copy: '复制',

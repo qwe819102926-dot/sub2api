@@ -51,6 +51,10 @@
     />
   </svg>
   <!-- Composite group icon -->
+  <svg v-else-if="platform === 'muse'" :class="sizeClass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="6" width="12" height="12" rx="2" />
+    <path d="m15 10 5-3v10l-5-3" />
+  </svg>
   <svg v-else-if="platform === 'composite'" :class="sizeClass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
     <circle cx="6" cy="12" r="3" />
     <circle cx="18" cy="6" r="3" />

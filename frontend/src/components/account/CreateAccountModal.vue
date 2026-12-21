@@ -215,6 +215,16 @@
             <PlatformIcon platform="minimax" size="sm" />
             MiniMax
           </button>
+          <button
+            type="button"
+            data-testid="account-platform-muse"
+            class="flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all"
+            :class="form.platform === 'muse' ? 'bg-white text-blue-600 shadow-sm dark:bg-dark-600 dark:text-blue-400' : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'"
+            @click="form.platform = 'muse'"
+          >
+            <PlatformIcon platform="muse" size="sm" />
+            Muse
+          </button>
         </div>
       </div>
 
@@ -1401,6 +1411,11 @@
             }}</span>
           </label>
         </div>
+      </div>
+
+      <div v-if="form.platform === 'muse'">
+        <label class="input-label">{{ t('admin.accounts.accountType') }}</label>
+        <p class="text-sm text-gray-700 dark:text-gray-300">API Key · {{ MUSE_VIDEO_MODEL }}</p>
       </div>
 
       <!-- API Key input (only for apikey type, excluding Antigravity which has its own fields) -->
@@ -4080,6 +4095,8 @@ interface OAuthFlowExposed {
   reset: () => void
 }
 
+import { MUSE_BASE_URL, MUSE_VIDEO_MODEL } from '@/constants/platforms'
+
 const { t } = useI18n()
 const authStore = useAuthStore()
 const browserTimeZone = getBrowserTimeZone()
@@ -4104,14 +4121,14 @@ const withUpstreamRequestIdHeader = <T extends Record<string, unknown> | undefin
 const baseUrlHint = computed(() => {
   if (form.platform === 'openai') return t('admin.accounts.openai.baseUrlHint')
   if (form.platform === 'gemini') return t('admin.accounts.gemini.baseUrlHint')
-  if (form.platform === 'grok') return ''
+  if (form.platform === 'grok' || form.platform === 'muse') return ''
   return t('admin.accounts.baseUrlHint')
 })
 
 const apiKeyHint = computed(() => {
   if (form.platform === 'openai') return t('admin.accounts.openai.apiKeyHint')
   if (form.platform === 'gemini') return t('admin.accounts.gemini.apiKeyHint')
-  if (form.platform === 'grok') return ''
+  if (form.platform === 'grok' || form.platform === 'muse') return ''
   return t('admin.accounts.apiKeyHint')
 })
 
@@ -4127,6 +4144,8 @@ const apiKeyBaseUrlPlaceholder = computed(() => {
       return 'https://generativelanguage.googleapis.com'
     case 'grok':
       return 'https://api.x.ai/v1'
+    case 'muse':
+      return MUSE_BASE_URL
     default:
       return 'https://api.anthropic.com'
   }
@@ -4140,6 +4159,8 @@ const apiKeyValuePlaceholder = computed(() => {
       return 'AQ.Ab...'
     case 'grok':
       return 'xai-...'
+    case 'muse':
+      return 'sk-...'
     case 'kimi':
       return 'sk-...'
     case 'zhipu':
@@ -4893,6 +4914,10 @@ watch(
     // Reset base URL based on platform
     if (isCNProviderPlatform(newPlatform)) {
       apiKeyBaseUrl.value = defaultCNBaseUrl(newPlatform, accountMode.value, apiProtocol.value)
+    } else if (newPlatform === 'muse') {
+      apiKeyBaseUrl.value = MUSE_BASE_URL
+      accountCategory.value = 'apikey'
+      form.group_ids = []
     } else {
       apiKeyBaseUrl.value =
         (newPlatform === 'openai')
@@ -5852,13 +5877,10 @@ const handleSubmit = async () => {
 
   // Determine default base URL based on platform
   const defaultBaseUrl =
-    form.platform === 'openai'
-      ? 'https://api.openai.com'
-      : form.platform === 'gemini'
-        ? 'https://generativelanguage.googleapis.com'
-        : form.platform === 'grok'
-          ? 'https://api.x.ai/v1'
-          : 'https://api.anthropic.com'
+    form.platform === 'muse' ? MUSE_BASE_URL :
+    form.platform === 'openai' ? 'https://api.openai.com' :
+    form.platform === 'gemini' ? 'https://generativelanguage.googleapis.com' :
+    form.platform === 'grok' ? 'https://api.x.ai/v1' : 'https://api.anthropic.com'
 
   // Build credentials with optional model mapping
   const credentials: Record<string, unknown> = {

@@ -1067,6 +1067,7 @@ export default {
         notConfigured: 'Not configured'
       },
       videoPricing: {
+        museModeHint: 'Muse supports 4–30 seconds and defaults to 6. Successful tasks are billed by clip duration and the effective multiplier.',
         title: 'Video Generation Pricing',
         description:
           'Configure Grok video generation prices in USD per second of output video. Leave empty to use the default per-second rates (grok-imagine-video: $0.05/s 480p, $0.07/s 720p; video-1.5: $0.08/s 480p, $0.14/s 720p, $0.25/s 1080p).',

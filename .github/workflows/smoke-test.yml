@@ -10,6 +10,7 @@ on:
       - 'frontend/**'
       - 'docs/legal/**'
       - 'deploy/smoke-test.sh'
+      - 'deploy/smoke-muse.py'
       - 'deploy/docker-entrypoint.sh'
       - '.github/workflows/publish-image.yml'
       - '.github/workflows/smoke-test.yml'

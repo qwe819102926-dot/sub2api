@@ -21,6 +21,17 @@
         </div>
       </div>
 
+      <div v-else-if="platform === 'muse'" class="space-y-3 text-sm text-gray-700 dark:text-gray-300">
+        <p>{{ t('keys.useKeyModal.muse.description') }}</p>
+        <p class="break-all font-mono">{{ museAPIBase }}</p>
+        <ul class="space-y-1 font-mono">
+          <li>POST /v1/videos</li>
+          <li>GET /v1/videos/{task_id}</li>
+          <li>GET /v1/videos/{task_id}/content</li>
+        </ul>
+        <p>{{ t('keys.useKeyModal.muse.authHint') }}</p>
+      </div>
+
       <!-- Platform-specific content -->
       <template v-else>
         <!-- Description -->
@@ -311,6 +322,7 @@ interface FileConfig {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+const museAPIBase = computed(() => props.baseUrl.replace(/\/+$/, '').replace(/\/v1$/, '') + '/v1')
 
 const { t } = useI18n()
 const { copyToClipboard: clipboardCopy } = useClipboard()
@@ -1280,6 +1292,7 @@ function generateRoutedCodexFiles(
     zhipu: 'Zhipu',
     deepseek: 'DeepSeek',
     minimax: 'MiniMax',
+    muse: 'Muse',
     composite: 'Composite'
   }
   const label = labels[platform]

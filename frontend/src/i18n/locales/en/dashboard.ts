@@ -124,7 +124,7 @@ export default {
     noGroup: 'No group',
     searchGroup: 'Search groups...',
     noGroupFound: 'No groups found',
-    groupCategories: { all: 'All', gpt: 'GPT', claude: 'Claude', deepseek: 'DeepSeek', minimax: 'MiniMax', grok: 'Grok', kimi: 'Kimi', zhipu: 'Zhipu', gemini: 'Gemini', antigravity: 'Antigravity', composite: 'Composite' },
+    groupCategories: { all: 'All', gpt: 'GPT', claude: 'Claude', deepseek: 'DeepSeek', minimax: 'MiniMax', grok: 'Grok', kimi: 'Kimi', zhipu: 'Zhipu', gemini: 'Gemini', antigravity: 'Antigravity', muse: 'Muse', composite: 'Composite' },
     created: 'Created',
     copyToClipboard: 'Copy to clipboard',
     copied: 'Copied!',
@@ -179,6 +179,10 @@ export default {
     lastUsedIP: 'Last Used IP',
     useKey: 'Use Key',
     useKeyModal: {
+      muse: {
+        description: 'Create a video with muse-video-2.0, save the returned task_id, and download the MP4 when the task completes.',
+        authHint: 'Use this API key as the Bearer token in the Authorization header for every request.'
+      },
       title: 'Use API Key',
       description:
         'Add the following environment variables to your terminal profile or run directly in terminal to configure API access.',

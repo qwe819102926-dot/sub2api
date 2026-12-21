@@ -320,6 +320,9 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 	if account.Platform == PlatformGrok {
 		return s.testGrokAccountConnection(c, account, modelID, prompt, mode, testOpts)
 	}
+	if account.Platform == PlatformMuse {
+		return s.testMuseVideoAccount(c, account)
+	}
 
 	if account.Platform == PlatformAntigravity {
 		return s.routeAntigravityTest(c, account, modelID, prompt)

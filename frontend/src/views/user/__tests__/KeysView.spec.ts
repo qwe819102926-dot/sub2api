@@ -645,23 +645,23 @@ describe('user KeysView column settings', () => {
 
     it('creates a video key using only an eligible video group', async () => {
       getAvailableGroups.mockResolvedValue([
-        availableGroups[6],
-        { ...availableGroups[1], name: 'Muse 视频', allow_image_generation: true },
+        ...availableGroups.map((group) => group.id === 2 ? { ...group, allow_image_generation: true } : group),
+        { id: 21, name: 'Muse 视频', platform: 'muse', rate_multiplier: 1, subscription_type: 'standard' },
         { ...availableGroups[6], id: 11, allow_image_generation: true },
       ])
       const wrapper = await openCreate()
       await wrapper.get('[data-tour="key-form-name"]').setValue('Video key')
       await groupSelect(wrapper).vm.$emit('update:modelValue', 2)
       await chooseProvider(wrapper, 'video')
-      expect(optionIds(wrapper)).toEqual([11])
+      expect(optionIds(wrapper)).toEqual([21, 11])
       expect(groupSelect(wrapper).props('modelValue')).toBeNull()
 
-      await groupSelect(wrapper).vm.$emit('update:modelValue', 11)
-      vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), group_id: 11 })
+      await groupSelect(wrapper).vm.$emit('update:modelValue', 21)
+      vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), group_id: 21 })
       await wrapper.get('#key-form').trigger('submit')
       await flushPromises()
       expect(keysAPI.create).toHaveBeenCalledOnce()
-      expect(vi.mocked(keysAPI.create).mock.calls[0].slice(0, 2)).toEqual(['Video key', 11])
+      expect(vi.mocked(keysAPI.create).mock.calls[0].slice(0, 2)).toEqual(['Video key', 21])
     })
 
     it('shows the empty state when no groups are available', async () => {
