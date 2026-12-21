@@ -171,6 +171,7 @@ export default {
     apiKeys: 'API Keys',
     batchImage: 'Batch Images',
     imageGeneration: 'Image Generation',
+    videoGeneration: 'Video Generation',
     usage: 'Usage',
     redeem: 'Redeem',
     affiliate: 'Affiliate Rebates',

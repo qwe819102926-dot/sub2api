@@ -11,6 +11,7 @@ import batchImage from './batchImage'
 import admin from './admin'
 import misc from './misc'
 import imageGeneration from './imageGeneration'
+import videoGeneration from './videoGeneration'
 
 export default {
   ...rechargeSubscription,
@@ -26,4 +27,5 @@ export default {
   admin,
   ...misc,
   ...imageGeneration,
+  ...videoGeneration,
 }

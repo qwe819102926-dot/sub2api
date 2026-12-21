@@ -171,6 +171,7 @@ export default {
     apiKeys: 'API 密钥',
     batchImage: '批量生图',
     imageGeneration: '生图',
+    videoGeneration: '视频生成',
     usage: '使用记录',
     redeem: '兑换',
     affiliate: '邀请返利',
