@@ -137,18 +137,20 @@ export default {
     nameLabel: '名称',
     namePlaceholder: '我的 API 密钥',
     groupLabel: '分组',
-    providerLabel: '厂商',
+    providerLabel: '分类',
     providers: {
       anthropic: 'Anthropic',
       openai: 'OpenAI',
       domestic: '国产模型',
-      other: '其他'
+      other: '其他',
+      video: '视频生成'
     },
     providerHints: {
       anthropic: '选择 Anthropic / Claude 的可用分组',
       openai: '选择 OpenAI / GPT 的可用分组',
       domestic: '包含 DeepSeek、Kimi、智谱 GLM',
-      other: '包含 Gemini、Grok、Antigravity 和混合分组'
+      other: '包含 Gemini、Grok、Antigravity 和混合分组',
+      video: '选择已启用视频生成的可用分组'
     },
     selectGroup: '选择分组',
     statusLabel: '状态',

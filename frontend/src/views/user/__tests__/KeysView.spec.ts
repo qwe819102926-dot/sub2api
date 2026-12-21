@@ -605,7 +605,7 @@ describe('user KeysView column settings', () => {
 
     it('classifies all configured platforms and retains the complete table filter', async () => {
       const wrapper = await openCreate()
-      expect(wrapper.findAll('input[name="key-provider"]')).toHaveLength(4)
+      expect(wrapper.findAll('input[name="key-provider"]')).toHaveLength(5)
       expect(optionIds(wrapper)).toEqual([1])
       await chooseProvider(wrapper, 'openai')
       expect(optionIds(wrapper)).toEqual([2])
@@ -639,7 +639,29 @@ describe('user KeysView column settings', () => {
       const wrapper = await openCreate()
       expect(wrapper.get<HTMLInputElement>('input[value="domestic"]').element.checked).toBe(true)
       expect(wrapper.get<HTMLInputElement>('input[value="anthropic"]').element.disabled).toBe(true)
+      expect(wrapper.get<HTMLInputElement>('input[value="video"]').element.disabled).toBe(true)
       expect(optionIds(wrapper)).toEqual([5])
+    })
+
+    it('creates a video key using only an eligible video group', async () => {
+      getAvailableGroups.mockResolvedValue([
+        availableGroups[6],
+        { ...availableGroups[1], name: 'Muse 视频', allow_image_generation: true },
+        { ...availableGroups[6], id: 11, allow_image_generation: true },
+      ])
+      const wrapper = await openCreate()
+      await wrapper.get('[data-tour="key-form-name"]').setValue('Video key')
+      await groupSelect(wrapper).vm.$emit('update:modelValue', 2)
+      await chooseProvider(wrapper, 'video')
+      expect(optionIds(wrapper)).toEqual([11])
+      expect(groupSelect(wrapper).props('modelValue')).toBeNull()
+
+      await groupSelect(wrapper).vm.$emit('update:modelValue', 11)
+      vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), group_id: 11 })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(keysAPI.create).toHaveBeenCalledOnce()
+      expect(vi.mocked(keysAPI.create).mock.calls[0].slice(0, 2)).toEqual(['Video key', 11])
     })
 
     it('shows the empty state when no groups are available', async () => {

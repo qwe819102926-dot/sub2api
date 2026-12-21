@@ -137,18 +137,20 @@ export default {
     nameLabel: 'Name',
     namePlaceholder: 'My API Key',
     groupLabel: 'Group',
-    providerLabel: 'Provider',
+    providerLabel: 'Category',
     providers: {
       anthropic: 'Anthropic',
       openai: 'OpenAI',
       domestic: 'Chinese AI',
-      other: 'Other'
+      other: 'Other',
+      video: 'Video Generation'
     },
     providerHints: {
       anthropic: 'Choose an available Anthropic / Claude group',
       openai: 'Choose an available OpenAI / GPT group',
       domestic: 'Includes DeepSeek, Kimi and Zhipu GLM',
-      other: 'Includes Gemini, Grok, Antigravity and mixed groups'
+      other: 'Includes Gemini, Grok, Antigravity and mixed groups',
+      video: 'Choose an available group with video generation enabled'
     },
     selectGroup: 'Select a group',
     statusLabel: 'Status',
