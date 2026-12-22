@@ -19,6 +19,8 @@ var effortFamilies = []struct {
 	{family: "claude-mythos-5", levels: effortLowMediumHighXHighMax},
 	{family: "claude-fable-5", levels: effortLowMediumHighXHighMax},
 	{family: "claude-sonnet-4-6", levels: effortLowMediumHighMax},
+	{family: "claude-sonnet-5-6", levels: effortLowMediumHighXHighMax},
+	{family: "claude-opus-5-6", levels: effortLowMediumHighXHighMax},
 	{family: "claude-sonnet-5", levels: effortLowMediumHighXHighMax},
 	{family: "claude-opus-4-8", levels: effortLowMediumHighXHighMax},
 	{family: "claude-opus-4-7", levels: effortLowMediumHighXHighMax},
@@ -45,6 +47,9 @@ func normalizeEffortModelID(model string) string {
 	if slash := strings.IndexByte(id, '/'); slash >= 0 {
 		id = strings.TrimPrefix(strings.TrimSpace(id[slash+1:]), "models/")
 	}
+	for _, prefix := range []string{"global.", "us.", "eu.", "apac.", "jp.", "au.", "us-gov."} {
+		id = strings.TrimPrefix(id, prefix)
+	}
 	id = strings.TrimPrefix(id, "anthropic.")
 	id = strings.TrimSuffix(id, "-thinking")
 	if mapped, ok := ModelIDReverseOverrides[id]; ok {
@@ -52,7 +57,7 @@ func normalizeEffortModelID(model string) string {
 	}
 	if len(id) >= 9 {
 		suffix := id[len(id)-9:]
-		if suffix[0] == '-' {
+		if suffix[0] == '-' || suffix[0] == '@' {
 			digits := true
 			for _, r := range suffix[1:] {
 				if !unicode.IsDigit(r) {
@@ -65,5 +70,20 @@ func normalizeEffortModelID(model string) string {
 			}
 		}
 	}
+	if id == "claude-opus-5.6" {
+		id = "claude-opus-5-6"
+	}
+	if id == "claude-sonnet-5.6" {
+		id = "claude-sonnet-5-6"
+	}
 	return id
+}
+
+func Claude56ModelID(model string) string {
+	id := normalizeEffortModelID(model)
+	switch id {
+	case "claude-opus-5-6", "claude-sonnet-5-6":
+		return id
+	}
+	return ""
 }

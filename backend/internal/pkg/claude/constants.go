@@ -131,6 +131,8 @@ type Model struct {
 
 // DefaultModels Claude Code 客户端支持的默认模型列表
 var DefaultModels = []Model{
+	{ID: "claude-opus-5-6", Type: "model", DisplayName: "Claude Opus 5.6", CreatedAt: "2026-12-21T00:00:00Z"},
+	{ID: "claude-sonnet-5-6", Type: "model", DisplayName: "Claude Sonnet 5.6", CreatedAt: "2026-12-21T00:00:00Z"},
 	{
 		ID:          "claude-fable-5-1",
 		Type:        "model",

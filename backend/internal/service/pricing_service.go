@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/util/urlvalidator"
@@ -1273,7 +1274,7 @@ func normalizeModelNameForPricing(model string) string {
 		}
 		return canonical
 	}
-	return normalizeGeminiThinkingTierAlias(model)
+	return normalizeClaude56PricingAlias(normalizeGeminiThinkingTierAlias(model))
 }
 
 // normalizeGeminiThinkingTierAlias maps Antigravity's Gemini thinking-tier
@@ -1319,6 +1320,12 @@ func (s *PricingService) extractBaseName(model string) string {
 
 // matchByModelFamily 基于模型系列匹配
 func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
+	if id := claude.Claude56ModelID(normalizeClaude56PricingAlias(model)); id != "" {
+		if price, ok := s.pricingData[id]; ok {
+			return price
+		}
+		return claude56CatalogFallback(id)
+	}
 	// modelFamily 定义一个模型系列的匹配和定价查找规则。
 	type modelFamily struct {
 		name    string   // 系列名称
@@ -1419,6 +1426,9 @@ func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 	for _, pattern := range lookups {
 		for key, pricing := range s.pricingData {
 			keyLower := strings.ToLower(key)
+			if matched.name == "opus-5" && claude.Claude56ModelID(keyLower) != "" {
+				continue
+			}
 			if strings.Contains(keyLower, pattern) {
 				logger.LegacyPrintf("service.pricing", "[Pricing] Fuzzy matched %s -> %s", model, key)
 				return pricing
@@ -1620,4 +1630,31 @@ func isNumeric(s string) bool {
 		}
 	}
 	return true
+}
+
+// normalizeClaude56PricingAlias keeps reasoning tiers on the base model price.
+func normalizeClaude56PricingAlias(model string) string {
+	for _, suffix := range []string{"-high", "-medium", "-low"} {
+		if id := claude.Claude56ModelID(strings.TrimSuffix(model, suffix)); id != "" {
+			return id
+		}
+	}
+	if id := claude.Claude56ModelID(model); id != "" {
+		return id
+	}
+	return model
+}
+func claude56CatalogFallback(id string) *LiteLLMModelPricing {
+	input, output, write, read, hour := 2e-6, 10e-6, 2.5e-6, 0.1e-6, 4e-6
+	if id == "claude-opus-5-6" {
+		input, output, write, read, hour = 4e-6, 20e-6, 5e-6, 0.2e-6, 8e-6
+	}
+	p := &LiteLLMModelPricing{InputCostPerToken: input, OutputCostPerToken: output, CacheCreationInputTokenCost: write, CacheReadInputTokenCost: read, CacheCreationInputTokenCostAbove1hr: hour}
+	if id == "claude-opus-5-6" {
+		p.InputCostPerTokenPriority = input * 2
+		p.OutputCostPerTokenPriority = output * 2
+		p.CacheCreationInputTokenCostPriority = write * 2
+		p.CacheReadInputTokenCostPriority = read * 2
+	}
+	return p
 }

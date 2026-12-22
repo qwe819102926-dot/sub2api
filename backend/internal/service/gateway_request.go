@@ -581,6 +581,9 @@ func StripEmptyTextBlocks(body []byte) []byte {
 //   - 当 thinking.type 是 "enabled"/"adaptive"：仅移除缺失/无效 signature 的 thinking 块（避免 400）
 //     (blocks with missing/empty/dummy signatures that would cause 400 errors)
 func FilterThinkingBlocks(body []byte, mappedModel string) []byte {
+	if claude.Claude56ModelID(mappedModel) != "" {
+		return filterClaude56ThinkingBlocks(body)
+	}
 	if !ShouldPreFilterThinkingBlocks(mappedModel) {
 		return body
 	}

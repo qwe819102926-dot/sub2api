@@ -127,7 +127,10 @@ func normalizeBedrockModelID(modelID string) (normalized string, shouldAdjustReg
 		return "", false, false
 	}
 	if mapped, exists := domain.DefaultBedrockModelMapping[modelID]; exists {
-		return mapped, true, true
+		return mapped, claude.Claude56ModelID(mapped) == "", true
+	}
+	if strings.HasPrefix(modelID, "global.") && claude.Claude56ModelID(modelID) != "" {
+		return modelID, false, true
 	}
 	if isRegionalBedrockModelID(modelID) {
 		return modelID, true, true
@@ -238,7 +241,13 @@ func PrepareBedrockRequestBodyWithTokens(body []byte, modelID string, betaTokens
 
 	// 转换 output_format（Bedrock Invoke 不支持此字段，但可将 schema 内联到最后一条 user message）
 	// 参考 litellm: _convert_output_format_to_inline_schema()
+	if claude.Claude56ModelID(modelID) != "" {
+		if format := gjson.GetBytes(body, "output_config.format"); format.IsObject() {
+			body, _ = sjson.SetRawBytes(body, "output_format", []byte(format.Raw))
+		}
+	}
 	body = convertOutputFormatToInlineSchema(body)
+	effort := gjson.GetBytes(body, "output_config.effort")
 
 	// 移除 output_config 字段（Bedrock Invoke 不支持）
 	body, err = sjson.DeleteBytes(body, "output_config")
@@ -246,6 +255,9 @@ func PrepareBedrockRequestBodyWithTokens(body []byte, modelID string, betaTokens
 		return nil, fmt.Errorf("remove output_config field: %w", err)
 	}
 
+	if claude.Claude56ModelID(modelID) != "" && effort.Type == gjson.String && effort.String() != "" {
+		body, _ = sjson.SetBytes(body, "output_config.effort", effort.String())
+	}
 	// 移除工具定义中的 custom 字段
 	// Claude Code (v2.1.69+) 在 tool 定义中发送 custom: {defer_loading: true}，
 	// Anthropic API 接受但 Bedrock 会拒绝并报 "Extra inputs are not permitted"
@@ -721,7 +733,7 @@ func sanitizeBedrockThinking(body []byte, modelID string) []byte {
 		return body
 	}
 
-	if isBedrockFable5(modelID) {
+	if isBedrockFable5(modelID) || claude.Claude56ModelID(modelID) != "" {
 		if thinkingType == "enabled" {
 			body, _ = sjson.SetBytes(body, "thinking.type", "adaptive")
 		}

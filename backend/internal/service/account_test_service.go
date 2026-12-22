@@ -232,7 +232,7 @@ func createTestPayload(modelID, prompt string) (map[string]any, error) {
 		return nil, err
 	}
 
-	return map[string]any{
+	payload := map[string]any{
 		"model": modelID,
 		"messages": []map[string]any{
 			{
@@ -263,7 +263,11 @@ func createTestPayload(modelID, prompt string) (map[string]any, error) {
 		"max_tokens":  1024,
 		"temperature": 1,
 		"stream":      true,
-	}, nil
+	}
+	if claude.Claude56ModelID(modelID) != "" {
+		delete(payload, "temperature")
+	}
+	return payload, nil
 }
 
 // TestAccountConnection tests an account's connection by sending a test request
@@ -575,6 +579,9 @@ func (s *AccountTestService) testBedrockAccountConnection(c *gin.Context, ctx co
 		},
 		"max_tokens":  256,
 		"temperature": 1,
+	}
+	if claude.Claude56ModelID(testModelID) != "" {
+		delete(bedrockPayload, "temperature")
 	}
 	bedrockBody, _ := json.Marshal(bedrockPayload)
 

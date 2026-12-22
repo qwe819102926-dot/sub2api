@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
 )
@@ -395,6 +396,10 @@ func (s *BillingService) initFallbackPricing() {
 	// 缺少这两条时 getFallbackPricing 会掉到 claude-3-opus（$15/$75），造成 3 倍超收。
 	s.fallbackPrices["claude-opus-4.8"] = pricingWithPriorityMultiplier(s.fallbackPrices["claude-opus-4.7"], 2)
 	s.fallbackPrices["claude-opus-5"] = pricingWithPriorityMultiplier(s.fallbackPrices["claude-opus-4.8"], 2)
+	for _, id := range []string{"claude-opus-5-6", "claude-sonnet-5-6"} {
+		p := claude56CatalogFallback(id)
+		s.fallbackPrices[id] = &ModelPricing{InputPricePerToken: p.InputCostPerToken, OutputPricePerToken: p.OutputCostPerToken, CacheCreationPricePerToken: p.CacheCreationInputTokenCost, CacheCreation5mPrice: p.CacheCreationInputTokenCost, CacheCreation1hPrice: p.CacheCreationInputTokenCostAbove1hr, CacheReadPricePerToken: p.CacheReadInputTokenCost, SupportsCacheBreakdown: true, InputPricePerTokenPriority: p.InputCostPerTokenPriority, OutputPricePerTokenPriority: p.OutputCostPerTokenPriority, CacheCreationPricePerTokenPriority: p.CacheCreationInputTokenCostPriority, CacheReadPricePerTokenPriority: p.CacheReadInputTokenCostPriority}
+	}
 
 	// Claude Fable 5.x uses the same input/output and cache-write prices, while
 	// Fable 5.1 reduces cache reads from $1 to $0.25 per MTok.
@@ -898,6 +903,9 @@ func (s *BillingService) initFallbackPricing() {
 // getFallbackPricing 根据模型系列获取回退价格
 func (s *BillingService) getFallbackPricing(model string) *ModelPricing {
 	modelLower := strings.ToLower(model)
+	if id := claude.Claude56ModelID(normalizeClaude56PricingAlias(modelLower)); id != "" {
+		return s.fallbackPrices[id]
+	}
 
 	// 按模型系列匹配
 	if isClaudeFable51Model(modelLower) {
