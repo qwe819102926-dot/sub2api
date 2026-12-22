@@ -124,7 +124,7 @@ func (h *OpenAIGatewayHandler) MuseVideoContent(c *gin.Context) {
 		writeMuseVideoError(c, err)
 		return
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	for _, name := range []string{"Content-Length", "Content-Range", "Accept-Ranges"} {
 		if value := resp.Header.Get(name); value != "" {
 			c.Header(name, value)
