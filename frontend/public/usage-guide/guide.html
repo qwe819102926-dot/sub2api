@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="key智API登录后配置 API 密钥，再导入 CC Switch、Codex++、WorkBuddy 或 ZCode 的图文教程">
+  <meta name="description" content="key智API登录后配置 API 密钥，接入 CC Switch、Codex++、WorkBuddy、ZCode、ChatGPT 客户端或 DeepSeek Harness 的图文教程">
   <title>key智API登录后配置指南</title>
   <style>
     :root {
@@ -361,7 +361,7 @@
     }
 
     .path-choice-wide {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       margin-top: 22px;
     }
 
@@ -398,6 +398,10 @@
 
     .path-card.chatgpt {
       border-top: 3px solid var(--coral);
+    }
+
+    .path-card.harness {
+      border-top: 3px solid var(--teal-dark);
     }
 
     .path-card .path-kicker {
@@ -505,6 +509,7 @@
     .path-block.workbuddy { border-top: 4px solid var(--orange); }
     .path-block.zcode { border-top: 4px solid var(--navy); }
     .path-block.chatgpt { border-top: 4px solid var(--coral); }
+    .path-block.harness { border-top: 4px solid var(--teal-dark); }
 
     .same-rule {
       margin: 16px 16px 22px;
@@ -560,7 +565,7 @@
     .path-block .step-heading { display: block; }
     .path-block .step-heading h3 { font-size: 18px; }
     .path-block .step-tag { display: inline-block; margin-top: 8px; }
-    .path-block .step-grid { grid-template-columns: 1fr; gap: 14px; }
+    .path-block .step-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .path-block .step:last-of-type { padding-bottom: 22px; }
 
     .path-block .download-band,
@@ -817,6 +822,8 @@
     }
 
     .instruction {
+      min-width: 0;
+      overflow-wrap: anywhere;
       padding: 22px;
       border-left: 3px solid var(--teal);
       background: var(--paper);
@@ -1289,7 +1296,7 @@
         <h1 id="page-title">登入之后，这样配置。</h1>
         <p class="hero-copy">
           先在 <strong>key智API</strong> 创建 API 密钥，再按客户端选择：
-          <strong>CC Switch</strong>、<strong>Codex++</strong>、<strong>WorkBuddy</strong>、<strong>ZCode</strong>，
+          <strong>CC Switch</strong>、<strong>Codex++</strong>、<strong>WorkBuddy</strong>、<strong>ZCode</strong>、<strong>DeepSeek Harness</strong>，
           或在 ChatGPT 客户端里接入 Grok / DeepSeek / Kimi / GLM。
         </p>
       </section>
@@ -1346,6 +1353,11 @@
             <span class="path-kicker">Path D</span>
             <strong>接入 ZCode</strong>
             <span>模型设置里填写 Base URL、Responses 格式、API Key 和模型后启用。</span>
+          </a>
+          <a class="path-card harness" href="#path-harness">
+            <span class="path-kicker">Path F</span>
+            <strong>接入 DeepSeek Harness</strong>
+            <span>添加自定义模型 API，选择 OpenAI Chat Completions，填写 /v1 地址、密钥和模型。</span>
           </a>
         </div>
       </section>
@@ -1466,7 +1478,7 @@
               </div>
               <p class="step-description">
                 密钥列表的操作区可以走两条路：点击 <strong>“导入到 CCS”</strong> 进入 CC Switch，
-                或先复制密钥，再打开对应客户端手动添加。下面五个入口可以直接跳到对应配置。
+                或先复制密钥，再打开对应客户端手动添加。下面六个入口可以直接跳到对应配置。
               </p>
               <div class="step-grid">
                 <figure class="shot">
@@ -1478,7 +1490,7 @@
                 <div class="instruction">
                   <h4>先看清操作区</h4>
                   <ol>
-                    <li><strong>使用密钥</strong>：查看或复制该密钥，走 Codex++、WorkBuddy、ZCode、ChatGPT 客户端时会用到。</li>
+                    <li><strong>使用密钥</strong>：查看或复制该密钥，走 Codex++、WorkBuddy、ZCode、ChatGPT 客户端、DeepSeek Harness 时会用到。</li>
                     <li><strong>导入到 CCS</strong>：把配置发送到 CC Switch。</li>
                     <li>后面的“禁用、编辑、删除”先不要操作。</li>
                   </ol>
@@ -1511,6 +1523,11 @@
                   <strong>接入 ZCode</strong>
                   <span>模型设置里填写供应商后启用。</span>
                 </a>
+                <a class="path-card harness" href="#path-harness">
+                  <span class="path-kicker">Path F</span>
+                  <strong>接入 DeepSeek Harness</strong>
+                  <span>选择自定义模型 API，填写协议、/v1 地址、密钥和模型。</span>
+                </a>
               </div>
             </div>
           </article>
@@ -1527,6 +1544,7 @@
           <a href="#path-codexpp">B 右屏 Codex++</a>
           <a href="#path-workbuddy">C WorkBuddy</a>
           <a href="#path-zcode">D ZCode</a>
+          <a href="#path-harness">F DeepSeek Harness</a>
         </aside>
       </div>
 
@@ -1986,6 +2004,66 @@
           </section>
       </div>
 
+      <div class="split-screens single" aria-label="DeepSeek Harness 配置">
+          <section class="path-block harness" id="path-harness" aria-labelledby="path-harness-title">
+            <div class="path-block-head">
+              <div>
+                <h3 id="path-harness-title">路径 F · 接入 DeepSeek Harness</h3>
+                <p>在模型设置里添加自定义模型 API，用中转站的 API 密钥连接 DeepSeek 模型。</p>
+              </div>
+              <span class="step-tag">DeepSeek Harness</span>
+            </div>
+
+            <article class="step" id="step-f1">
+              <div class="step-marker" aria-hidden="true">F1</div>
+              <div>
+                <div class="step-heading">
+                  <h3>添加自定义模型 API</h3>
+                  <span class="step-tag">OpenAI Chat Completions</span>
+                </div>
+                <p class="step-description">
+                  打开 DeepSeek Harness 的 <strong>设置 → 模型</strong>，切换到 <strong>自定义模型 API</strong>。
+                  按截图填写提供商、API 协议、地址和密钥，再添加要使用的模型。
+                </p>
+                <div class="step-grid">
+                  <figure class="shot">
+                    <button type="button" data-lightbox="guide-deepseek-harness-model.png" aria-label="放大查看 DeepSeek Harness 自定义模型 API 配置截图">
+                      <img src="guide-deepseek-harness-model.png" alt="DeepSeek Harness 自定义模型 API 设置，协议为 OpenAI Chat Completions，API 地址为 https://aitokey.top/v1，模型为 deepseek-v4.1-flash" loading="lazy">
+                    </button>
+                    <figcaption><b>图 F1 · 自定义模型 API</b><span>点击图片放大</span></figcaption>
+                  </figure>
+                  <div class="instruction">
+                    <h4>按这些字段填写</h4>
+                    <ol>
+                      <li><strong>Provider ID</strong>：填写以小写字母开头的唯一标识，例如 <strong>keyzhi</strong>。</li>
+                      <li><strong>显示名称</strong>：填写方便识别的名称，例如 <strong>key智API</strong>。</li>
+                      <li><strong>API 协议</strong>：选择 <strong>OpenAI Chat Completions</strong>。</li>
+                      <li><strong>API 地址</strong>：填写 <strong>https://aitokey.top/v1</strong>。</li>
+                      <li><strong>API 密钥</strong>：粘贴在本站创建的 API 密钥，密钥所属分组需支持目标模型。</li>
+                      <li><strong>模型</strong>：可点击“获取可用模型”后选择，或手动填写；截图中的模型 ID 和显示名称均为 <strong>deepseek-v4.1-flash</strong>。</li>
+                      <li>上下文窗口和最大输出 token 数按所选模型的实际限制填写，确认后点击 <strong>创建提供商</strong>。</li>
+                      <li>回到会话，选择刚添加的提供商和模型，发送一条消息确认能正常回复。</li>
+                    </ol>
+                    <div class="data-row">
+                      <code>https://aitokey.top/v1</code>
+                      <button class="copy-button" type="button" data-copy="https://aitokey.top/v1">复制</button>
+                    </div>
+                    <div class="data-row">
+                      <code>deepseek-v4.1-flash</code>
+                      <button class="copy-button" type="button" data-copy="deepseek-v4.1-flash">复制</button>
+                    </div>
+                    <div class="quick-note" style="margin-top:18px">
+                      此处填写带 /v1 的 API 地址，客户端会拼接聊天接口路径，无需再加 /chat/completions。
+                      使用其他模型时，以当前密钥可用的模型 ID 为准。
+                    </div>
+                    <button class="complete-button" type="button" data-complete="step-f1">○ 标记已完成</button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </section>
+      </div>
+
       <section class="help-band" aria-labelledby="help-title">
         <div>
           <h2 id="help-title">还是不会？上终极办法。</h2>
@@ -2010,7 +2088,7 @@
 
       <footer>
         <div class="footer-inner">
-          <span>key智API · CC Switch / Codex++ / WorkBuddy / ZCode 配置说明</span>
+          <span>key智API · CC Switch / Codex++ / WorkBuddy / ZCode / ChatGPT / DeepSeek Harness 配置说明</span>
           <span>STATIC HTML / 2026</span>
         </div>
       </footer>
