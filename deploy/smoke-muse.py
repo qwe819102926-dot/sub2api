@@ -122,7 +122,7 @@ def smoke(base, token, upstream):
 
     # Promotional credit must neither admit a video nor subsidize its settlement.
     admin('users/' + str(owner_id) + '/bonus-balance', {'operation': 'set', 'balance': 10})
-    call('/api/v1/admin/users/' + str(owner_id), data={'balance': 0}, method='PUT')
+    admin('users/' + str(owner_id) + '/balance', {'operation': 'subtract', 'balance': 2})
     call('/v1/videos', other['key'], body, expected=400)
     admin('users/' + str(owner_id) + '/balance', {'operation': 'set', 'balance': 0.01})
     call('/v1/videos/generations', other['key'], body, expected=400)
