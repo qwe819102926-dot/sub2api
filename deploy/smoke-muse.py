@@ -166,7 +166,8 @@ def smoke(base, token, upstream):
     assert abs(get_key(key)['quota_used'] - 0.72) < 0.000001
     profile = call('/api/v1/user/profile')['data']
     assert abs(profile['balance'] - 1.28) < 0.000001, profile['balance']
-    assert abs(profile['bonus_balance'] - 10) < 0.000001, profile['bonus_balance']
+    wallet = call('/api/v1/admin/users/' + str(owner_id))['data']
+    assert abs(wallet['bonus_balance'] - 10) < 0.000001, wallet['bonus_balance']
 
     import uuid
     import base64
@@ -223,7 +224,8 @@ def smoke(base, token, upstream):
     assert abs(record['billed_cost'] - 0.08) < 0.000001
     profile = call('/api/v1/user/profile')['data']
     assert abs(profile['balance'] - 1.20) < 0.000001, profile['balance']
-    assert abs(profile['bonus_balance'] - 10) < 0.000001, profile['bonus_balance']
+    wallet = call('/api/v1/admin/users/' + str(owner_id))['data']
+    assert abs(wallet['bonus_balance'] - 10) < 0.000001, wallet['bonus_balance']
     call(workbench + '/assets/' + asset['id'], method='DELETE')
     call(workbench + '/assets/' + second_asset['id'], method='DELETE')
     call(workbench + '/projects/' + project_id, method='DELETE')
