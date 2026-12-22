@@ -13,7 +13,7 @@ export default {
     duration: '时长（秒）',
     aspectRatio: '画幅',
     resolution: '分辨率',
-    billing: '成功后按成片时长和分组费率计费。',
+    billing: '成功后按成片时长和分组费率计费。余额扣费仅使用充值余额，不支持赠送余额。',
     generate: '生成视频',
     result: '视频预览',
     empty: '生成完成后，可在这里预览和下载视频。',

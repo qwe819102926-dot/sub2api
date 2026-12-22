@@ -196,7 +196,15 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 		if cmd.ImageCount <= 0 {
 			bonusRate = r.bonusBalanceConsumptionRate(ctx)
 		}
-		newBalance, sufficient, bonusDeducted, principalDeducted, err := deductUsageBillingBalanceDetailed(ctx, tx, cmd.UserID, cmd.BalanceCost, bonusRate)
+		var newBalance, bonusDeducted, principalDeducted float64
+		var sufficient bool
+		var err error
+		if cmd.VideoCount > 0 {
+			newBalance, sufficient, err = deductUsageBillingPrincipalBalance(ctx, tx, cmd.UserID, cmd.BalanceCost)
+			principalDeducted = cmd.BalanceCost
+		} else {
+			newBalance, sufficient, bonusDeducted, principalDeducted, err = deductUsageBillingBalanceDetailed(ctx, tx, cmd.UserID, cmd.BalanceCost, bonusRate)
+		}
 		if err != nil {
 			return err
 		}
@@ -328,6 +336,19 @@ func deductUsageBillingBalanceDetailed(ctx context.Context, tx *sql.Tx, userID i
 		}
 		return newBalance, true, bonusDeducted, 0, nil
 	}
+	newBalance, sufficient, err := deductUsageBillingPrincipalBalance(ctx, tx, userID, amount)
+	if err != nil {
+		return 0, false, 0, 0, err
+	}
+	principalDeducted = amount
+	return newBalance, sufficient, bonusDeducted, principalDeducted, nil
+}
+
+// Video generation never reads or consumes the promotional wallet, including
+// when concurrent spending requires recording debt for an already delivered video.
+func deductUsageBillingPrincipalBalance(ctx context.Context, tx *sql.Tx, userID int64, amount float64) (float64, bool, error) {
+	amount = service.QuantizeUsageBillingAmount(amount)
+	var newBalance float64
 	err := tx.QueryRowContext(ctx, `
 		UPDATE users
 		SET balance = balance - $1,
@@ -336,11 +357,10 @@ func deductUsageBillingBalanceDetailed(ctx context.Context, tx *sql.Tx, userID i
 		RETURNING balance
 	`, amount, userID).Scan(&newBalance)
 	if err == nil {
-		principalDeducted = service.QuantizeUsageBillingAmount(amount)
-		return newBalance, true, bonusDeducted, principalDeducted, nil
+		return newBalance, true, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		return 0, false, 0, 0, err
+		return 0, false, err
 	}
 
 	err = tx.QueryRowContext(ctx, `
@@ -351,13 +371,12 @@ func deductUsageBillingBalanceDetailed(ctx context.Context, tx *sql.Tx, userID i
 		RETURNING balance
 	`, amount, userID).Scan(&newBalance)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, 0, 0, service.ErrUserNotFound
+		return 0, false, service.ErrUserNotFound
 	}
 	if err != nil {
-		return 0, false, 0, 0, err
+		return 0, false, err
 	}
-	principalDeducted = service.QuantizeUsageBillingAmount(amount)
-	return newBalance, false, bonusDeducted, principalDeducted, nil
+	return newBalance, false, nil
 }
 
 func reserveUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {

@@ -45,7 +45,7 @@ export default {
     actualCost: 'Charged',
     pendingCost: 'Estimated',
     estimateHint:
-      'Estimated from current group pricing and multiplier. Successful videos are billed by actual duration. Regeneration incurs a new charge.',
+      'Estimated from current group pricing and multiplier. Successful videos are billed by actual duration. Wallet charges use recharged balance only; bonus balance cannot be used. Regeneration incurs a new charge.',
     priceLoading: 'Loading prices…',
     selectKey: 'Choose a video key to see pricing',
     batch: 'Generate selected',

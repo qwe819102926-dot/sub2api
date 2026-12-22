@@ -35,6 +35,7 @@ type UsageBillingCommand struct {
 	CacheCreationTokens int
 	CacheReadTokens     int
 	ImageCount          int
+	VideoCount          int // Settlement policy only; keep existing idempotency fingerprints stable.
 	MediaType           string
 
 	BalanceCost         float64

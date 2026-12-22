@@ -119,6 +119,14 @@ def smoke(base, token, upstream):
     assert call('/v1/models', bearer)['data'][0]['id'] == 'muse-video-2.0'
 
     body = {'model': 'muse-video-2.0', 'prompt': 'a blue paper boat'}
+
+    # Promotional credit must neither admit a video nor subsidize its settlement.
+    admin('users/' + str(owner_id) + '/bonus-balance', {'operation': 'set', 'balance': 10})
+    call('/api/v1/admin/users/' + str(owner_id), data={'balance': 0}, method='PUT')
+    call('/v1/videos', other['key'], body, expected=400)
+    admin('users/' + str(owner_id) + '/balance', {'operation': 'set', 'balance': 0.01})
+    call('/v1/videos/generations', other['key'], body, expected=400)
+    admin('users/' + str(owner_id) + '/balance', {'operation': 'set', 'balance': 2})
     first = call('/v1/videos', bearer, body)
     assert first['status'] == 'queued' and first['id'] == first['task_id']
     first_path = '/v1/videos/' + first['id']
@@ -158,6 +166,7 @@ def smoke(base, token, upstream):
     assert abs(get_key(key)['quota_used'] - 0.72) < 0.000001
     profile = call('/api/v1/user/profile')['data']
     assert abs(profile['balance'] - 1.28) < 0.000001, profile['balance']
+    assert abs(profile['bonus_balance'] - 10) < 0.000001, profile['bonus_balance']
 
     import uuid
     import base64
@@ -212,6 +221,9 @@ def smoke(base, token, upstream):
     assert record['id'] == created['id'] and record['shot_id'] == shot_id
     assert record['request']['asset_ids'] == [asset['id'], second_asset['id']] and 'data:image' not in json.dumps(record)
     assert abs(record['billed_cost'] - 0.08) < 0.000001
+    profile = call('/api/v1/user/profile')['data']
+    assert abs(profile['balance'] - 1.20) < 0.000001, profile['balance']
+    assert abs(profile['bonus_balance'] - 10) < 0.000001, profile['bonus_balance']
     call(workbench + '/assets/' + asset['id'], method='DELETE')
     call(workbench + '/assets/' + second_asset['id'], method='DELETE')
     call(workbench + '/projects/' + project_id, method='DELETE')

@@ -56,9 +56,9 @@ func (r *museVideoRepository) Reserve(ctx context.Context, task *service.MuseVid
 
 func (r *museVideoRepository) checkReservation(ctx context.Context, tx *sql.Tx, task *service.MuseVideoTask, simpleMode bool) error {
 	// Serializes admission across all Muse keys for this owner, including other gateway instances.
-	var balance, bonus float64
-	err := tx.QueryRowContext(ctx, `SELECT balance, spendable_bonus_balance(id)
-		FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, task.UserID).Scan(&balance, &bonus)
+	var balance float64
+	err := tx.QueryRowContext(ctx, `SELECT balance
+		FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, task.UserID).Scan(&balance)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,7 @@ func (r *museVideoRepository) checkReservation(ctx context.Context, tx *sql.Tx, 
 		return nil
 	}
 	if task.SubscriptionID == nil {
-		credit := balance + bonus/r.billing.bonusBalanceConsumptionRate(ctx)
-		if service.QuantizeUsageBillingAmount(credit) < service.QuantizeUsageBillingAmount(walletPending+task.ReservedCost) {
+		if service.QuantizeUsageBillingAmount(balance) < service.QuantizeUsageBillingAmount(walletPending+task.ReservedCost) {
 			return service.ErrInsufficientBalance
 		}
 	} else if err := checkMuseSubscriptionReservation(ctx, tx, *task.SubscriptionID, subPending+task.ReservedCost); err != nil {

@@ -13,7 +13,7 @@ export default {
     duration: 'Duration (seconds)',
     aspectRatio: 'Aspect ratio',
     resolution: 'Resolution',
-    billing: 'Successful videos are billed by clip duration at the group rate.',
+    billing: 'Successful videos are billed by clip duration at the group rate. Wallet charges use recharged balance only; bonus balance cannot be used.',
     generate: 'Generate video',
     result: 'Video preview',
     empty: 'Preview and download the finished video here.',

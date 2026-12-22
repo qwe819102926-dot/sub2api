@@ -389,7 +389,7 @@ func (s *MuseVideoService) Available(ctx context.Context, groupID int64) (bool, 
 }
 
 func (s *MuseVideoService) Create(ctx context.Context, key *APIKey, sub *UserSubscription, req MuseVideoRequest, body []byte) (*MuseVideoTask, error) {
-	if err := s.gateway.billingCacheService.CheckBillingEligibility(ctx, key.User, key, key.Group, sub, ""); err != nil {
+	if err := s.gateway.billingCacheService.CheckVideoBillingEligibility(ctx, key.User, key, key.Group, sub, ""); err != nil {
 		return nil, err
 	}
 	accounts, err := s.gateway.accountRepo.ListSchedulableByGroupIDAndPlatform(ctx, key.Group.ID, PlatformMuse)
