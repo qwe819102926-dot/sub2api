@@ -25,6 +25,18 @@ func RegisterUserRoutes(
 	// 用户管理面变更类操作入审计（含 TOTP 启用/禁用、step-up 验证、密码修改等安全事件）
 	authenticated.Use(gin.HandlerFunc(auditLog))
 	{
+		workbench := authenticated.Group("/video-workbench")
+		{
+			workbench.GET("/projects", h.OpenAIGateway.VideoProjects)
+			workbench.PUT("/projects/:id", h.OpenAIGateway.SaveVideoProject)
+			workbench.DELETE("/projects/:id", h.OpenAIGateway.DeleteVideoProject)
+			workbench.GET("/assets", h.OpenAIGateway.VideoAssets)
+			workbench.POST("/assets", h.OpenAIGateway.UploadVideoAsset)
+			workbench.GET("/assets/:id/content", h.OpenAIGateway.VideoAssetContent)
+			workbench.DELETE("/assets/:id", h.OpenAIGateway.DeleteVideoAsset)
+			workbench.GET("/history", h.OpenAIGateway.VideoHistory)
+			workbench.GET("/estimate", h.OpenAIGateway.VideoEstimate)
+		}
 		// 用户接口
 		user := authenticated.Group("/user")
 		{

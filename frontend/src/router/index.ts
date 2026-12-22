@@ -240,7 +240,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/video-generation',
     name: 'VideoGeneration',
-    component: () => import('@/views/user/VideoGenerationView.vue'),
+    component: () => import('@/views/user/VideoWorkbenchView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,

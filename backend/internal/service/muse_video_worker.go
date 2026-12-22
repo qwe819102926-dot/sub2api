@@ -135,7 +135,7 @@ func (s *MuseVideoService) fetchStatus(ctx context.Context, task *MuseVideoTask)
 		return status, err
 	}
 	if id := firstNonEmpty(status.TaskID, status.ID); id != "" && id != task.UpstreamID {
-		return museUpstreamStatus{}, errors.New("Muse returned a different task ID")
+		return museUpstreamStatus{}, errors.New("muse returned a different task ID")
 	}
 	return status, nil
 }

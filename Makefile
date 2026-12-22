@@ -11,6 +11,8 @@ FRONTEND_CRITICAL_VITEST := \
 	src/components/common/__tests__/Select.ime.spec.ts \
 	src/components/keys/__tests__/BulkEditKeysModal.spec.ts \
 	src/views/user/__tests__/KeysView.spec.ts \
+	src/views/user/__tests__/VideoWorkbenchView.spec.ts \
+	src/views/user/__tests__/VideoGenerationView.spec.ts \
 	src/views/user/__tests__/RedeemView.pagination.spec.ts \
 	src/views/user/__tests__/ChannelStatusV1View.details.spec.ts \
 	src/views/user/__tests__/ChannelStatusV1View.refresh.spec.ts \

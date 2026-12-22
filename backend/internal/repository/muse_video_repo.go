@@ -38,16 +38,16 @@ func (r *museVideoRepository) Reserve(ctx context.Context, task *service.MuseVid
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err := r.checkReservation(ctx, tx, task, simpleMode); err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO muse_video_tasks
 		(id, user_id, api_key_id, group_id, account_id, subscription_id, upstream_base_url, status, response,
-		 requested_seconds, resolution, price_per_second, rate_multiplier, reserved_cost, created_at, next_poll_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,'submitting',$14::jsonb,$8,$9,$10,$11,$12,$13,NOW()+INTERVAL '2 minutes')`,
+		 requested_seconds, resolution, price_per_second, rate_multiplier, reserved_cost, created_at, next_poll_at, project_id, shot_id, request_snapshot)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,'submitting',$14::jsonb,$8,$9,$10,$11,$12,$13,NOW()+INTERVAL '2 minutes',$15,$16,$17::jsonb)`,
 		task.ID, task.UserID, task.APIKeyID, task.GroupID, task.AccountID, task.SubscriptionID,
-		task.UpstreamBaseURL, task.RequestedSeconds, task.Resolution, task.PricePerSecond, task.RateMultiplier, task.ReservedCost, task.CreatedAt, string(task.Response))
+		task.UpstreamBaseURL, task.RequestedSeconds, task.Resolution, task.PricePerSecond, task.RateMultiplier, task.ReservedCost, task.CreatedAt, string(task.Response), task.ProjectID, task.ShotID, museSnapshot(task.RequestSnapshot))
 	if err != nil {
 		return err
 	}
@@ -63,6 +63,15 @@ func (r *museVideoRepository) checkReservation(ctx context.Context, tx *sql.Tx, 
 		return err
 	}
 	var walletPending, keyPending, subPending float64
+	if task.ShotID != nil {
+		var pending bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM muse_video_tasks WHERE user_id=$1 AND shot_id=$2 AND status IN ('submitting','queued','processing'))`, task.UserID, task.ShotID).Scan(&pending); err != nil {
+			return err
+		}
+		if pending {
+			return service.ErrMuseVideoQueueFull
+		}
+	}
 	var ownerPending, accountPending int
 	err = tx.QueryRowContext(ctx, `SELECT
 		COALESCE(SUM(reserved_cost) FILTER (WHERE subscription_id IS NULL),0),
@@ -179,7 +188,7 @@ func (r *museVideoRepository) ClaimDue(ctx context.Context, limit int) ([]servic
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var tasks []service.MuseVideoTask
 	for rows.Next() {
 		task, err := scanMuseVideoTask(rows)
@@ -203,13 +212,13 @@ func (r *museVideoRepository) Complete(ctx context.Context, task *service.MuseVi
 	if err != nil {
 		return false, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var owner int64
 	if err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE id=$1 FOR UPDATE`, task.UserID).Scan(&owner); err != nil {
 		return false, err
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE muse_video_tasks SET status='completed',response=$2::jsonb
-		WHERE id=$1 AND status IN ('queued','processing') AND poll_attempts=$3`, task.ID, string(task.Response), task.PollAttempts)
+	result, err := tx.ExecContext(ctx, `UPDATE muse_video_tasks SET status='completed',response=$2::jsonb,billed_cost=$4
+		WHERE id=$1 AND status IN ('queued','processing') AND poll_attempts=$3`, task.ID, string(task.Response), task.PollAttempts, usage.ActualCost)
 	if err != nil {
 		return false, err
 	}

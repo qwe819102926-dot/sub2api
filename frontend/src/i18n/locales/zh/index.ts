@@ -12,6 +12,7 @@ import admin from './admin'
 import misc from './misc'
 import imageGeneration from './imageGeneration'
 import videoGeneration from './videoGeneration'
+import videoWorkbench from './videoWorkbench'
 
 export default {
   ...rechargeSubscription,
@@ -28,4 +29,5 @@ export default {
   ...misc,
   ...imageGeneration,
   ...videoGeneration,
+  ...videoWorkbench,
 }

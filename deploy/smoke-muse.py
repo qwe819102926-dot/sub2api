@@ -70,13 +70,14 @@ def serve():
 def smoke(base, token, upstream):
     import time
 
-    def call(path, bearer=token, data=None, expected=200):
+    def call(path, bearer=token, data=None, expected=200, method=None, extra_headers=None):
         headers = {'Authorization': 'Bearer ' + bearer}
+        headers.update(extra_headers or {})
         if data is not None:
             headers['Content-Type'] = 'application/json'
             data = json.dumps(data).encode()
         try:
-            response = urlopen(Request(base + path, data=data, headers=headers), timeout=20)
+            response = urlopen(Request(base + path, data=data, headers=headers, method=method), timeout=20)
         except HTTPError as error:
             response = error
         with response:
@@ -152,6 +153,63 @@ def smoke(base, token, upstream):
     assert abs(get_key(key)['quota_used'] - 0.72) < 0.000001
     profile = call('/api/v1/user/profile')['data']
     assert abs(profile['balance'] - 1.28) < 0.000001, profile['balance']
+
+    import uuid
+    import base64
+    workbench = '/api/v1/video-workbench'
+    project_id, shot_id = str(uuid.uuid4()), str(uuid.uuid4())
+    project = {'id': project_id, 'name': 'Storyboard smoke', 'revision': 0, 'shots': [
+        {'id': shot_id, 'name': 'Opening', 'prompt': 'a blue paper boat', 'duration': 4,
+         'aspect_ratio': '16:9', 'resolution': '720p'}]}
+    project = call(workbench + '/projects/' + project_id, data=project, method='PUT')['data']
+    assert project['revision'] == 1
+    stale = dict(project)
+    project['name'] = 'Saved storyboard'
+    project = call(workbench + '/projects/' + project_id, data=project, method='PUT')['data']
+    call(workbench + '/projects/' + project_id, data=stale, method='PUT', expected=409)
+    assert call(workbench + '/projects')['data'][0]['name'] == 'Saved storyboard'
+    assert call(workbench + '/estimate?key_id=' + str(other['id']))['data']['720p'] == 0.02
+
+    png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')
+    boundary = 'workbench-upload-boundary'
+    multipart = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="reference.png"\r\nContent-Type: image/png\r\n\r\n'.encode() + png + f'\r\n--{boundary}--\r\n'.encode())
+    request = Request(base + workbench + '/assets', data=multipart, headers={
+        'Authorization': 'Bearer ' + token, 'Content-Type': 'multipart/form-data; boundary=' + boundary})
+    with urlopen(request, timeout=20) as response:
+        asset = json.load(response)['data']
+    assert asset['size_bytes'] == len(png) and 'content' not in asset
+    with urlopen(Request(base + workbench + '/assets/' + asset['id'] + '/content', headers={'Authorization': 'Bearer ' + token}), timeout=20) as response:
+        assert response.read() == png
+
+    admin('users', {'email': 'workbench-owner@example.com', 'password': 'WorkbenchSmoke-834829!', 'role': 'user', 'balance': 1, 'concurrency': 1})
+    secondary_token = call('/api/v1/auth/login', data={'email': 'workbench-owner@example.com', 'password': 'WorkbenchSmoke-834829!'})['data']['access_token']
+    assert call(workbench + '/projects', secondary_token)['data'] == []
+    assert call(workbench + '/assets', secondary_token)['data'] == []
+    assert call(workbench + '/history', secondary_token)['data'] == []
+    call(workbench + '/assets/' + asset['id'] + '/content', secondary_token, expected=404)
+    call(workbench + '/estimate?key_id=' + str(other['id']), secondary_token, expected=404)
+    call(workbench + '/projects/' + project_id, secondary_token, stale, method='PUT', expected=409)
+
+    project['shots'][0]['asset_id'] = asset['id']
+    project = call(workbench + '/projects/' + project_id, data=project, method='PUT')['data']
+    storyboard_body = {**body, 'duration': 4, 'asset_id': asset['id']}
+    headers = {'X-Video-Project-ID': project_id, 'X-Video-Shot-ID': shot_id}
+    created = call('/v1/videos', other['key'], storyboard_body, extra_headers=headers)
+    call('/v1/videos', other['key'], storyboard_body, extra_headers=headers, expected=429)
+    for _ in range(32):
+        records = call(workbench + '/history?project_id=' + project_id)['data']
+        if records and records[0]['response']['status'] == 'completed':
+            break
+        time.sleep(1)
+    record = records[0]
+    assert record['id'] == created['id'] and record['shot_id'] == shot_id
+    assert record['request']['asset_id'] == asset['id'] and 'data:image' not in json.dumps(record)
+    assert abs(record['billed_cost'] - 0.08) < 0.000001
+    call(workbench + '/assets/' + asset['id'], method='DELETE')
+    call(workbench + '/projects/' + project_id, method='DELETE')
+    assert call(workbench + '/projects')['data'] == []
+    assert any(row['id'] == created['id'] for row in call(workbench + '/history')['data'])
+    print('Workbench smoke passed: projects, revisions, private image upload, owner isolation, shot tasks, history and estimates')
     print('Muse smoke passed: group/account/keys, background settlement, owner isolation, downloads, and failure without charges')
 
 

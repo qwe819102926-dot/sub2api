@@ -47,9 +47,12 @@ type MuseVideoTask struct {
 	RequestedSeconds, PollAttempts                      int
 	PricePerSecond, RateMultiplier, ReservedCost        float64
 	CreatedAt, ExpiresAt                                time.Time
+	ProjectID, ShotID                                   *string
+	RequestSnapshot                                     json.RawMessage
 }
 
 type MuseVideoRepository interface {
+	VideoWorkbenchRepository
 	Reserve(ctx context.Context, task *MuseVideoTask, simpleMode bool) error
 	Accept(ctx context.Context, task *MuseVideoTask) error
 	Get(ctx context.Context, id string, userID, keyID, groupID int64) (*MuseVideoTask, error)
@@ -68,13 +71,16 @@ type MuseVideoService struct {
 }
 
 type MuseVideoRequest struct {
-	Model       string `json:"model"`
-	Prompt      string `json:"prompt"`
-	Duration    int    `json:"duration"`
-	AspectRatio string `json:"aspect_ratio"`
-	Resolution  string `json:"resolution"`
-	Size        string `json:"size"`
-	Timeout     int    `json:"timeout"`
+	Model       string          `json:"model"`
+	Prompt      string          `json:"prompt"`
+	Duration    int             `json:"duration"`
+	AspectRatio string          `json:"aspect_ratio"`
+	Resolution  string          `json:"resolution"`
+	Size        string          `json:"size"`
+	Timeout     int             `json:"timeout"`
+	ProjectID   *string         `json:"-"`
+	ShotID      *string         `json:"-"`
+	Snapshot    json.RawMessage `json:"-"`
 }
 
 func ParseMuseVideoRequest(body []byte) (MuseVideoRequest, error) {
@@ -201,7 +207,7 @@ func requestMuse(ctx context.Context, client HTTPUpstream, account *Account, bas
 }
 
 func readMuseJSON(resp *http.Response) ([]byte, error) {
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, museMaxJSONResponse+1))
 	if err != nil || len(body) > museMaxJSONResponse || !json.Valid(body) {
 		return nil, errors.New("invalid Muse JSON response")
@@ -426,6 +432,7 @@ func (s *MuseVideoService) submit(ctx context.Context, key *APIKey, sub *UserSub
 		ID: "task_" + uuid.NewString(), UserID: key.UserID, APIKeyID: key.ID, GroupID: key.Group.ID, AccountID: account.ID,
 		UpstreamBaseURL: base, Status: "submitting", RequestedSeconds: req.Duration, Resolution: museVideoResolution(req),
 		PricePerSecond: musePricePerSecond, CreatedAt: time.Now().UTC(),
+		ProjectID: req.ProjectID, ShotID: req.ShotID, RequestSnapshot: req.Snapshot,
 	}
 	if price := key.Group.GetVideoPriceForModel(MuseVideoModel, task.Resolution); price != nil {
 		task.PricePerSecond = *price
@@ -541,7 +548,7 @@ func (s *MuseVideoService) Content(ctx context.Context, task *MuseVideoTask, byt
 	}
 	contentType := strings.ToLower(strings.TrimSpace(strings.SplitN(resp.Header.Get("Content-Type"), ";", 2)[0]))
 	if contentType != "video/mp4" && contentType != "application/octet-stream" {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return nil, &museUpstreamError{Status: http.StatusBadGateway, Code: "invalid_video_response"}
 	}
 	return resp, nil
@@ -577,7 +584,7 @@ func (s *AccountTestService) testMuseVideoAccount(c *gin.Context, account *Accou
 		return s.sendErrorAndEnd(c, "Could not connect to Muse")
 	}
 	if resp.StatusCode != http.StatusOK {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Muse model list returned HTTP %d", resp.StatusCode))
 	}
 	payload, err := readMuseJSON(resp)

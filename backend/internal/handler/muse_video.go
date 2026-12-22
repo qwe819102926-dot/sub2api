@@ -65,6 +65,11 @@ func (h *OpenAIGatewayHandler) MuseVideoCreate(c *gin.Context) {
 		writeMuseVideoError(c, err)
 		return
 	}
+	body, request, err = h.museVideo.PrepareWorkbenchRequest(c.Request.Context(), key, body, request, c.GetHeader("X-Video-Project-ID"), c.GetHeader("X-Video-Shot-ID"))
+	if err != nil {
+		writeMuseVideoError(c, err)
+		return
+	}
 	setOpsRequestContext(c, request.Model, false)
 	setOpsEndpointContext(c, "", int16(service.RequestTypeSync))
 	if key.Group.ModelAllowlistEnabled() && len(key.Group.ModelAllowlist.FilterForListing([]string{request.Model})) == 0 {
