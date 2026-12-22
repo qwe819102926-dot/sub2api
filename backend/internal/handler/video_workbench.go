@@ -72,9 +72,11 @@ func (h *OpenAIGatewayHandler) SaveVideoProject(c *gin.Context) {
 		available[asset.ID] = true
 	}
 	for _, shot := range project.Shots {
-		if shot.AssetID != "" && !available[shot.AssetID] {
-			response.NotFound(c, "Reference image not found")
-			return
+		for _, id := range shot.AssetIDs {
+			if !available[id] {
+				response.NotFound(c, "Reference image not found")
+				return
+			}
 		}
 	}
 	if response.ErrorFrom(c, store.SaveVideoProject(c.Request.Context(), owner, &project)) {

@@ -15,14 +15,15 @@ import (
 var ErrVideoProjectConflict = infraerrors.Conflict("project_conflict", "Project changed in another session. Reload before saving.")
 
 type VideoShot struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Prompt      string `json:"prompt"`
-	Duration    int    `json:"duration"`
-	AspectRatio string `json:"aspect_ratio"`
-	Resolution  string `json:"resolution"`
-	AssetID     string `json:"asset_id,omitempty"`
-	ImageURL    string `json:"image_url,omitempty"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Prompt      string   `json:"prompt"`
+	Duration    int      `json:"duration"`
+	AspectRatio string   `json:"aspect_ratio"`
+	Resolution  string   `json:"resolution"`
+	AssetID     string   `json:"asset_id,omitempty"`
+	AssetIDs    []string `json:"asset_ids,omitempty"`
+	ImageURL    string   `json:"image_url,omitempty"`
 }
 
 type VideoProject struct {
@@ -78,7 +79,8 @@ func ValidateVideoProject(project *VideoProject) error {
 		return infraerrors.BadRequest("invalid_project", "Use a project name and at most 100 shots")
 	}
 	seen := map[string]bool{}
-	for _, shot := range project.Shots {
+	for i := range project.Shots {
+		shot := &project.Shots[i]
 		if _, err := uuid.Parse(shot.ID); err != nil || seen[shot.ID] {
 			return infraerrors.BadRequest("invalid_shot", "Invalid or duplicate shot ID")
 		}
@@ -91,11 +93,11 @@ func ValidateVideoProject(project *VideoProject) error {
 		default:
 			return infraerrors.BadRequest("invalid_shot", "Invalid aspect ratio")
 		}
-		if shot.AssetID != "" {
-			if _, err := uuid.Parse(shot.AssetID); err != nil {
-				return infraerrors.BadRequest("invalid_asset", "Invalid asset ID")
-			}
+		ids, err := normalizeVideoAssetIDs(shot.AssetID, shot.AssetIDs)
+		if err != nil {
+			return err
 		}
+		shot.AssetID, shot.AssetIDs = "", ids
 		if len(shot.ImageURL) > 2048 || (shot.ImageURL != "" && !strings.HasPrefix(shot.ImageURL, "https://")) {
 			return infraerrors.BadRequest("invalid_asset", "Use an HTTPS image URL")
 		}
@@ -104,6 +106,27 @@ func ValidateVideoProject(project *VideoProject) error {
 		project.Shots = []VideoShot{}
 	}
 	return nil
+}
+
+func normalizeVideoAssetIDs(legacy string, ids []string) ([]string, error) {
+	result := make([]string, 0, len(ids)+1)
+	seen := make(map[string]bool)
+	for _, id := range append(append([]string{}, ids...), legacy) {
+		if id == "" {
+			continue
+		}
+		if _, err := uuid.Parse(id); err != nil {
+			return nil, infraerrors.BadRequest("invalid_asset", "Invalid asset ID")
+		}
+		if !seen[id] {
+			result = append(result, id)
+			seen[id] = true
+		}
+	}
+	if len(result) > 10 {
+		return nil, infraerrors.BadRequest("invalid_asset", "Use at most 10 reference images")
+	}
+	return result, nil
 }
 
 // PrepareWorkbenchRequest binds project metadata and private image bytes to the authenticated owner.
@@ -118,6 +141,17 @@ func (s *MuseVideoService) PrepareWorkbenchRequest(ctx context.Context, key *API
 			return nil, req, infraerrors.BadRequest("invalid_asset", "Invalid asset ID")
 		}
 		delete(payload, "asset_id")
+	}
+	var assetIDs []string
+	if raw, ok := payload["asset_ids"]; ok {
+		if err := json.Unmarshal(raw, &assetIDs); err != nil {
+			return nil, req, infraerrors.BadRequest("invalid_asset", "Invalid asset IDs")
+		}
+		delete(payload, "asset_ids")
+	}
+	assetIDs, err := normalizeVideoAssetIDs(assetID, assetIDs)
+	if err != nil {
+		return nil, req, err
 	}
 	if projectID != "" || shotID != "" {
 		if _, err := uuid.Parse(projectID); err != nil {
@@ -146,22 +180,29 @@ func (s *MuseVideoService) PrepareWorkbenchRequest(ctx context.Context, key *API
 	if strings.HasPrefix(imageURL, "https://") {
 		snapshot["image_url"] = imageURL
 	}
-	if assetID != "" {
-		if _, err := uuid.Parse(assetID); err != nil {
-			return nil, req, ErrMuseVideoNotFound
-		}
-		asset, err := s.store.GetVideoAsset(ctx, key.UserID, assetID)
-		if err != nil {
-			return nil, req, err
+	if len(assetIDs) > 0 {
+		images := make([]string, 0, len(assetIDs))
+		for _, id := range assetIDs {
+			asset, err := s.store.GetVideoAsset(ctx, key.UserID, id)
+			if err != nil {
+				return nil, req, err
+			}
+			images = append(images, "data:"+asset.ContentType+";base64,"+base64.StdEncoding.EncodeToString(asset.Content))
 		}
 		for _, field := range []string{"image", "image_url", "reference_image", "images"} {
 			delete(payload, field)
 		}
-		payload["image_url"], _ = json.Marshal("data:" + asset.ContentType + ";base64," + base64.StdEncoding.EncodeToString(asset.Content))
-		snapshot["asset_id"] = assetID
+		if len(images) == 1 {
+			payload["image_url"], _ = json.Marshal(images[0])
+			snapshot["asset_id"] = assetIDs[0]
+		} else {
+			payload["images"], _ = json.Marshal(images)
+		}
+		delete(snapshot, "image_url")
+		snapshot["asset_ids"] = assetIDs
 	}
 	req.Snapshot, _ = json.Marshal(snapshot)
-	body, err := json.Marshal(payload)
+	body, err = json.Marshal(payload)
 	return body, req, err
 }
 

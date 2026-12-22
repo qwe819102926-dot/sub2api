@@ -29,6 +29,11 @@ def serve():
             if data.get('model') != 'muse-video-2.0':
                 self.reply(400, {'error': {'code': 'invalid_request'}})
                 return
+            if data.get('prompt') == 'workbench multiple reference smoke':
+                images = data.get('images', [])
+                if len(images) != 2 or not all(image.startswith('data:image/png;base64,') for image in images):
+                    self.reply(400, {'error': {'code': 'invalid_request'}})
+                    return
             task_id = 'upstream_' + str(len(tasks) + 1)
             tasks[task_id] = {'seconds': data.get('duration', 6), 'failed': data['prompt'] == 'fail', 'polled': 0}
             self.reply(200, {'id': task_id, 'task_id': task_id, 'status': 'queued', 'progress': 10})
@@ -190,9 +195,11 @@ def smoke(base, token, upstream):
     call(workbench + '/estimate?key_id=' + str(other['id']), secondary_token, expected=404)
     call(workbench + '/projects/' + project_id, secondary_token, stale, method='PUT', expected=409)
 
-    project['shots'][0]['asset_id'] = asset['id']
+    with urlopen(request, timeout=20) as response:
+        second_asset = json.load(response)['data']
+    project['shots'][0]['asset_ids'] = [asset['id'], second_asset['id']]
     project = call(workbench + '/projects/' + project_id, data=project, method='PUT')['data']
-    storyboard_body = {**body, 'duration': 4, 'asset_id': asset['id']}
+    storyboard_body = {**body, 'prompt': 'workbench multiple reference smoke', 'duration': 4, 'asset_ids': [asset['id'], second_asset['id']]}
     headers = {'X-Video-Project-ID': project_id, 'X-Video-Shot-ID': shot_id}
     created = call('/v1/videos', other['key'], storyboard_body, extra_headers=headers)
     call('/v1/videos', other['key'], storyboard_body, extra_headers=headers, expected=429)
@@ -203,9 +210,10 @@ def smoke(base, token, upstream):
         time.sleep(1)
     record = records[0]
     assert record['id'] == created['id'] and record['shot_id'] == shot_id
-    assert record['request']['asset_id'] == asset['id'] and 'data:image' not in json.dumps(record)
+    assert record['request']['asset_ids'] == [asset['id'], second_asset['id']] and 'data:image' not in json.dumps(record)
     assert abs(record['billed_cost'] - 0.08) < 0.000001
     call(workbench + '/assets/' + asset['id'], method='DELETE')
+    call(workbench + '/assets/' + second_asset['id'], method='DELETE')
     call(workbench + '/projects/' + project_id, method='DELETE')
     assert call(workbench + '/projects')['data'] == []
     assert any(row['id'] == created['id'] for row in call(workbench + '/history')['data'])

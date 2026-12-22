@@ -1,5 +1,10 @@
 export default {
   videoWorkbench: {
+    references: 'References ({count}/10 selected)',
+    referenceHint:
+      'Click library images to select or deselect up to 10, in selection order. Multiple references may take longer to generate.',
+    referenceLimit: 'Select up to 10 reference images per shot.',
+    removeReference: 'Deselect reference',
     title: 'Video workbench',
     projects: 'Projects',
     newProject: 'New project',

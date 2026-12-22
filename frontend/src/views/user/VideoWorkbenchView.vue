@@ -211,26 +211,33 @@
                     :placeholder="t('videoGeneration.promptPlaceholder')"
                   />
                 </label>
-                <label class="block"
-                  ><span class="input-label">{{
-                    t('videoWorkbench.assets')
-                  }}</span
-                  ><select
-                    v-model="shot.asset_id"
-                    class="input"
-                    @change="shot.image_url = ''"
-                  >
-                    <option value="">{{ t('videoWorkbench.noAsset') }}</option>
-                    <option
-                      v-for="asset in assets"
-                      :key="asset.id"
-                      :value="asset.id"
+                <div>
+                  <span class="input-label">{{
+                    t('videoWorkbench.references', {
+                      count: shot.asset_ids?.length ?? 0,
+                    })
+                  }}</span>
+                  <p class="text-xs text-gray-500">
+                    {{ t('videoWorkbench.referenceHint') }}
+                  </p>
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    <button
+                      v-for="id in shot.asset_ids"
+                      :key="id"
+                      type="button"
+                      class="flex max-w-full items-center gap-2 rounded-lg border border-primary-200 px-2 py-1 text-xs text-primary-700"
+                      @click="useAsset(id)"
                     >
-                      {{ asset.name }}
-                    </option>
-                  </select></label
-                >
-                <label v-if="!shot.asset_id" class="block"
+                      <span class="truncate">{{
+                        assets.find((asset) => asset.id === id)?.name || id
+                      }}</span>
+                      <span :aria-label="t('videoWorkbench.removeReference')"
+                        >×</span
+                      >
+                    </button>
+                  </div>
+                </div>
+                <label v-if="!shot.asset_ids?.length" class="block"
                   ><span class="input-label">{{
                     t('videoGeneration.referenceImage')
                   }}</span
@@ -393,6 +400,7 @@
                 >{{ t('videoWorkbench.upload')
                 }}<input
                   type="file"
+                  multiple
                   class="sr-only"
                   accept="image/jpeg,image/png,image/gif,image/webp"
                   :disabled="busy"
@@ -419,12 +427,22 @@
                 class="overflow-hidden rounded-lg border border-gray-100 dark:border-dark-700"
               >
                 <button
-                  class="block aspect-square w-full bg-gray-100 dark:bg-dark-800"
+                  class="relative block aspect-square w-full bg-gray-100 dark:bg-dark-800"
+                  :class="{
+                    'ring-2 ring-inset ring-primary-500':
+                      shot?.asset_ids?.includes(asset.id),
+                  }"
+                  :aria-pressed="shot?.asset_ids?.includes(asset.id) ?? false"
                   :disabled="busy || !shot"
                   :aria-label="t('videoWorkbench.useAsset')"
                   @click="useAsset(asset.id)"
                 >
                   <VideoAssetImage :id="asset.id" :name="asset.name" />
+                  <span
+                    v-if="shot?.asset_ids?.includes(asset.id)"
+                    class="absolute right-1 top-1 rounded-full bg-primary-600 px-2 py-1 text-xs font-semibold text-white"
+                    >{{ (shot.asset_ids?.indexOf(asset.id) ?? 0) + 1 }} ✓</span
+                  >
                 </button>
                 <div class="flex items-center gap-1 px-2 py-1">
                   <span

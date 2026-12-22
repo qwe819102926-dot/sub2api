@@ -29,6 +29,7 @@ vi.mock('@/api/videoWorkbench', () => ({
   videoWorkbenchAPI: {
     projects: vi.fn(),
     assets: vi.fn(),
+    assetContent: vi.fn(async () => new Blob()),
     history: vi.fn(),
     estimate: vi.fn(),
     save: vi.fn(),
@@ -122,6 +123,48 @@ describe('Video workbench', () => {
     await flushPromises()
     expect(createVideoTask).not.toHaveBeenCalled()
     expect(wrapper.get('[role="alert"]').text()).toContain('Project changed')
+    wrapper.unmount()
+  })
+
+  it('preserves legacy references and submits multiple selected assets', async () => {
+    const first = '4d35992d-7507-4b69-a3de-27c1686c732b'
+    const second = 'd3a1aa57-9e55-4ac5-9457-f614a576b022'
+    vi.mocked(videoWorkbenchAPI.projects).mockResolvedValue([
+      {
+        ...structuredClone(project),
+        shots: [{ ...project.shots[0], asset_id: first }],
+      },
+    ])
+    vi.mocked(videoWorkbenchAPI.assets).mockResolvedValue(
+      [first, second].map((id) => ({
+        id,
+        name: id,
+        content_type: 'image/png',
+        size_bytes: 10,
+        created_at: '',
+      })),
+    )
+    const wrapper = mount(VideoWorkbenchView, {
+      global: { stubs: { RouterLink: true, VideoAssetImage: true } },
+    })
+    await flushPromises()
+    const choices = wrapper.findAll('button[aria-pressed]')
+    expect(choices[0].attributes('aria-pressed')).toBe('true')
+    await choices[1].trigger('click')
+    expect(choices[1].attributes('aria-pressed')).toBe('true')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(createVideoTask).toHaveBeenCalledWith(
+      'test-muse-key',
+      expect.objectContaining({ asset_ids: [first, second] }),
+      expect.anything(),
+      expect.anything(),
+    )
+    expect(videoWorkbenchAPI.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        shots: [expect.objectContaining({ asset_ids: [first, second] })],
+      }),
+    )
     wrapper.unmount()
   })
 

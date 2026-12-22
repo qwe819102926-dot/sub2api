@@ -118,7 +118,7 @@ export function useVideoWorkbench() {
       duration: 6,
       aspect_ratio: '16:9',
       resolution: '720p',
-      asset_id: '',
+      asset_ids: [],
       image_url: '',
     }
   }
@@ -127,6 +127,15 @@ export function useVideoWorkbench() {
   }
   function loadProject(item: VideoProject) {
     project.value = JSON.parse(JSON.stringify(item))
+    for (const shot of project.value!.shots) {
+      shot.asset_ids = [
+        ...new Set([
+          ...(shot.asset_ids ?? []),
+          ...(shot.asset_id ? [shot.asset_id] : []),
+        ]),
+      ]
+      delete shot.asset_id
+    }
     saved.value = JSON.stringify(project.value)
     projectChoice.value = item.id
     shotId.value = item.shots[0]?.id ?? ''
@@ -160,7 +169,11 @@ export function useVideoWorkbench() {
   function duplicateShot() {
     if (!project.value || !shot.value || project.value.shots.length >= 100)
       return
-    const item = { ...shot.value, id: crypto.randomUUID() }
+    const item = {
+      ...shot.value,
+      asset_ids: [...(shot.value.asset_ids ?? [])],
+      id: crypto.randomUUID(),
+    }
     project.value.shots.splice(shotIndex.value + 1, 0, item)
     shotId.value = item.id
   }
@@ -229,19 +242,29 @@ export function useVideoWorkbench() {
   }
   function useAsset(id: string) {
     if (shot.value) {
-      shot.value.asset_id = id
+      const ids = shot.value.asset_ids ?? []
+      if (ids.includes(id))
+        shot.value.asset_ids = ids.filter((value) => value !== id)
+      else if (ids.length < 10) shot.value.asset_ids = [...ids, id]
+      else {
+        error.value = t('videoWorkbench.referenceLimit')
+        return
+      }
       shot.value.image_url = ''
     }
   }
   async function uploadAsset(event: Event) {
     const input = event.target as HTMLInputElement
-    const file = input.files?.[0]
+    const files = Array.from(input.files ?? [])
     input.value = ''
-    if (!file) return
+    if (!files.length) return
     if (
-      file.size > 5 * 1024 * 1024 ||
-      !['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(
-        file.type,
+      files.some(
+        (file) =>
+          file.size > 5 * 1024 * 1024 ||
+          !['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(
+            file.type,
+          ),
       )
     ) {
       error.value = t('videoWorkbench.assetLimit')
@@ -250,9 +273,12 @@ export function useVideoWorkbench() {
     uploading.value = true
     error.value = ''
     try {
-      const asset = await videoWorkbenchAPI.upload(file)
-      assets.value.unshift(asset)
-      useAsset(asset.id)
+      for (const file of files) {
+        const asset = await videoWorkbenchAPI.upload(file)
+        assets.value.unshift(asset)
+        if (shot.value && (shot.value.asset_ids?.length ?? 0) < 10)
+          useAsset(asset.id)
+      }
     } catch (err) {
       error.value = message(err)
     } finally {
@@ -264,8 +290,10 @@ export function useVideoWorkbench() {
     try {
       await videoWorkbenchAPI.deleteAsset(id)
       assets.value = assets.value.filter((item) => item.id !== id)
-      for (const item of project.value?.shots ?? [])
-        if (item.asset_id === id) item.asset_id = ''
+      for (const item of project.value?.shots ?? []) {
+        item.asset_ids = (item.asset_ids ?? []).filter((value) => value !== id)
+        if (item.asset_id === id) delete item.asset_id
+      }
     } catch (err) {
       error.value = message(err)
     }
@@ -388,8 +416,13 @@ export function useVideoWorkbench() {
     )
       return
     const clone = { ...freshShot(), ...item.request, id: crypto.randomUUID() }
-    if (!assets.value.some((asset) => asset.id === clone.asset_id))
-      clone.asset_id = ''
+    clone.asset_ids = [
+      ...new Set([
+        ...(clone.asset_ids ?? []),
+        ...(clone.asset_id ? [clone.asset_id] : []),
+      ]),
+    ].filter((id) => assets.value.some((asset) => asset.id === id))
+    delete clone.asset_id
     project.value.shots.push(clone)
     shotId.value = clone.id
   }
@@ -450,8 +483,8 @@ export function useVideoWorkbench() {
           duration: item.duration,
           aspect_ratio: item.aspect_ratio,
           resolution: item.resolution,
-          ...(item.asset_id
-            ? { asset_id: item.asset_id }
+          ...(item.asset_ids?.length
+            ? { asset_ids: item.asset_ids }
             : item.image_url
               ? { image_url: item.image_url }
               : {}),

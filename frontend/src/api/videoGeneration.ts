@@ -8,6 +8,7 @@ export interface VideoGenerationRequest {
   resolution: '720p' | '1080p'
   image_url?: string
   asset_id?: string
+  asset_ids?: string[]
 }
 
 export interface VideoShotContext {

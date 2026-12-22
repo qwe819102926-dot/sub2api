@@ -9,6 +9,7 @@ export interface VideoShot {
   aspect_ratio: string
   resolution: '720p' | '1080p'
   asset_id?: string
+  asset_ids?: string[]
   image_url?: string
 }
 

@@ -1,5 +1,10 @@
 export default {
   videoWorkbench: {
+    references: '参考素材（已选 {count}/10）',
+    referenceHint:
+      '点击素材库图片可选择或取消，最多 10 张，按选中顺序提交。多图生成可能耗时更长。',
+    referenceLimit: '每个分镜最多选择 10 张参考图。',
+    removeReference: '取消选择',
     title: '视频工作台',
     projects: '项目',
     newProject: '新建项目',
