@@ -172,6 +172,7 @@ export default {
     batchImage: '批量生图',
     imageGeneration: '生图',
     videoGeneration: '视频生成',
+    infiniteCanvas: '无限画布',
     usage: '使用记录',
     redeem: '兑换',
     affiliate: '邀请返利',

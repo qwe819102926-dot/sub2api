@@ -172,6 +172,7 @@ export default {
     batchImage: 'Batch Images',
     imageGeneration: 'Image Generation',
     videoGeneration: 'Video Generation',
+    infiniteCanvas: 'Infinite Canvas',
     usage: 'Usage',
     redeem: 'Redeem',
     affiliate: 'Affiliate Rebates',
