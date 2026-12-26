@@ -1,4 +1,10 @@
 export default {
+  assignmentPlan: 'Subscription plan',
+  assignmentQuotaConflict: 'This user already has a different quota type. Revoke the existing subscription before assigning this plan.',
+  selectAssignmentPlan: 'Select the plan to assign',
+  assignmentPlanHint: 'Grants the same validity and image allowance as purchasing this plan, without charging the user’s wallet.',
+  assignmentValidity: 'Valid for {days} days',
+  assignmentPlansError: 'Could not load plans. Close this dialog and try again.',
   packageImages: 'Total package images',
   configHint: '0 keeps monetary / token billing. A positive number creates an image package; select a subscription group with image generation enabled. Images do not reset during the term. Each 1K / 2K / 4K image uses one image credit.',
   invalidCount: 'Enter an integer from 0 to 1,000,000,000',

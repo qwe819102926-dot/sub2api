@@ -1,4 +1,10 @@
 export default {
+  assignmentPlan: '分配套餐',
+  assignmentQuotaConflict: '该用户已有不同额度类型的订阅，请先撤销原订阅，再按所选套餐重新分配。',
+  selectAssignmentPlan: '请选择要分配的套餐',
+  assignmentPlanHint: '按套餐配置发放有效期和生图张数，与购买一致；手动分配不扣用户余额。',
+  assignmentValidity: '有效期 {days} 天',
+  assignmentPlansError: '套餐加载失败，请关闭分配窗口后重试',
   packageImages: '生图套餐总张数',
   configHint: '0 表示沿用金额 / Token 订阅。大于 0 时为独立生图套餐；请选择开启生图的订阅分组。有效期内累计扣张，不自动重置，1K / 2K / 4K 均每张扣 1 张。',
   invalidCount: '请输入 0 到 1,000,000,000 的整数张数',

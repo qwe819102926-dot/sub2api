@@ -2122,12 +2122,14 @@ export interface SubscriptionProgress {
 }
 
 export interface AssignSubscriptionRequest {
+  plan_id?: number
   user_id: number
   group_id: number
   validity_days?: number
 }
 
 export interface BulkAssignSubscriptionRequest {
+  plan_id?: number
   user_ids: number[]
   group_id: number
   validity_days?: number

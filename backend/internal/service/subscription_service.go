@@ -477,6 +477,7 @@ func (s *SubscriptionService) createSubscription(ctx context.Context, input *Ass
 
 // BulkAssignSubscriptionInput 批量分配订阅输入
 type BulkAssignSubscriptionInput struct {
+	SourcePlanID *int64
 	UserIDs      []int64
 	GroupID      int64
 	ValidityDays int
@@ -497,6 +498,15 @@ type BulkAssignResult struct {
 
 // BulkAssignSubscription 批量分配订阅
 func (s *SubscriptionService) BulkAssignSubscription(ctx context.Context, input *BulkAssignSubscriptionInput) (*BulkAssignResult, error) {
+	if input == nil {
+		return nil, ErrSubscriptionNilInput
+	}
+	assignment, err := s.resolveAdminAssignmentPlan(ctx, &AssignSubscriptionInput{
+		SourcePlanID: input.SourcePlanID, GroupID: input.GroupID, ValidityDays: input.ValidityDays, AssignedBy: input.AssignedBy, Notes: input.Notes,
+	})
+	if err != nil {
+		return nil, err
+	}
 	result := &BulkAssignResult{
 		Subscriptions: make([]UserSubscription, 0),
 		Errors:        make([]string, 0),
@@ -504,13 +514,9 @@ func (s *SubscriptionService) BulkAssignSubscription(ctx context.Context, input 
 	}
 
 	for _, userID := range input.UserIDs {
-		sub, reused, err := s.assignSubscriptionWithReuse(ctx, &AssignSubscriptionInput{
-			UserID:       userID,
-			GroupID:      input.GroupID,
-			ValidityDays: input.ValidityDays,
-			AssignedBy:   input.AssignedBy,
-			Notes:        input.Notes,
-		})
+		userAssignment := *assignment
+		userAssignment.UserID = userID
+		sub, reused, err := s.assignSubscriptionWithReuse(ctx, &userAssignment)
 		if err != nil {
 			result.FailedCount++
 			result.Errors = append(result.Errors, fmt.Sprintf("user %d: %v", userID, err))
@@ -551,9 +557,15 @@ func (s *SubscriptionService) assignSubscriptionWithReuse(ctx context.Context, i
 		if getErr != nil {
 			return nil, false, getErr
 		}
+		if (sub.ImageLimit > 0) != (input.ImageLimit > 0) {
+			return nil, false, ErrSubscriptionAssignConflict.WithMetadata(map[string]string{"conflict_reason": "quota_type_mismatch"})
+		}
 		now := time.Now()
 		if sub.Status == SubscriptionStatusExpired ||
 			(sub.Status != SubscriptionStatusSuspended && !sub.ExpiresAt.After(now)) {
+			if input.ImageLimit > 0 {
+				return s.renewAssignedImageSubscription(ctx, sub.ID, input)
+			}
 			validityDays := normalizeAssignValidityDays(input.ValidityDays)
 			if err := s.updateExistingSubscriptionTerm(ctx, sub.ID, validityDays, input.Notes, true); err != nil {
 				return nil, false, err
@@ -592,6 +604,12 @@ func (s *SubscriptionService) assignSubscriptionWithReuse(ctx context.Context, i
 func detectAssignSemanticConflict(existing *UserSubscription, input *AssignSubscriptionInput) (string, bool) {
 	if existing == nil || input == nil {
 		return "", false
+	}
+	if existing.ImageLimit != input.ImageLimit {
+		return "image_limit_mismatch", true
+	}
+	if input.SourcePlanID != nil && (existing.SourcePlanID == nil || *existing.SourcePlanID != *input.SourcePlanID) {
+		return "source_plan_mismatch", true
 	}
 
 	normalizedDays := normalizeAssignValidityDays(input.ValidityDays)

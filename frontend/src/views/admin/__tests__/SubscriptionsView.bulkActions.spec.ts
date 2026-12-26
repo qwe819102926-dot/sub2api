@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import SubscriptionsView from '../SubscriptionsView.vue'
 
-const { list, bulkAction, bulkAssign, listUsers, showError } = vi.hoisted(() => ({
-  list: vi.fn(), bulkAction: vi.fn(), bulkAssign: vi.fn(), listUsers: vi.fn(), showError: vi.fn()
+const { list, bulkAction, bulkAssign, assign, getPlans, listUsers, showError } = vi.hoisted(() => ({
+  list: vi.fn(), bulkAction: vi.fn(), bulkAssign: vi.fn(), assign: vi.fn(), getPlans: vi.fn(), listUsers: vi.fn(), showError: vi.fn()
 }))
+vi.mock('@/api/admin/payment', () => ({ adminPaymentAPI: { getPlans } }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
-    subscriptions: { list, bulkAction, bulkAssign },
+    subscriptions: { list, bulkAction, bulkAssign, assign },
     groups: { getAll: vi.fn().mockResolvedValue([]) },
     usage: { searchUsers: listUsers }
   }
@@ -48,6 +49,7 @@ beforeEach(async () => {
   sessionStorage.clear()
   localStorage.setItem('auth_user', JSON.stringify({ id: 777 }))
   list.mockResolvedValue({ items: rows, total: 60, pages: 3 })
+  getPlans.mockResolvedValue({ data: [] })
   wrapper = mountView()
   await flushPromises()
 })
@@ -60,6 +62,78 @@ async function select(ids: number[]) {
   wrapper.getComponent({ name: 'DataTable' }).vm.$emit('update:selectedKeys', ids)
   await flushPromises()
 }
+
+describe('assigning subscription plans', () => {
+  async function openPlanAssignment(plans: unknown[], batch = false) {
+    getPlans.mockResolvedValue({ data: plans })
+    await wrapper.findAll('button').find(button => button.text() === 'admin.subscriptions.assignSubscription')!.trigger('click')
+    const form = wrapper.get('#assign-subscription-form')
+    if (batch) await form.get('input[type="checkbox"]').setValue(true)
+    form.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 7)
+    await flushPromises()
+    return form
+  }
+
+  async function chooseUser(id: number) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    listUsers.mockResolvedValue([{ id, email: 'user' + id + '@example.com' }])
+    const form = wrapper.get('#assign-subscription-form')
+    const search = form.get('[data-assign-user-search] input')
+    await search.trigger('focus')
+    await search.setValue('user' + id)
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    await form.get('[data-assign-user-search] button').trigger('click')
+  }
+
+  const plan = { id: 90, group_id: 7, name: '30 days / 1 image', validity_days: 30, validity_unit: 'days', image_limit: 1 }
+
+  it('automatically selects the only plan and assigns its ID without custom duration', async () => {
+    const form = await openPlanAssignment([plan])
+    expect(form.get('[data-test="assignment-plan"]').attributes('modelvalue')).toBe('90')
+    expect(form.get('[data-test="assignment-plan-summary"]').text()).toContain('imageSubscription.packageTotal')
+    expect(form.find('input[type="number"]').exists()).toBe(false)
+    await chooseUser(11)
+    assign.mockResolvedValue({ id: 77 })
+    await form.trigger('submit')
+    await flushPromises()
+    expect(assign).toHaveBeenCalledWith({ user_id: 11, group_id: 7, plan_id: 90 })
+  })
+
+  it('requires selection when the group has multiple plans', async () => {
+    const form = await openPlanAssignment([plan, { ...plan, id: 91, image_limit: 100 }])
+    await chooseUser(11)
+    await form.trigger('submit')
+    expect(assign).not.toHaveBeenCalled()
+    form.findAllComponents({ name: 'Select' })[1]!.vm.$emit('update:modelValue', 91)
+    await flushPromises()
+    assign.mockResolvedValue({ id: 77 })
+    await form.trigger('submit')
+    await flushPromises()
+    expect(assign).toHaveBeenCalledWith({ user_id: 11, group_id: 7, plan_id: 91 })
+  })
+
+  it('applies the same selected plan to a batch', async () => {
+    const form = await openPlanAssignment([plan], true)
+    await chooseUser(11)
+    await chooseUser(22)
+    bulkAssign.mockResolvedValue({ success_count: 2, failed_count: 0, subscriptions: [{ user_id: 11 }, { user_id: 22 }], errors: [] })
+    await form.trigger('submit')
+    await flushPromises()
+    expect(bulkAssign).toHaveBeenCalledWith({ user_ids: [11, 22], group_id: 7, plan_id: 90 })
+  })
+
+  it('blocks assignment if plans could not be loaded', async () => {
+    getPlans.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.findAll('button').find(button => button.text() === 'admin.subscriptions.assignSubscription')!.trigger('click')
+    const form = wrapper.get('#assign-subscription-form')
+    form.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 7)
+    await flushPromises()
+    expect(form.text()).toContain('imageSubscription.assignmentPlansError')
+    await form.trigger('submit')
+    expect(assign).not.toHaveBeenCalled()
+  })
+})
 
 describe('subscription bulk operations', () => {
   it('uses eligible selected rows and retains failures and untouched selections after a partial result', async () => {
@@ -112,6 +186,7 @@ describe('subscription bulk operations', () => {
     const form = wrapper.get('#assign-subscription-form')
     await form.get('input[type="checkbox"]').setValue(true)
     form.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 7)
+    await flushPromises()
     const search = form.get('[data-assign-user-search] input')
     for (const id of [11, 22]) {
       listUsers.mockResolvedValue([{ id, email: `user${id}@example.com` }])

@@ -608,7 +608,18 @@
           </Select>
           <p class="input-hint">{{ t('admin.subscriptions.groupHint') }}</p>
         </div>
-        <div>
+        <div v-if="assignmentPlansLoading || assignmentPlansError || assignmentGroupPlans.length">
+          <label class="input-label">{{ t('imageSubscription.assignmentPlan') }}</label>
+          <Select v-model="assignForm.plan_id" :options="assignmentPlanOptions" :disabled="submitting || assignmentPlansLoading" :placeholder="t('imageSubscription.selectAssignmentPlan')" data-test="assignment-plan" />
+          <p v-if="assignmentPlansError" class="input-hint text-red-600">{{ t('imageSubscription.assignmentPlansError') }}</p>
+          <p v-else-if="assignmentPlansLoading" class="input-hint">{{ t('common.loading') }}</p>
+          <p v-else-if="selectedAssignmentPlan" class="input-hint" data-test="assignment-plan-summary">
+            {{ t('imageSubscription.assignmentValidity', { days: assignmentValidityDays }) }}
+            <span v-if="selectedAssignmentPlan.image_limit"> · {{ t('imageSubscription.packageTotal', { count: selectedAssignmentPlan.image_limit }) }}</span>
+            <br />{{ t('imageSubscription.assignmentPlanHint') }}
+          </p>
+        </div>
+        <div v-if="!assignmentGroupPlans.length && !assignmentPlansLoading && !assignmentPlansError">
           <label class="input-label">{{ t('admin.subscriptions.form.validityDays') }}</label>
           <input v-model.number="assignForm.validity_days" type="number" min="1" max="36500" step="1" :disabled="submitting" class="input" />
           <p class="input-hint">{{ t('admin.subscriptions.validityHint') }}</p>
@@ -629,7 +640,7 @@
           <button
             type="submit"
             form="assign-subscription-form"
-            :disabled="submitting || (batchAssignEnabled && assignUsers.length === 0)"
+            :disabled="submitting || assignmentPlansLoading || assignmentPlansError || (assignmentGroupPlans.length > 0 && !selectedAssignmentPlan) || (batchAssignEnabled && assignUsers.length === 0)"
             class="btn btn-primary"
           >
             <svg
@@ -845,10 +856,13 @@
 import SubscriptionImageUsage from '@/components/common/SubscriptionImageUsage.vue'
 import SubscriptionTokenUsage from "@/components/common/SubscriptionTokenUsage.vue"
 import { hasSubscriptionTokenLimits } from "@/utils/subscriptionTokenQuota"
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
+import { extractApiErrorCode, extractApiErrorMessage, extractApiErrorMetadata } from '@/utils/apiError'
+import { adminPaymentAPI } from '@/api/admin/payment'
+import type { SubscriptionPlan } from '@/types/payment'
 import type { UserSubscription, Group, GroupPlatform, SubscriptionType } from '@/types'
 import type { SimpleUser } from '@/api/admin/usage'
 import type { SubscriptionBulkAction, SubscriptionBulkActionResult, BulkAssignSubscriptionResult } from '@/api/admin/subscriptions'
@@ -1101,7 +1115,42 @@ const restoringSubscription = ref<UserSubscription | null>(null)
 const assignForm = reactive({
   user_id: null as number | null,
   group_id: null as number | null,
+  plan_id: null as number | null,
   validity_days: 30
+})
+
+const assignmentPlans = ref<SubscriptionPlan[]>([])
+const assignmentPlansLoading = ref(false)
+const assignmentPlansError = ref(false)
+const assignmentGroupPlans = computed(() => assignmentPlans.value.filter(plan => plan.group_id === assignForm.group_id))
+const assignmentPlanOptions = computed(() => assignmentGroupPlans.value.map(plan => ({ value: plan.id, label: plan.name })))
+const selectedAssignmentPlan = computed(() => assignmentGroupPlans.value.find(plan => plan.id === assignForm.plan_id))
+const assignmentValidityDays = computed(() => {
+  const plan = selectedAssignmentPlan.value
+  if (!plan) return 0
+  const multiplier = ['week', 'weeks'].includes(plan.validity_unit) ? 7 : ['month', 'months'].includes(plan.validity_unit) ? 30 : 1
+  return plan.validity_days * multiplier
+})
+
+let assignmentPlansRequest = 0
+watch(() => [showAssignModal.value, assignForm.group_id] as const, async ([open, groupId]) => {
+  const request = ++assignmentPlansRequest
+  assignForm.plan_id = null
+  assignmentPlans.value = []
+  assignmentPlansError.value = false
+  assignmentPlansLoading.value = false
+  if (!open || !groupId) return
+  assignmentPlansLoading.value = true
+  try {
+    const response = await adminPaymentAPI.getPlans()
+    if (request !== assignmentPlansRequest) return
+    assignmentPlans.value = response.data
+    if (assignmentGroupPlans.value.length === 1) assignForm.plan_id = assignmentGroupPlans.value[0]!.id
+  } catch {
+    if (request === assignmentPlansRequest) assignmentPlansError.value = true
+  } finally {
+    if (request === assignmentPlansRequest) assignmentPlansLoading.value = false
+  }
 })
 
 const extendForm = reactive({
@@ -1335,6 +1384,7 @@ const closeAssignModal = () => {
   batchAssignResult.value = null
   assignForm.user_id = null
   assignForm.group_id = null
+  assignForm.plan_id = null
   assignForm.validity_days = 30
   // Clear user search state
   selectedUser.value = null
@@ -1345,6 +1395,14 @@ const closeAssignModal = () => {
 
 const handleAssignSubscription = async () => {
   if (submitting.value) return
+  if (assignmentPlansLoading.value || assignmentPlansError.value) {
+    appStore.showError(t('imageSubscription.assignmentPlansError'))
+    return
+  }
+  if (assignmentGroupPlans.value.length && !selectedAssignmentPlan.value) {
+    appStore.showError(t('imageSubscription.selectAssignmentPlan'))
+    return
+  }
   if (batchAssignEnabled.value ? assignUsers.value.length === 0 : !assignForm.user_id) {
     appStore.showError(t('admin.subscriptions.pleaseSelectUser'))
     return
@@ -1353,18 +1411,19 @@ const handleAssignSubscription = async () => {
     appStore.showError(t('admin.subscriptions.pleaseSelectGroup'))
     return
   }
-  if (!Number.isInteger(assignForm.validity_days) || assignForm.validity_days < 1 || assignForm.validity_days > 36500) {
+  if (!selectedAssignmentPlan.value && (!Number.isInteger(assignForm.validity_days) || assignForm.validity_days < 1 || assignForm.validity_days > 36500)) {
     appStore.showError(t('admin.subscriptions.validityDaysRequired'))
     return
   }
 
   submitting.value = true
+  const planSettings = selectedAssignmentPlan.value ? { plan_id: selectedAssignmentPlan.value.id } : { validity_days: assignForm.validity_days }
   try {
     if (batchAssignEnabled.value) {
       batchAssignResult.value = await adminAPI.subscriptions.bulkAssign({
         user_ids: assignUsers.value.map((user) => user.id),
         group_id: assignForm.group_id,
-        validity_days: assignForm.validity_days
+        ...planSettings
       })
       const result = batchAssignResult.value
       const successIds = new Set(result.subscriptions.map((subscription) => subscription.user_id))
@@ -1378,14 +1437,18 @@ const handleAssignSubscription = async () => {
     await adminAPI.subscriptions.assign({
       user_id: assignForm.user_id!,
       group_id: assignForm.group_id,
-      validity_days: assignForm.validity_days
+      ...planSettings
     })
     appStore.showSuccess(t('admin.subscriptions.subscriptionAssigned'))
     submitting.value = false
     closeAssignModal()
     loadSubscriptions()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.subscriptions.failedToAssign'))
+    if (extractApiErrorCode(error) === 'SUBSCRIPTION_ASSIGN_CONFLICT' && extractApiErrorMetadata(error)?.conflict_reason === 'quota_type_mismatch') {
+      appStore.showError(t('imageSubscription.assignmentQuotaConflict'))
+    } else {
+      appStore.showError(extractApiErrorMessage(error, t('admin.subscriptions.failedToAssign')))
+    }
     console.error('Error assigning subscription:', error)
   } finally {
     submitting.value = false
