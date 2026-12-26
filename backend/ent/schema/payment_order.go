@@ -81,6 +81,7 @@ func (PaymentOrder) Fields() []ent.Field {
 		field.Int64("plan_id").
 			Optional().
 			Nillable(),
+		field.Int64("subscription_image_limit").Default(0).NonNegative(),
 		field.Int64("subscription_group_id").
 			Optional().
 			Nillable(),

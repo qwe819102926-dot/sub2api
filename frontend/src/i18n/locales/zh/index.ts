@@ -14,7 +14,10 @@ import imageGeneration from './imageGeneration'
 import videoGeneration from './videoGeneration'
 import videoWorkbench from './videoWorkbench'
 
+import imageSubscription from './imageSubscription'
+
 export default {
+  imageSubscription,
   ...rechargeSubscription,
   ...schedulingDiagnostics,
   ...registrationIPMonitor,

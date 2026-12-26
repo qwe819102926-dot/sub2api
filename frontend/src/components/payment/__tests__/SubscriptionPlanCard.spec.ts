@@ -52,6 +52,12 @@ const mountPlanCard = (groupPlatform: string, overrides: Partial<SubscriptionPla
   });
 
 describe("SubscriptionPlanCard", () => {
+  it("shows the package image allowance instead of unlimited or monetary quotas", () => {
+    const wrapper = mountPlanCard("openai", { image_limit: 1000, daily_limit_usd: 10 });
+    expect(wrapper.find('[data-testid="image-plan-allowance"]').exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("payment.planCard.unlimited");
+    expect(wrapper.text()).not.toContain("payment.planCard.dailyLimit");
+  });
   it("shows token-only quotas without an unlimited badge", () => {
     const wrapper = mountPlanCard("openai", { daily_token_limit: 1000000, weekly_token_limit: 5000000, monthly_token_limit: 20000000 });
     expect(wrapper.text()).toContain("1,000,000");

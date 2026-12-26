@@ -49,6 +49,27 @@ func (_u *SubscriptionPlanUpdate) AddGroupID(v int64) *SubscriptionPlanUpdate {
 	return _u
 }
 
+// SetImageLimit sets the "image_limit" field.
+func (_u *SubscriptionPlanUpdate) SetImageLimit(v int64) *SubscriptionPlanUpdate {
+	_u.mutation.ResetImageLimit()
+	_u.mutation.SetImageLimit(v)
+	return _u
+}
+
+// SetNillableImageLimit sets the "image_limit" field if the given value is not nil.
+func (_u *SubscriptionPlanUpdate) SetNillableImageLimit(v *int64) *SubscriptionPlanUpdate {
+	if v != nil {
+		_u.SetImageLimit(*v)
+	}
+	return _u
+}
+
+// AddImageLimit adds value to the "image_limit" field.
+func (_u *SubscriptionPlanUpdate) AddImageLimit(v int64) *SubscriptionPlanUpdate {
+	_u.mutation.AddImageLimit(v)
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *SubscriptionPlanUpdate) SetName(v string) *SubscriptionPlanUpdate {
 	_u.mutation.SetName(v)
@@ -313,6 +334,11 @@ func (_u *SubscriptionPlanUpdate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *SubscriptionPlanUpdate) check() error {
+	if v, ok := _u.mutation.ImageLimit(); ok {
+		if err := subscriptionplan.ImageLimitValidator(v); err != nil {
+			return &ValidationError{Name: "image_limit", err: fmt.Errorf(`ent: validator failed for field "SubscriptionPlan.image_limit": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Name(); ok {
 		if err := subscriptionplan.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "SubscriptionPlan.name": %w`, err)}
@@ -353,6 +379,12 @@ func (_u *SubscriptionPlanUpdate) sqlSave(ctx context.Context) (_node int, err e
 	}
 	if value, ok := _u.mutation.AddedGroupID(); ok {
 		_spec.AddField(subscriptionplan.FieldGroupID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ImageLimit(); ok {
+		_spec.SetField(subscriptionplan.FieldImageLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedImageLimit(); ok {
+		_spec.AddField(subscriptionplan.FieldImageLimit, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(subscriptionplan.FieldName, field.TypeString, value)
@@ -452,6 +484,27 @@ func (_u *SubscriptionPlanUpdateOne) SetNillableGroupID(v *int64) *SubscriptionP
 // AddGroupID adds value to the "group_id" field.
 func (_u *SubscriptionPlanUpdateOne) AddGroupID(v int64) *SubscriptionPlanUpdateOne {
 	_u.mutation.AddGroupID(v)
+	return _u
+}
+
+// SetImageLimit sets the "image_limit" field.
+func (_u *SubscriptionPlanUpdateOne) SetImageLimit(v int64) *SubscriptionPlanUpdateOne {
+	_u.mutation.ResetImageLimit()
+	_u.mutation.SetImageLimit(v)
+	return _u
+}
+
+// SetNillableImageLimit sets the "image_limit" field if the given value is not nil.
+func (_u *SubscriptionPlanUpdateOne) SetNillableImageLimit(v *int64) *SubscriptionPlanUpdateOne {
+	if v != nil {
+		_u.SetImageLimit(*v)
+	}
+	return _u
+}
+
+// AddImageLimit adds value to the "image_limit" field.
+func (_u *SubscriptionPlanUpdateOne) AddImageLimit(v int64) *SubscriptionPlanUpdateOne {
+	_u.mutation.AddImageLimit(v)
 	return _u
 }
 
@@ -732,6 +785,11 @@ func (_u *SubscriptionPlanUpdateOne) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *SubscriptionPlanUpdateOne) check() error {
+	if v, ok := _u.mutation.ImageLimit(); ok {
+		if err := subscriptionplan.ImageLimitValidator(v); err != nil {
+			return &ValidationError{Name: "image_limit", err: fmt.Errorf(`ent: validator failed for field "SubscriptionPlan.image_limit": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Name(); ok {
 		if err := subscriptionplan.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "SubscriptionPlan.name": %w`, err)}
@@ -789,6 +847,12 @@ func (_u *SubscriptionPlanUpdateOne) sqlSave(ctx context.Context) (_node *Subscr
 	}
 	if value, ok := _u.mutation.AddedGroupID(); ok {
 		_spec.AddField(subscriptionplan.FieldGroupID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ImageLimit(); ok {
+		_spec.SetField(subscriptionplan.FieldImageLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedImageLimit(); ok {
+		_spec.AddField(subscriptionplan.FieldImageLimit, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(subscriptionplan.FieldName, field.TypeString, value)

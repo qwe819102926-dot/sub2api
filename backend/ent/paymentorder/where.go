@@ -135,6 +135,11 @@ func PlanID(v int64) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldEQ(FieldPlanID, v))
 }
 
+// SubscriptionImageLimit applies equality check predicate on the "subscription_image_limit" field. It's identical to SubscriptionImageLimitEQ.
+func SubscriptionImageLimit(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldSubscriptionImageLimit, v))
+}
+
 // SubscriptionGroupID applies equality check predicate on the "subscription_group_id" field. It's identical to SubscriptionGroupIDEQ.
 func SubscriptionGroupID(v int64) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldEQ(FieldSubscriptionGroupID, v))
@@ -1188,6 +1193,46 @@ func PlanIDIsNil() predicate.PaymentOrder {
 // PlanIDNotNil applies the NotNil predicate on the "plan_id" field.
 func PlanIDNotNil() predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldNotNull(FieldPlanID))
+}
+
+// SubscriptionImageLimitEQ applies the EQ predicate on the "subscription_image_limit" field.
+func SubscriptionImageLimitEQ(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldSubscriptionImageLimit, v))
+}
+
+// SubscriptionImageLimitNEQ applies the NEQ predicate on the "subscription_image_limit" field.
+func SubscriptionImageLimitNEQ(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNEQ(FieldSubscriptionImageLimit, v))
+}
+
+// SubscriptionImageLimitIn applies the In predicate on the "subscription_image_limit" field.
+func SubscriptionImageLimitIn(vs ...int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIn(FieldSubscriptionImageLimit, vs...))
+}
+
+// SubscriptionImageLimitNotIn applies the NotIn predicate on the "subscription_image_limit" field.
+func SubscriptionImageLimitNotIn(vs ...int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotIn(FieldSubscriptionImageLimit, vs...))
+}
+
+// SubscriptionImageLimitGT applies the GT predicate on the "subscription_image_limit" field.
+func SubscriptionImageLimitGT(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGT(FieldSubscriptionImageLimit, v))
+}
+
+// SubscriptionImageLimitGTE applies the GTE predicate on the "subscription_image_limit" field.
+func SubscriptionImageLimitGTE(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGTE(FieldSubscriptionImageLimit, v))
+}
+
+// SubscriptionImageLimitLT applies the LT predicate on the "subscription_image_limit" field.
+func SubscriptionImageLimitLT(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLT(FieldSubscriptionImageLimit, v))
+}
+
+// SubscriptionImageLimitLTE applies the LTE predicate on the "subscription_image_limit" field.
+func SubscriptionImageLimitLTE(v int64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLTE(FieldSubscriptionImageLimit, v))
 }
 
 // SubscriptionGroupIDEQ applies the EQ predicate on the "subscription_group_id" field.

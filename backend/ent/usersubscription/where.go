@@ -80,6 +80,16 @@ func GroupID(v int64) predicate.UserSubscription {
 	return predicate.UserSubscription(sql.FieldEQ(FieldGroupID, v))
 }
 
+// ImageLimit applies equality check predicate on the "image_limit" field. It's identical to ImageLimitEQ.
+func ImageLimit(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldEQ(FieldImageLimit, v))
+}
+
+// ImageUsage applies equality check predicate on the "image_usage" field. It's identical to ImageUsageEQ.
+func ImageUsage(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldEQ(FieldImageUsage, v))
+}
+
 // BaseValidityDays applies equality check predicate on the "base_validity_days" field. It's identical to BaseValidityDaysEQ.
 func BaseValidityDays(v int) predicate.UserSubscription {
 	return predicate.UserSubscription(sql.FieldEQ(FieldBaseValidityDays, v))
@@ -333,6 +343,86 @@ func GroupIDIn(vs ...int64) predicate.UserSubscription {
 // GroupIDNotIn applies the NotIn predicate on the "group_id" field.
 func GroupIDNotIn(vs ...int64) predicate.UserSubscription {
 	return predicate.UserSubscription(sql.FieldNotIn(FieldGroupID, vs...))
+}
+
+// ImageLimitEQ applies the EQ predicate on the "image_limit" field.
+func ImageLimitEQ(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldEQ(FieldImageLimit, v))
+}
+
+// ImageLimitNEQ applies the NEQ predicate on the "image_limit" field.
+func ImageLimitNEQ(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldNEQ(FieldImageLimit, v))
+}
+
+// ImageLimitIn applies the In predicate on the "image_limit" field.
+func ImageLimitIn(vs ...int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldIn(FieldImageLimit, vs...))
+}
+
+// ImageLimitNotIn applies the NotIn predicate on the "image_limit" field.
+func ImageLimitNotIn(vs ...int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldNotIn(FieldImageLimit, vs...))
+}
+
+// ImageLimitGT applies the GT predicate on the "image_limit" field.
+func ImageLimitGT(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldGT(FieldImageLimit, v))
+}
+
+// ImageLimitGTE applies the GTE predicate on the "image_limit" field.
+func ImageLimitGTE(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldGTE(FieldImageLimit, v))
+}
+
+// ImageLimitLT applies the LT predicate on the "image_limit" field.
+func ImageLimitLT(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldLT(FieldImageLimit, v))
+}
+
+// ImageLimitLTE applies the LTE predicate on the "image_limit" field.
+func ImageLimitLTE(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldLTE(FieldImageLimit, v))
+}
+
+// ImageUsageEQ applies the EQ predicate on the "image_usage" field.
+func ImageUsageEQ(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldEQ(FieldImageUsage, v))
+}
+
+// ImageUsageNEQ applies the NEQ predicate on the "image_usage" field.
+func ImageUsageNEQ(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldNEQ(FieldImageUsage, v))
+}
+
+// ImageUsageIn applies the In predicate on the "image_usage" field.
+func ImageUsageIn(vs ...int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldIn(FieldImageUsage, vs...))
+}
+
+// ImageUsageNotIn applies the NotIn predicate on the "image_usage" field.
+func ImageUsageNotIn(vs ...int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldNotIn(FieldImageUsage, vs...))
+}
+
+// ImageUsageGT applies the GT predicate on the "image_usage" field.
+func ImageUsageGT(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldGT(FieldImageUsage, v))
+}
+
+// ImageUsageGTE applies the GTE predicate on the "image_usage" field.
+func ImageUsageGTE(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldGTE(FieldImageUsage, v))
+}
+
+// ImageUsageLT applies the LT predicate on the "image_usage" field.
+func ImageUsageLT(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldLT(FieldImageUsage, v))
+}
+
+// ImageUsageLTE applies the LTE predicate on the "image_usage" field.
+func ImageUsageLTE(v int64) predicate.UserSubscription {
+	return predicate.UserSubscription(sql.FieldLTE(FieldImageUsage, v))
 }
 
 // BaseValidityDaysEQ applies the EQ predicate on the "base_validity_days" field.

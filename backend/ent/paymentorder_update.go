@@ -311,6 +311,27 @@ func (_u *PaymentOrderUpdate) ClearPlanID() *PaymentOrderUpdate {
 	return _u
 }
 
+// SetSubscriptionImageLimit sets the "subscription_image_limit" field.
+func (_u *PaymentOrderUpdate) SetSubscriptionImageLimit(v int64) *PaymentOrderUpdate {
+	_u.mutation.ResetSubscriptionImageLimit()
+	_u.mutation.SetSubscriptionImageLimit(v)
+	return _u
+}
+
+// SetNillableSubscriptionImageLimit sets the "subscription_image_limit" field if the given value is not nil.
+func (_u *PaymentOrderUpdate) SetNillableSubscriptionImageLimit(v *int64) *PaymentOrderUpdate {
+	if v != nil {
+		_u.SetSubscriptionImageLimit(*v)
+	}
+	return _u
+}
+
+// AddSubscriptionImageLimit adds value to the "subscription_image_limit" field.
+func (_u *PaymentOrderUpdate) AddSubscriptionImageLimit(v int64) *PaymentOrderUpdate {
+	_u.mutation.AddSubscriptionImageLimit(v)
+	return _u
+}
+
 // SetSubscriptionGroupID sets the "subscription_group_id" field.
 func (_u *PaymentOrderUpdate) SetSubscriptionGroupID(v int64) *PaymentOrderUpdate {
 	_u.mutation.ResetSubscriptionGroupID()
@@ -803,6 +824,11 @@ func (_u *PaymentOrderUpdate) check() error {
 			return &ValidationError{Name: "order_type", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.order_type": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.SubscriptionImageLimit(); ok {
+		if err := paymentorder.SubscriptionImageLimitValidator(v); err != nil {
+			return &ValidationError{Name: "subscription_image_limit", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.subscription_image_limit": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ProviderInstanceID(); ok {
 		if err := paymentorder.ProviderInstanceIDValidator(v); err != nil {
 			return &ValidationError{Name: "provider_instance_id", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.provider_instance_id": %w`, err)}
@@ -922,6 +948,12 @@ func (_u *PaymentOrderUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if _u.mutation.PlanIDCleared() {
 		_spec.ClearField(paymentorder.FieldPlanID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.SubscriptionImageLimit(); ok {
+		_spec.SetField(paymentorder.FieldSubscriptionImageLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSubscriptionImageLimit(); ok {
+		_spec.AddField(paymentorder.FieldSubscriptionImageLimit, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.SubscriptionGroupID(); ok {
 		_spec.SetField(paymentorder.FieldSubscriptionGroupID, field.TypeInt64, value)
@@ -1371,6 +1403,27 @@ func (_u *PaymentOrderUpdateOne) AddPlanID(v int64) *PaymentOrderUpdateOne {
 // ClearPlanID clears the value of the "plan_id" field.
 func (_u *PaymentOrderUpdateOne) ClearPlanID() *PaymentOrderUpdateOne {
 	_u.mutation.ClearPlanID()
+	return _u
+}
+
+// SetSubscriptionImageLimit sets the "subscription_image_limit" field.
+func (_u *PaymentOrderUpdateOne) SetSubscriptionImageLimit(v int64) *PaymentOrderUpdateOne {
+	_u.mutation.ResetSubscriptionImageLimit()
+	_u.mutation.SetSubscriptionImageLimit(v)
+	return _u
+}
+
+// SetNillableSubscriptionImageLimit sets the "subscription_image_limit" field if the given value is not nil.
+func (_u *PaymentOrderUpdateOne) SetNillableSubscriptionImageLimit(v *int64) *PaymentOrderUpdateOne {
+	if v != nil {
+		_u.SetSubscriptionImageLimit(*v)
+	}
+	return _u
+}
+
+// AddSubscriptionImageLimit adds value to the "subscription_image_limit" field.
+func (_u *PaymentOrderUpdateOne) AddSubscriptionImageLimit(v int64) *PaymentOrderUpdateOne {
+	_u.mutation.AddSubscriptionImageLimit(v)
 	return _u
 }
 
@@ -1879,6 +1932,11 @@ func (_u *PaymentOrderUpdateOne) check() error {
 			return &ValidationError{Name: "order_type", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.order_type": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.SubscriptionImageLimit(); ok {
+		if err := paymentorder.SubscriptionImageLimitValidator(v); err != nil {
+			return &ValidationError{Name: "subscription_image_limit", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.subscription_image_limit": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ProviderInstanceID(); ok {
 		if err := paymentorder.ProviderInstanceIDValidator(v); err != nil {
 			return &ValidationError{Name: "provider_instance_id", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.provider_instance_id": %w`, err)}
@@ -2015,6 +2073,12 @@ func (_u *PaymentOrderUpdateOne) sqlSave(ctx context.Context) (_node *PaymentOrd
 	}
 	if _u.mutation.PlanIDCleared() {
 		_spec.ClearField(paymentorder.FieldPlanID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.SubscriptionImageLimit(); ok {
+		_spec.SetField(paymentorder.FieldSubscriptionImageLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSubscriptionImageLimit(); ok {
+		_spec.AddField(paymentorder.FieldSubscriptionImageLimit, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.SubscriptionGroupID(); ok {
 		_spec.SetField(paymentorder.FieldSubscriptionGroupID, field.TypeInt64, value)

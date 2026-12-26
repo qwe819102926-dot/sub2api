@@ -1379,46 +1379,52 @@ func init() {
 	paymentorder.DefaultOrderType = paymentorderDescOrderType.Default.(string)
 	// paymentorder.OrderTypeValidator is a validator for the "order_type" field. It is called by the builders before save.
 	paymentorder.OrderTypeValidator = paymentorderDescOrderType.Validators[0].(func(string) error)
+	// paymentorderDescSubscriptionImageLimit is the schema descriptor for subscription_image_limit field.
+	paymentorderDescSubscriptionImageLimit := paymentorderFields[16].Descriptor()
+	// paymentorder.DefaultSubscriptionImageLimit holds the default value on creation for the subscription_image_limit field.
+	paymentorder.DefaultSubscriptionImageLimit = paymentorderDescSubscriptionImageLimit.Default.(int64)
+	// paymentorder.SubscriptionImageLimitValidator is a validator for the "subscription_image_limit" field. It is called by the builders before save.
+	paymentorder.SubscriptionImageLimitValidator = paymentorderDescSubscriptionImageLimit.Validators[0].(func(int64) error)
 	// paymentorderDescProviderInstanceID is the schema descriptor for provider_instance_id field.
-	paymentorderDescProviderInstanceID := paymentorderFields[18].Descriptor()
+	paymentorderDescProviderInstanceID := paymentorderFields[19].Descriptor()
 	// paymentorder.ProviderInstanceIDValidator is a validator for the "provider_instance_id" field. It is called by the builders before save.
 	paymentorder.ProviderInstanceIDValidator = paymentorderDescProviderInstanceID.Validators[0].(func(string) error)
 	// paymentorderDescProviderKey is the schema descriptor for provider_key field.
-	paymentorderDescProviderKey := paymentorderFields[19].Descriptor()
+	paymentorderDescProviderKey := paymentorderFields[20].Descriptor()
 	// paymentorder.ProviderKeyValidator is a validator for the "provider_key" field. It is called by the builders before save.
 	paymentorder.ProviderKeyValidator = paymentorderDescProviderKey.Validators[0].(func(string) error)
 	// paymentorderDescStatus is the schema descriptor for status field.
-	paymentorderDescStatus := paymentorderFields[21].Descriptor()
+	paymentorderDescStatus := paymentorderFields[22].Descriptor()
 	// paymentorder.DefaultStatus holds the default value on creation for the status field.
 	paymentorder.DefaultStatus = paymentorderDescStatus.Default.(string)
 	// paymentorder.StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	paymentorder.StatusValidator = paymentorderDescStatus.Validators[0].(func(string) error)
 	// paymentorderDescRefundAmount is the schema descriptor for refund_amount field.
-	paymentorderDescRefundAmount := paymentorderFields[22].Descriptor()
+	paymentorderDescRefundAmount := paymentorderFields[23].Descriptor()
 	// paymentorder.DefaultRefundAmount holds the default value on creation for the refund_amount field.
 	paymentorder.DefaultRefundAmount = paymentorderDescRefundAmount.Default.(float64)
 	// paymentorderDescForceRefund is the schema descriptor for force_refund field.
-	paymentorderDescForceRefund := paymentorderFields[25].Descriptor()
+	paymentorderDescForceRefund := paymentorderFields[26].Descriptor()
 	// paymentorder.DefaultForceRefund holds the default value on creation for the force_refund field.
 	paymentorder.DefaultForceRefund = paymentorderDescForceRefund.Default.(bool)
 	// paymentorderDescRefundRequestedBy is the schema descriptor for refund_requested_by field.
-	paymentorderDescRefundRequestedBy := paymentorderFields[28].Descriptor()
+	paymentorderDescRefundRequestedBy := paymentorderFields[29].Descriptor()
 	// paymentorder.RefundRequestedByValidator is a validator for the "refund_requested_by" field. It is called by the builders before save.
 	paymentorder.RefundRequestedByValidator = paymentorderDescRefundRequestedBy.Validators[0].(func(string) error)
 	// paymentorderDescClientIP is the schema descriptor for client_ip field.
-	paymentorderDescClientIP := paymentorderFields[34].Descriptor()
+	paymentorderDescClientIP := paymentorderFields[35].Descriptor()
 	// paymentorder.ClientIPValidator is a validator for the "client_ip" field. It is called by the builders before save.
 	paymentorder.ClientIPValidator = paymentorderDescClientIP.Validators[0].(func(string) error)
 	// paymentorderDescSrcHost is the schema descriptor for src_host field.
-	paymentorderDescSrcHost := paymentorderFields[35].Descriptor()
+	paymentorderDescSrcHost := paymentorderFields[36].Descriptor()
 	// paymentorder.SrcHostValidator is a validator for the "src_host" field. It is called by the builders before save.
 	paymentorder.SrcHostValidator = paymentorderDescSrcHost.Validators[0].(func(string) error)
 	// paymentorderDescCreatedAt is the schema descriptor for created_at field.
-	paymentorderDescCreatedAt := paymentorderFields[37].Descriptor()
+	paymentorderDescCreatedAt := paymentorderFields[38].Descriptor()
 	// paymentorder.DefaultCreatedAt holds the default value on creation for the created_at field.
 	paymentorder.DefaultCreatedAt = paymentorderDescCreatedAt.Default.(func() time.Time)
 	// paymentorderDescUpdatedAt is the schema descriptor for updated_at field.
-	paymentorderDescUpdatedAt := paymentorderFields[38].Descriptor()
+	paymentorderDescUpdatedAt := paymentorderFields[39].Descriptor()
 	// paymentorder.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	paymentorder.DefaultUpdatedAt = paymentorderDescUpdatedAt.Default.(func() time.Time)
 	// paymentorder.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -1858,8 +1864,14 @@ func init() {
 	setting.UpdateDefaultUpdatedAt = settingDescUpdatedAt.UpdateDefault.(func() time.Time)
 	subscriptionplanFields := schema.SubscriptionPlan{}.Fields()
 	_ = subscriptionplanFields
+	// subscriptionplanDescImageLimit is the schema descriptor for image_limit field.
+	subscriptionplanDescImageLimit := subscriptionplanFields[1].Descriptor()
+	// subscriptionplan.DefaultImageLimit holds the default value on creation for the image_limit field.
+	subscriptionplan.DefaultImageLimit = subscriptionplanDescImageLimit.Default.(int64)
+	// subscriptionplan.ImageLimitValidator is a validator for the "image_limit" field. It is called by the builders before save.
+	subscriptionplan.ImageLimitValidator = subscriptionplanDescImageLimit.Validators[0].(func(int64) error)
 	// subscriptionplanDescName is the schema descriptor for name field.
-	subscriptionplanDescName := subscriptionplanFields[1].Descriptor()
+	subscriptionplanDescName := subscriptionplanFields[2].Descriptor()
 	// subscriptionplan.NameValidator is a validator for the "name" field. It is called by the builders before save.
 	subscriptionplan.NameValidator = func() func(string) error {
 		validators := subscriptionplanDescName.Validators
@@ -1877,49 +1889,49 @@ func init() {
 		}
 	}()
 	// subscriptionplanDescDescription is the schema descriptor for description field.
-	subscriptionplanDescDescription := subscriptionplanFields[2].Descriptor()
+	subscriptionplanDescDescription := subscriptionplanFields[3].Descriptor()
 	// subscriptionplan.DefaultDescription holds the default value on creation for the description field.
 	subscriptionplan.DefaultDescription = subscriptionplanDescDescription.Default.(string)
 	// subscriptionplanDescCurrency is the schema descriptor for currency field.
-	subscriptionplanDescCurrency := subscriptionplanFields[6].Descriptor()
+	subscriptionplanDescCurrency := subscriptionplanFields[7].Descriptor()
 	// subscriptionplan.DefaultCurrency holds the default value on creation for the currency field.
 	subscriptionplan.DefaultCurrency = subscriptionplanDescCurrency.Default.(string)
 	// subscriptionplan.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
 	subscriptionplan.CurrencyValidator = subscriptionplanDescCurrency.Validators[0].(func(string) error)
 	// subscriptionplanDescValidityDays is the schema descriptor for validity_days field.
-	subscriptionplanDescValidityDays := subscriptionplanFields[7].Descriptor()
+	subscriptionplanDescValidityDays := subscriptionplanFields[8].Descriptor()
 	// subscriptionplan.DefaultValidityDays holds the default value on creation for the validity_days field.
 	subscriptionplan.DefaultValidityDays = subscriptionplanDescValidityDays.Default.(int)
 	// subscriptionplanDescValidityUnit is the schema descriptor for validity_unit field.
-	subscriptionplanDescValidityUnit := subscriptionplanFields[8].Descriptor()
+	subscriptionplanDescValidityUnit := subscriptionplanFields[9].Descriptor()
 	// subscriptionplan.DefaultValidityUnit holds the default value on creation for the validity_unit field.
 	subscriptionplan.DefaultValidityUnit = subscriptionplanDescValidityUnit.Default.(string)
 	// subscriptionplan.ValidityUnitValidator is a validator for the "validity_unit" field. It is called by the builders before save.
 	subscriptionplan.ValidityUnitValidator = subscriptionplanDescValidityUnit.Validators[0].(func(string) error)
 	// subscriptionplanDescFeatures is the schema descriptor for features field.
-	subscriptionplanDescFeatures := subscriptionplanFields[9].Descriptor()
+	subscriptionplanDescFeatures := subscriptionplanFields[10].Descriptor()
 	// subscriptionplan.DefaultFeatures holds the default value on creation for the features field.
 	subscriptionplan.DefaultFeatures = subscriptionplanDescFeatures.Default.(string)
 	// subscriptionplanDescProductName is the schema descriptor for product_name field.
-	subscriptionplanDescProductName := subscriptionplanFields[10].Descriptor()
+	subscriptionplanDescProductName := subscriptionplanFields[11].Descriptor()
 	// subscriptionplan.DefaultProductName holds the default value on creation for the product_name field.
 	subscriptionplan.DefaultProductName = subscriptionplanDescProductName.Default.(string)
 	// subscriptionplan.ProductNameValidator is a validator for the "product_name" field. It is called by the builders before save.
 	subscriptionplan.ProductNameValidator = subscriptionplanDescProductName.Validators[0].(func(string) error)
 	// subscriptionplanDescForSale is the schema descriptor for for_sale field.
-	subscriptionplanDescForSale := subscriptionplanFields[11].Descriptor()
+	subscriptionplanDescForSale := subscriptionplanFields[12].Descriptor()
 	// subscriptionplan.DefaultForSale holds the default value on creation for the for_sale field.
 	subscriptionplan.DefaultForSale = subscriptionplanDescForSale.Default.(bool)
 	// subscriptionplanDescSortOrder is the schema descriptor for sort_order field.
-	subscriptionplanDescSortOrder := subscriptionplanFields[12].Descriptor()
+	subscriptionplanDescSortOrder := subscriptionplanFields[13].Descriptor()
 	// subscriptionplan.DefaultSortOrder holds the default value on creation for the sort_order field.
 	subscriptionplan.DefaultSortOrder = subscriptionplanDescSortOrder.Default.(int)
 	// subscriptionplanDescCreatedAt is the schema descriptor for created_at field.
-	subscriptionplanDescCreatedAt := subscriptionplanFields[13].Descriptor()
+	subscriptionplanDescCreatedAt := subscriptionplanFields[14].Descriptor()
 	// subscriptionplan.DefaultCreatedAt holds the default value on creation for the created_at field.
 	subscriptionplan.DefaultCreatedAt = subscriptionplanDescCreatedAt.Default.(func() time.Time)
 	// subscriptionplanDescUpdatedAt is the schema descriptor for updated_at field.
-	subscriptionplanDescUpdatedAt := subscriptionplanFields[14].Descriptor()
+	subscriptionplanDescUpdatedAt := subscriptionplanFields[15].Descriptor()
 	// subscriptionplan.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	subscriptionplan.DefaultUpdatedAt = subscriptionplanDescUpdatedAt.Default.(func() time.Time)
 	// subscriptionplan.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -2488,48 +2500,60 @@ func init() {
 	usersubscription.DefaultUpdatedAt = usersubscriptionDescUpdatedAt.Default.(func() time.Time)
 	// usersubscription.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	usersubscription.UpdateDefaultUpdatedAt = usersubscriptionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// usersubscriptionDescImageLimit is the schema descriptor for image_limit field.
+	usersubscriptionDescImageLimit := usersubscriptionFields[2].Descriptor()
+	// usersubscription.DefaultImageLimit holds the default value on creation for the image_limit field.
+	usersubscription.DefaultImageLimit = usersubscriptionDescImageLimit.Default.(int64)
+	// usersubscription.ImageLimitValidator is a validator for the "image_limit" field. It is called by the builders before save.
+	usersubscription.ImageLimitValidator = usersubscriptionDescImageLimit.Validators[0].(func(int64) error)
+	// usersubscriptionDescImageUsage is the schema descriptor for image_usage field.
+	usersubscriptionDescImageUsage := usersubscriptionFields[3].Descriptor()
+	// usersubscription.DefaultImageUsage holds the default value on creation for the image_usage field.
+	usersubscription.DefaultImageUsage = usersubscriptionDescImageUsage.Default.(int64)
+	// usersubscription.ImageUsageValidator is a validator for the "image_usage" field. It is called by the builders before save.
+	usersubscription.ImageUsageValidator = usersubscriptionDescImageUsage.Validators[0].(func(int64) error)
 	// usersubscriptionDescBaseValidityDays is the schema descriptor for base_validity_days field.
-	usersubscriptionDescBaseValidityDays := usersubscriptionFields[2].Descriptor()
+	usersubscriptionDescBaseValidityDays := usersubscriptionFields[4].Descriptor()
 	// usersubscription.DefaultBaseValidityDays holds the default value on creation for the base_validity_days field.
 	usersubscription.DefaultBaseValidityDays = usersubscriptionDescBaseValidityDays.Default.(int)
 	// usersubscriptionDescStatus is the schema descriptor for status field.
-	usersubscriptionDescStatus := usersubscriptionFields[6].Descriptor()
+	usersubscriptionDescStatus := usersubscriptionFields[8].Descriptor()
 	// usersubscription.DefaultStatus holds the default value on creation for the status field.
 	usersubscription.DefaultStatus = usersubscriptionDescStatus.Default.(string)
 	// usersubscription.StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	usersubscription.StatusValidator = usersubscriptionDescStatus.Validators[0].(func(string) error)
 	// usersubscriptionDescDailyTokenUsage is the schema descriptor for daily_token_usage field.
-	usersubscriptionDescDailyTokenUsage := usersubscriptionFields[10].Descriptor()
+	usersubscriptionDescDailyTokenUsage := usersubscriptionFields[12].Descriptor()
 	// usersubscription.DefaultDailyTokenUsage holds the default value on creation for the daily_token_usage field.
 	usersubscription.DefaultDailyTokenUsage = usersubscriptionDescDailyTokenUsage.Default.(int64)
 	// usersubscription.DailyTokenUsageValidator is a validator for the "daily_token_usage" field. It is called by the builders before save.
 	usersubscription.DailyTokenUsageValidator = usersubscriptionDescDailyTokenUsage.Validators[0].(func(int64) error)
 	// usersubscriptionDescWeeklyTokenUsage is the schema descriptor for weekly_token_usage field.
-	usersubscriptionDescWeeklyTokenUsage := usersubscriptionFields[11].Descriptor()
+	usersubscriptionDescWeeklyTokenUsage := usersubscriptionFields[13].Descriptor()
 	// usersubscription.DefaultWeeklyTokenUsage holds the default value on creation for the weekly_token_usage field.
 	usersubscription.DefaultWeeklyTokenUsage = usersubscriptionDescWeeklyTokenUsage.Default.(int64)
 	// usersubscription.WeeklyTokenUsageValidator is a validator for the "weekly_token_usage" field. It is called by the builders before save.
 	usersubscription.WeeklyTokenUsageValidator = usersubscriptionDescWeeklyTokenUsage.Validators[0].(func(int64) error)
 	// usersubscriptionDescMonthlyTokenUsage is the schema descriptor for monthly_token_usage field.
-	usersubscriptionDescMonthlyTokenUsage := usersubscriptionFields[12].Descriptor()
+	usersubscriptionDescMonthlyTokenUsage := usersubscriptionFields[14].Descriptor()
 	// usersubscription.DefaultMonthlyTokenUsage holds the default value on creation for the monthly_token_usage field.
 	usersubscription.DefaultMonthlyTokenUsage = usersubscriptionDescMonthlyTokenUsage.Default.(int64)
 	// usersubscription.MonthlyTokenUsageValidator is a validator for the "monthly_token_usage" field. It is called by the builders before save.
 	usersubscription.MonthlyTokenUsageValidator = usersubscriptionDescMonthlyTokenUsage.Validators[0].(func(int64) error)
 	// usersubscriptionDescDailyUsageUsd is the schema descriptor for daily_usage_usd field.
-	usersubscriptionDescDailyUsageUsd := usersubscriptionFields[13].Descriptor()
+	usersubscriptionDescDailyUsageUsd := usersubscriptionFields[15].Descriptor()
 	// usersubscription.DefaultDailyUsageUsd holds the default value on creation for the daily_usage_usd field.
 	usersubscription.DefaultDailyUsageUsd = usersubscriptionDescDailyUsageUsd.Default.(float64)
 	// usersubscriptionDescWeeklyUsageUsd is the schema descriptor for weekly_usage_usd field.
-	usersubscriptionDescWeeklyUsageUsd := usersubscriptionFields[14].Descriptor()
+	usersubscriptionDescWeeklyUsageUsd := usersubscriptionFields[16].Descriptor()
 	// usersubscription.DefaultWeeklyUsageUsd holds the default value on creation for the weekly_usage_usd field.
 	usersubscription.DefaultWeeklyUsageUsd = usersubscriptionDescWeeklyUsageUsd.Default.(float64)
 	// usersubscriptionDescMonthlyUsageUsd is the schema descriptor for monthly_usage_usd field.
-	usersubscriptionDescMonthlyUsageUsd := usersubscriptionFields[15].Descriptor()
+	usersubscriptionDescMonthlyUsageUsd := usersubscriptionFields[17].Descriptor()
 	// usersubscription.DefaultMonthlyUsageUsd holds the default value on creation for the monthly_usage_usd field.
 	usersubscription.DefaultMonthlyUsageUsd = usersubscriptionDescMonthlyUsageUsd.Default.(float64)
 	// usersubscriptionDescAssignedAt is the schema descriptor for assigned_at field.
-	usersubscriptionDescAssignedAt := usersubscriptionFields[17].Descriptor()
+	usersubscriptionDescAssignedAt := usersubscriptionFields[19].Descriptor()
 	// usersubscription.DefaultAssignedAt holds the default value on creation for the assigned_at field.
 	usersubscription.DefaultAssignedAt = usersubscriptionDescAssignedAt.Default.(func() time.Time)
 }

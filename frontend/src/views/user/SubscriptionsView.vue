@@ -61,7 +61,7 @@
             </div>
             <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
 			  <button
-				v-if="subscription.status === 'active'"
+				v-if="subscription.status === 'active' && !(subscription.image_limit ?? 0)"
 				class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-dark-600 dark:text-gray-200 dark:hover:bg-dark-700"
 				data-testid="paid-subscription-reset"
 				@click="router.push({ path: '/purchase', query: { tab: 'subscription', reset_subscription: String(subscription.id) } })"
@@ -108,8 +108,9 @@
               }}</span>
             </div>
 
+            <SubscriptionImageUsage v-if="(subscription.image_limit ?? 0) > 0" :subscription="subscription" />
             <!-- Daily Usage -->
-            <div v-if="subscription.group?.daily_limit_usd" class="space-y-2">
+            <div v-if="!(subscription.image_limit ?? 0) && subscription.group?.daily_limit_usd" class="space-y-2">
               <div class="flex items-center justify-between">
                 <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {{ t('userSubscriptions.daily') }}
@@ -146,7 +147,7 @@
             </div>
 
             <!-- Weekly Usage -->
-            <div v-if="subscription.group?.weekly_limit_usd" class="space-y-2">
+            <div v-if="!(subscription.image_limit ?? 0) && subscription.group?.weekly_limit_usd" class="space-y-2">
               <div class="flex items-center justify-between">
                 <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {{ t('userSubscriptions.weekly') }}
@@ -187,7 +188,7 @@
             </div>
 
             <!-- Monthly Usage -->
-            <div v-if="subscription.group?.monthly_limit_usd" class="space-y-2">
+            <div v-if="!(subscription.image_limit ?? 0) && subscription.group?.monthly_limit_usd" class="space-y-2">
               <div class="flex items-center justify-between">
                 <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {{ t('userSubscriptions.monthly') }}
@@ -227,11 +228,11 @@
               </p>
             </div>
 
-            <SubscriptionTokenUsage :subscription="subscription" />
+            <SubscriptionTokenUsage v-if="!(subscription.image_limit ?? 0)" :subscription="subscription" />
             <!-- No limits configured - Unlimited badge -->
             <div
               v-if="
-                !subscription.group?.daily_limit_usd &&
+                !(subscription.image_limit ?? 0) && !subscription.group?.daily_limit_usd &&
                 !subscription.group?.weekly_limit_usd &&
                 !subscription.group?.monthly_limit_usd && !hasSubscriptionTokenLimits(subscription.group)
               "
@@ -257,6 +258,7 @@
 </template>
 
 <script setup lang="ts">
+import SubscriptionImageUsage from '@/components/common/SubscriptionImageUsage.vue'
 import SubscriptionTokenUsage from "@/components/common/SubscriptionTokenUsage.vue"
 import { hasSubscriptionTokenLimits } from "@/utils/subscriptionTokenQuota"
 import { ref, onMounted } from 'vue'

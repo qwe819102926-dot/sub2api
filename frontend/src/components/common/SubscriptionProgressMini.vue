@@ -57,9 +57,10 @@
               </span>
             </div>
 
-            <SubscriptionTokenUsage :subscription="subscription" />
+            <SubscriptionImageUsage v-if="(subscription.image_limit ?? 0) > 0" :subscription="subscription" />
+            <SubscriptionTokenUsage v-else :subscription="subscription" />
             <!-- Progress bars or Unlimited badge -->
-            <div class="space-y-1.5">
+            <div v-if="!(subscription.image_limit ?? 0)" class="space-y-1.5">
               <!-- Unlimited subscription badge -->
               <div
                 v-if="isUnlimited(subscription)"
@@ -179,6 +180,7 @@
 </template>
 
 <script setup lang="ts">
+import SubscriptionImageUsage from '@/components/common/SubscriptionImageUsage.vue'
 import SubscriptionTokenUsage from "@/components/common/SubscriptionTokenUsage.vue"
 import { hasSubscriptionTokenLimits, subscriptionTokenUsageRows } from "@/utils/subscriptionTokenQuota"
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
@@ -208,6 +210,7 @@ const displaySubscriptions = computed(() => {
 })
 
 function getMaxUsagePercentage(sub: UserSubscription): number {
+  if ((sub.image_limit ?? 0) > 0) return Math.min(100, (sub.image_usage ?? 0) / sub.image_limit! * 100)
   const percentages: number[] = []
   if (sub.group?.daily_limit_usd) {
     percentages.push(((sub.daily_usage_usd || 0) / sub.group.daily_limit_usd) * 100)
@@ -223,6 +226,7 @@ function getMaxUsagePercentage(sub: UserSubscription): number {
 }
 
 function isUnlimited(sub: UserSubscription): boolean {
+  if ((sub.image_limit ?? 0) > 0) return false
   return (
     !sub.group?.daily_limit_usd &&
     !sub.group?.weekly_limit_usd &&

@@ -37,6 +37,8 @@ func (UserSubscription) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("user_id"),
 		field.Int64("group_id"),
+		field.Int64("image_limit").Default(0).NonNegative(),
+		field.Int64("image_usage").Default(0).NonNegative(),
 		field.Int("base_validity_days").Default(0),
 		field.Int64("source_plan_id").Optional().Nillable(),
 

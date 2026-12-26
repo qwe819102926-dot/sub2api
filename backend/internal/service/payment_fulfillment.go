@@ -610,6 +610,7 @@ func (s *PaymentService) ensurePaymentSubscriptionAssigned(ctx context.Context, 
 				GroupID:      groupID,
 				ValidityDays: days,
 				SourcePlanID: o.PlanID,
+				ImageLimit:   o.SubscriptionImageLimit,
 				AssignedBy:   0,
 				Notes:        orderNote,
 			}, true); err != nil {

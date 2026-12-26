@@ -29,6 +29,10 @@ type UserSubscription struct {
 	UserID int64 `json:"user_id,omitempty"`
 	// GroupID holds the value of the "group_id" field.
 	GroupID int64 `json:"group_id,omitempty"`
+	// ImageLimit holds the value of the "image_limit" field.
+	ImageLimit int64 `json:"image_limit,omitempty"`
+	// ImageUsage holds the value of the "image_usage" field.
+	ImageUsage int64 `json:"image_usage,omitempty"`
 	// BaseValidityDays holds the value of the "base_validity_days" field.
 	BaseValidityDays int `json:"base_validity_days,omitempty"`
 	// SourcePlanID holds the value of the "source_plan_id" field.
@@ -133,7 +137,7 @@ func (*UserSubscription) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case usersubscription.FieldDailyUsageUsd, usersubscription.FieldWeeklyUsageUsd, usersubscription.FieldMonthlyUsageUsd:
 			values[i] = new(sql.NullFloat64)
-		case usersubscription.FieldID, usersubscription.FieldUserID, usersubscription.FieldGroupID, usersubscription.FieldBaseValidityDays, usersubscription.FieldSourcePlanID, usersubscription.FieldDailyTokenUsage, usersubscription.FieldWeeklyTokenUsage, usersubscription.FieldMonthlyTokenUsage, usersubscription.FieldAssignedBy:
+		case usersubscription.FieldID, usersubscription.FieldUserID, usersubscription.FieldGroupID, usersubscription.FieldImageLimit, usersubscription.FieldImageUsage, usersubscription.FieldBaseValidityDays, usersubscription.FieldSourcePlanID, usersubscription.FieldDailyTokenUsage, usersubscription.FieldWeeklyTokenUsage, usersubscription.FieldMonthlyTokenUsage, usersubscription.FieldAssignedBy:
 			values[i] = new(sql.NullInt64)
 		case usersubscription.FieldStatus, usersubscription.FieldNotes:
 			values[i] = new(sql.NullString)
@@ -190,6 +194,18 @@ func (_m *UserSubscription) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field group_id", values[i])
 			} else if value.Valid {
 				_m.GroupID = value.Int64
+			}
+		case usersubscription.FieldImageLimit:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field image_limit", values[i])
+			} else if value.Valid {
+				_m.ImageLimit = value.Int64
+			}
+		case usersubscription.FieldImageUsage:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field image_usage", values[i])
+			} else if value.Valid {
+				_m.ImageUsage = value.Int64
 			}
 		case usersubscription.FieldBaseValidityDays:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -371,6 +387,12 @@ func (_m *UserSubscription) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("group_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.GroupID))
+	builder.WriteString(", ")
+	builder.WriteString("image_limit=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ImageLimit))
+	builder.WriteString(", ")
+	builder.WriteString("image_usage=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ImageUsage))
 	builder.WriteString(", ")
 	builder.WriteString("base_validity_days=")
 	builder.WriteString(fmt.Sprintf("%v", _m.BaseValidityDays))

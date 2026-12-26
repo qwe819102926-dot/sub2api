@@ -170,7 +170,7 @@ func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID in
 		SetUserID(userID).SetUserEmail(payer.Email).SetUserName(payer.Username).SetNillableUserNotes(psNilIfEmpty(payer.Notes)).
 		SetAmount(price).SetPayAmount(price).SetOutTradeNo(ref).SetRechargeCode("").
 		SetPaymentType(payment.TypeWallet).SetPaymentTradeNo("").SetOrderType(payment.OrderTypeSubscription).
-		SetPlanID(plan.ID).SetSubscriptionGroupID(plan.GroupID).SetSubscriptionDays(days).
+		SetSubscriptionImageLimit(plan.ImageLimit).SetPlanID(plan.ID).SetSubscriptionGroupID(plan.GroupID).SetSubscriptionDays(days).
 		SetProviderSnapshot(resetSnapshot).
 		SetStatus(OrderStatusCompleted).SetExpiresAt(now).SetPaidAt(now).SetCompletedAt(now).
 		SetClientIP(clientIP).SetSrcHost(host).Save(txCtx)
@@ -181,7 +181,7 @@ func (s *PaymentService) settleWalletSubscription(ctx context.Context, userID in
 		err = s.applyPaidSubscriptionReset(txCtx, resetSub, userID, plan.GroupID, order.PlanID, days, now)
 	} else {
 		_, _, err = s.subscriptionSvc.assignOrExtendSubscription(txCtx, &AssignSubscriptionInput{
-			UserID: userID, GroupID: plan.GroupID, ValidityDays: days, SourcePlanID: &plan.ID, Notes: paymentSubscriptionOrderNote(order.ID),
+			ImageLimit: plan.ImageLimit, UserID: userID, GroupID: plan.GroupID, ValidityDays: days, SourcePlanID: &plan.ID, Notes: paymentSubscriptionOrderNote(order.ID),
 		}, true)
 	}
 	if err != nil {

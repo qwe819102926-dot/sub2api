@@ -42,6 +42,9 @@ func (s *PaymentService) subscriptionResetQuote(ctx context.Context, userID int6
 	if sub.Status != SubscriptionStatusActive || !sub.ExpiresAt.After(time.Now()) {
 		return nil, infraerrors.BadRequest("SUBSCRIPTION_RESET_UNAVAILABLE", "only active subscriptions can be reset")
 	}
+	if sub.ImageLimit > 0 {
+		return nil, infraerrors.BadRequest("IMAGE_SUBSCRIPTION_RESET_UNAVAILABLE", "图片订阅请通过购买套餐续费")
+	}
 	days := sub.BaseValidityDays
 	if days < 0 || days > MaxValidityDays || days == 0 && sub.SourcePlanID != nil {
 		return nil, infraerrors.BadRequest("SUBSCRIPTION_TERM_UNKNOWN", "无法确认此旧订阅的原始天数，请联系管理员确认原套餐。")
@@ -203,6 +206,9 @@ func (s *PaymentService) applyPaidSubscriptionReset(ctx context.Context, sub *Us
 }
 
 func resetSubscriptionTerm(sub *UserSubscription, userID, groupID int64, days int, now time.Time) error {
+	if sub != nil && sub.ImageLimit > 0 {
+		return infraerrors.BadRequest("IMAGE_SUBSCRIPTION_RESET_UNAVAILABLE", "Image subscriptions must be renewed by purchasing a package")
+	}
 	if sub == nil || sub.UserID != userID || sub.GroupID != groupID || sub.DeletedAt != nil {
 		return infraerrors.NotFound("SUBSCRIPTION_NOT_FOUND", "subscription not found")
 	}

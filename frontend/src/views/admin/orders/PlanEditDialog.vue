@@ -78,6 +78,11 @@
         <textarea v-model="planFeaturesText" rows="3" class="input" :placeholder="t('payment.admin.featuresPlaceholder')"></textarea>
         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.featuresHint') }}</p>
       </div>
+      <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-600">
+        <label for="plan-image-limit" class="input-label">{{ t('imageSubscription.packageImages') }}</label>
+        <input id="plan-image-limit" v-model.number="planForm.image_limit" type="number" min="0" max="1000000000" step="1" class="input" required />
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('imageSubscription.configHint') }}</p>
+      </div>
       <div class="flex items-center gap-3">
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.admin.forSale') }}</label>
         <button
@@ -137,7 +142,7 @@ const { t } = useI18n()
 const appStore = useAppStore()
 
 const saving = ref(false)
-const planForm = reactive({ name: '', group_id: null as number | null, description: '', price: 0, balance_price: '' as number | '', original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
+const planForm = reactive({ name: '', group_id: null as number | null, description: '', image_limit: 0, price: 0, balance_price: '' as number | '', original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
 const planFeaturesText = ref('')
 const categoryFilter = ref<SubscriptionCategoryKey | 'all'>('all')
 const categoryOptions = [...SUBSCRIPTION_CATEGORIES].sort((a, b) => a.sortOrder - b.sortOrder)
@@ -200,10 +205,10 @@ watch(() => props.show, (visible) => {
   if (!visible) return
   categoryFilter.value = 'all'
   if (props.plan) {
-    Object.assign(planForm, { name: props.plan.name, group_id: props.plan.group_id, description: props.plan.description, price: props.plan.price, balance_price: props.plan.balance_price ?? '', original_price: props.plan.original_price || 0, currency: props.plan.currency || '', validity_days: props.plan.validity_days, validity_unit: props.plan.validity_unit || 'days', sort_order: props.plan.sort_order || 0, for_sale: props.plan.for_sale })
+    Object.assign(planForm, { name: props.plan.name, group_id: props.plan.group_id, description: props.plan.description, image_limit: props.plan.image_limit ?? 0, price: props.plan.price, balance_price: props.plan.balance_price ?? '', original_price: props.plan.original_price || 0, currency: props.plan.currency || '', validity_days: props.plan.validity_days, validity_unit: props.plan.validity_unit || 'days', sort_order: props.plan.sort_order || 0, for_sale: props.plan.for_sale })
     planFeaturesText.value = (props.plan.features || []).join('\n')
   } else {
-    Object.assign(planForm, { name: '', group_id: null, description: '', price: 0, balance_price: '', original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
+    Object.assign(planForm, { name: '', group_id: null, description: '', image_limit: 0, price: 0, balance_price: '', original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
     planFeaturesText.value = ''
   }
 })
@@ -216,6 +221,7 @@ function buildPlanPayload() {
     group_id: planForm.group_id,
     description: planForm.description,
     price: planForm.price,
+    image_limit: planForm.image_limit,
     ...(planForm.balance_price === '' ? { use_default_balance_price: true } : { balance_price: planForm.balance_price }),
     original_price: planForm.original_price || 0,
     currency: planForm.currency.trim().toUpperCase(),
@@ -238,6 +244,10 @@ async function handleSavePlan() {
   }
   if (!planForm.validity_days || planForm.validity_days < 1) {
     appStore.showError(t('payment.admin.validityRequired'))
+    return
+  }
+  if (!Number.isSafeInteger(planForm.image_limit) || planForm.image_limit < 0 || planForm.image_limit > 1000000000) {
+    appStore.showError(t('imageSubscription.invalidCount'))
     return
   }
   saving.value = true

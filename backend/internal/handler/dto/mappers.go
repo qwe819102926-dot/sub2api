@@ -895,6 +895,7 @@ func UserSubscriptionFromServiceAdmin(sub *service.UserSubscription) *AdminUserS
 
 func userSubscriptionFromServiceBase(sub *service.UserSubscription) UserSubscription {
 	return UserSubscription{
+		ImageLimit: sub.ImageLimit, ImageUsage: sub.ImageUsage, ImageRemaining: max(0, sub.ImageLimit-sub.ImageUsage),
 		ID:                 sub.ID,
 		UserID:             sub.UserID,
 		GroupID:            sub.GroupID,

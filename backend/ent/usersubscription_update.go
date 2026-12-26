@@ -85,6 +85,48 @@ func (_u *UserSubscriptionUpdate) SetNillableGroupID(v *int64) *UserSubscription
 	return _u
 }
 
+// SetImageLimit sets the "image_limit" field.
+func (_u *UserSubscriptionUpdate) SetImageLimit(v int64) *UserSubscriptionUpdate {
+	_u.mutation.ResetImageLimit()
+	_u.mutation.SetImageLimit(v)
+	return _u
+}
+
+// SetNillableImageLimit sets the "image_limit" field if the given value is not nil.
+func (_u *UserSubscriptionUpdate) SetNillableImageLimit(v *int64) *UserSubscriptionUpdate {
+	if v != nil {
+		_u.SetImageLimit(*v)
+	}
+	return _u
+}
+
+// AddImageLimit adds value to the "image_limit" field.
+func (_u *UserSubscriptionUpdate) AddImageLimit(v int64) *UserSubscriptionUpdate {
+	_u.mutation.AddImageLimit(v)
+	return _u
+}
+
+// SetImageUsage sets the "image_usage" field.
+func (_u *UserSubscriptionUpdate) SetImageUsage(v int64) *UserSubscriptionUpdate {
+	_u.mutation.ResetImageUsage()
+	_u.mutation.SetImageUsage(v)
+	return _u
+}
+
+// SetNillableImageUsage sets the "image_usage" field if the given value is not nil.
+func (_u *UserSubscriptionUpdate) SetNillableImageUsage(v *int64) *UserSubscriptionUpdate {
+	if v != nil {
+		_u.SetImageUsage(*v)
+	}
+	return _u
+}
+
+// AddImageUsage adds value to the "image_usage" field.
+func (_u *UserSubscriptionUpdate) AddImageUsage(v int64) *UserSubscriptionUpdate {
+	_u.mutation.AddImageUsage(v)
+	return _u
+}
+
 // SetBaseValidityDays sets the "base_validity_days" field.
 func (_u *UserSubscriptionUpdate) SetBaseValidityDays(v int) *UserSubscriptionUpdate {
 	_u.mutation.ResetBaseValidityDays()
@@ -547,6 +589,16 @@ func (_u *UserSubscriptionUpdate) defaults() error {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *UserSubscriptionUpdate) check() error {
+	if v, ok := _u.mutation.ImageLimit(); ok {
+		if err := usersubscription.ImageLimitValidator(v); err != nil {
+			return &ValidationError{Name: "image_limit", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.image_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ImageUsage(); ok {
+		if err := usersubscription.ImageUsageValidator(v); err != nil {
+			return &ValidationError{Name: "image_usage", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.image_usage": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := usersubscription.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.status": %w`, err)}
@@ -596,6 +648,18 @@ func (_u *UserSubscriptionUpdate) sqlSave(ctx context.Context) (_node int, err e
 	}
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(usersubscription.FieldDeletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ImageLimit(); ok {
+		_spec.SetField(usersubscription.FieldImageLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedImageLimit(); ok {
+		_spec.AddField(usersubscription.FieldImageLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ImageUsage(); ok {
+		_spec.SetField(usersubscription.FieldImageUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedImageUsage(); ok {
+		_spec.AddField(usersubscription.FieldImageUsage, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.BaseValidityDays(); ok {
 		_spec.SetField(usersubscription.FieldBaseValidityDays, field.TypeInt, value)
@@ -887,6 +951,48 @@ func (_u *UserSubscriptionUpdateOne) SetNillableGroupID(v *int64) *UserSubscript
 	if v != nil {
 		_u.SetGroupID(*v)
 	}
+	return _u
+}
+
+// SetImageLimit sets the "image_limit" field.
+func (_u *UserSubscriptionUpdateOne) SetImageLimit(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.ResetImageLimit()
+	_u.mutation.SetImageLimit(v)
+	return _u
+}
+
+// SetNillableImageLimit sets the "image_limit" field if the given value is not nil.
+func (_u *UserSubscriptionUpdateOne) SetNillableImageLimit(v *int64) *UserSubscriptionUpdateOne {
+	if v != nil {
+		_u.SetImageLimit(*v)
+	}
+	return _u
+}
+
+// AddImageLimit adds value to the "image_limit" field.
+func (_u *UserSubscriptionUpdateOne) AddImageLimit(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.AddImageLimit(v)
+	return _u
+}
+
+// SetImageUsage sets the "image_usage" field.
+func (_u *UserSubscriptionUpdateOne) SetImageUsage(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.ResetImageUsage()
+	_u.mutation.SetImageUsage(v)
+	return _u
+}
+
+// SetNillableImageUsage sets the "image_usage" field if the given value is not nil.
+func (_u *UserSubscriptionUpdateOne) SetNillableImageUsage(v *int64) *UserSubscriptionUpdateOne {
+	if v != nil {
+		_u.SetImageUsage(*v)
+	}
+	return _u
+}
+
+// AddImageUsage adds value to the "image_usage" field.
+func (_u *UserSubscriptionUpdateOne) AddImageUsage(v int64) *UserSubscriptionUpdateOne {
+	_u.mutation.AddImageUsage(v)
 	return _u
 }
 
@@ -1365,6 +1471,16 @@ func (_u *UserSubscriptionUpdateOne) defaults() error {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *UserSubscriptionUpdateOne) check() error {
+	if v, ok := _u.mutation.ImageLimit(); ok {
+		if err := usersubscription.ImageLimitValidator(v); err != nil {
+			return &ValidationError{Name: "image_limit", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.image_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ImageUsage(); ok {
+		if err := usersubscription.ImageUsageValidator(v); err != nil {
+			return &ValidationError{Name: "image_usage", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.image_usage": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := usersubscription.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.status": %w`, err)}
@@ -1431,6 +1547,18 @@ func (_u *UserSubscriptionUpdateOne) sqlSave(ctx context.Context) (_node *UserSu
 	}
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(usersubscription.FieldDeletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ImageLimit(); ok {
+		_spec.SetField(usersubscription.FieldImageLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedImageLimit(); ok {
+		_spec.AddField(usersubscription.FieldImageLimit, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ImageUsage(); ok {
+		_spec.SetField(usersubscription.FieldImageUsage, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedImageUsage(); ok {
+		_spec.AddField(usersubscription.FieldImageUsage, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.BaseValidityDays(); ok {
 		_spec.SetField(usersubscription.FieldBaseValidityDays, field.TypeInt, value)

@@ -209,6 +209,7 @@ func (s *SubscriptionService) invalidateSubscriptionCaches(userID, groupID int64
 
 // AssignSubscriptionInput 分配订阅输入
 type AssignSubscriptionInput struct {
+	ImageLimit   int64
 	SourcePlanID *int64
 	UserID       int64
 	GroupID      int64
@@ -263,6 +264,9 @@ func (s *SubscriptionService) assignOrExtendSubscription(ctx context.Context, in
 
 	// 已有订阅，执行续期（在事务中完成所有更新）
 	if existingSub != nil {
+		if existingSub.ImageLimit > 0 || input.ImageLimit > 0 {
+			return s.renewImageSubscription(ctx, existingSub, input, deferCacheInvalidation)
+		}
 		if err := s.updateExistingSubscriptionTerm(ctx, existingSub.ID, validityDays, input.Notes, false); err != nil {
 			return nil, false, err
 		}
@@ -447,6 +451,7 @@ func (s *SubscriptionService) createSubscription(ctx context.Context, input *Ass
 	sub := &UserSubscription{
 		BaseValidityDays: validityDays,
 		SourcePlanID:     input.SourcePlanID,
+		ImageLimit:       input.ImageLimit,
 		UserID:           input.UserID,
 		GroupID:          input.GroupID,
 		StartsAt:         now,
@@ -1045,6 +1050,10 @@ func (s *SubscriptionService) ValidateAndCheckLimits(sub *UserSubscription, grou
 	}
 	if !sub.ExpiresAt.After(now) {
 		return false, ErrSubscriptionExpired
+	}
+
+	if sub.ImageLimit > 0 {
+		return false, nil
 	}
 
 	// 2. 内存中修正过期窗口的用量，确保预检查不会误拒绝用户。

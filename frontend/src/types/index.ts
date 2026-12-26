@@ -2072,6 +2072,9 @@ export interface ChangePasswordRequest {
 // ==================== User Subscription Types ====================
 
 export interface UserSubscription {
+  image_limit?: number
+  image_usage?: number
+  image_remaining?: number
   id: number
   user_id: number
   group_id: number

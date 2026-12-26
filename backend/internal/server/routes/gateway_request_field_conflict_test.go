@@ -33,11 +33,13 @@ func TestGatewayRoutesRejectConflictingFieldsMountedOnEveryGatewayRoute(t *testi
 	require.Len(t, followedByConflict, len(allowlistUses)-1,
 		"every chain that mounts groupModelAllowlist must mount rejectConflictingFields right after it")
 	require.GreaterOrEqual(t, len(followedByConflict), 6, "gateway, gemini, root aliases, codexDirect and both antigravity chains")
+	quotaAfterConflict := regexp.MustCompile(`\brejectConflictingFields(\)\s+\w+\.Use\(|, )imageSubscriptionQuota\b`).FindAllStringIndex(source, -1)
+	require.Len(t, quotaAfterConflict, len(followedByConflict), "every gateway must enforce image allowance after rejecting conflicting fields")
 
 	// The fork applies fixed-source routing before resolving composite targets.
-	require.Contains(t, source, "gateway.Use(rejectConflictingFields)\n\tgateway.Use(fixedSourceRouting)")
-	require.Contains(t, source, "gemini.Use(rejectConflictingFields)\n\tgemini.Use(fixedSourceRouting)")
-	require.Contains(t, source, "groupModelAllowlist, rejectConflictingFields, fixedSourceRouting, compositeTarget,")
+	require.Contains(t, source, "gateway.Use(rejectConflictingFields)\n\tgateway.Use(imageSubscriptionQuota)\n\tgateway.Use(fixedSourceRouting)")
+	require.Contains(t, source, "gemini.Use(rejectConflictingFields)\n\tgemini.Use(imageSubscriptionQuota)\n\tgemini.Use(fixedSourceRouting)")
+	require.Contains(t, source, "groupModelAllowlist, rejectConflictingFields, imageSubscriptionQuota, fixedSourceRouting, compositeTarget,")
 }
 
 // TestGatewayRoutesRejectConflictingFieldsCoversGatewayRoutes 用没有开启白名单

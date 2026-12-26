@@ -183,6 +183,20 @@ func (_c *PaymentOrderCreate) SetNillablePlanID(v *int64) *PaymentOrderCreate {
 	return _c
 }
 
+// SetSubscriptionImageLimit sets the "subscription_image_limit" field.
+func (_c *PaymentOrderCreate) SetSubscriptionImageLimit(v int64) *PaymentOrderCreate {
+	_c.mutation.SetSubscriptionImageLimit(v)
+	return _c
+}
+
+// SetNillableSubscriptionImageLimit sets the "subscription_image_limit" field if the given value is not nil.
+func (_c *PaymentOrderCreate) SetNillableSubscriptionImageLimit(v *int64) *PaymentOrderCreate {
+	if v != nil {
+		_c.SetSubscriptionImageLimit(*v)
+	}
+	return _c
+}
+
 // SetSubscriptionGroupID sets the "subscription_group_id" field.
 func (_c *PaymentOrderCreate) SetSubscriptionGroupID(v int64) *PaymentOrderCreate {
 	_c.mutation.SetSubscriptionGroupID(v)
@@ -525,6 +539,10 @@ func (_c *PaymentOrderCreate) defaults() {
 		v := paymentorder.DefaultOrderType
 		_c.mutation.SetOrderType(v)
 	}
+	if _, ok := _c.mutation.SubscriptionImageLimit(); !ok {
+		v := paymentorder.DefaultSubscriptionImageLimit
+		_c.mutation.SetSubscriptionImageLimit(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := paymentorder.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -615,6 +633,14 @@ func (_c *PaymentOrderCreate) check() error {
 	if v, ok := _c.mutation.OrderType(); ok {
 		if err := paymentorder.OrderTypeValidator(v); err != nil {
 			return &ValidationError{Name: "order_type", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.order_type": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.SubscriptionImageLimit(); !ok {
+		return &ValidationError{Name: "subscription_image_limit", err: errors.New(`ent: missing required field "PaymentOrder.subscription_image_limit"`)}
+	}
+	if v, ok := _c.mutation.SubscriptionImageLimit(); ok {
+		if err := paymentorder.SubscriptionImageLimitValidator(v); err != nil {
+			return &ValidationError{Name: "subscription_image_limit", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.subscription_image_limit": %w`, err)}
 		}
 	}
 	if v, ok := _c.mutation.ProviderInstanceID(); ok {
@@ -760,6 +786,10 @@ func (_c *PaymentOrderCreate) createSpec() (*PaymentOrder, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.PlanID(); ok {
 		_spec.SetField(paymentorder.FieldPlanID, field.TypeInt64, value)
 		_node.PlanID = &value
+	}
+	if value, ok := _c.mutation.SubscriptionImageLimit(); ok {
+		_spec.SetField(paymentorder.FieldSubscriptionImageLimit, field.TypeInt64, value)
+		_node.SubscriptionImageLimit = value
 	}
 	if value, ok := _c.mutation.SubscriptionGroupID(); ok {
 		_spec.SetField(paymentorder.FieldSubscriptionGroupID, field.TypeInt64, value)
@@ -1165,6 +1195,24 @@ func (u *PaymentOrderUpsert) AddPlanID(v int64) *PaymentOrderUpsert {
 // ClearPlanID clears the value of the "plan_id" field.
 func (u *PaymentOrderUpsert) ClearPlanID() *PaymentOrderUpsert {
 	u.SetNull(paymentorder.FieldPlanID)
+	return u
+}
+
+// SetSubscriptionImageLimit sets the "subscription_image_limit" field.
+func (u *PaymentOrderUpsert) SetSubscriptionImageLimit(v int64) *PaymentOrderUpsert {
+	u.Set(paymentorder.FieldSubscriptionImageLimit, v)
+	return u
+}
+
+// UpdateSubscriptionImageLimit sets the "subscription_image_limit" field to the value that was provided on create.
+func (u *PaymentOrderUpsert) UpdateSubscriptionImageLimit() *PaymentOrderUpsert {
+	u.SetExcluded(paymentorder.FieldSubscriptionImageLimit)
+	return u
+}
+
+// AddSubscriptionImageLimit adds v to the "subscription_image_limit" field.
+func (u *PaymentOrderUpsert) AddSubscriptionImageLimit(v int64) *PaymentOrderUpsert {
+	u.Add(paymentorder.FieldSubscriptionImageLimit, v)
 	return u
 }
 
@@ -1869,6 +1917,27 @@ func (u *PaymentOrderUpsertOne) UpdatePlanID() *PaymentOrderUpsertOne {
 func (u *PaymentOrderUpsertOne) ClearPlanID() *PaymentOrderUpsertOne {
 	return u.Update(func(s *PaymentOrderUpsert) {
 		s.ClearPlanID()
+	})
+}
+
+// SetSubscriptionImageLimit sets the "subscription_image_limit" field.
+func (u *PaymentOrderUpsertOne) SetSubscriptionImageLimit(v int64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetSubscriptionImageLimit(v)
+	})
+}
+
+// AddSubscriptionImageLimit adds v to the "subscription_image_limit" field.
+func (u *PaymentOrderUpsertOne) AddSubscriptionImageLimit(v int64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddSubscriptionImageLimit(v)
+	})
+}
+
+// UpdateSubscriptionImageLimit sets the "subscription_image_limit" field to the value that was provided on create.
+func (u *PaymentOrderUpsertOne) UpdateSubscriptionImageLimit() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateSubscriptionImageLimit()
 	})
 }
 
@@ -2801,6 +2870,27 @@ func (u *PaymentOrderUpsertBulk) UpdatePlanID() *PaymentOrderUpsertBulk {
 func (u *PaymentOrderUpsertBulk) ClearPlanID() *PaymentOrderUpsertBulk {
 	return u.Update(func(s *PaymentOrderUpsert) {
 		s.ClearPlanID()
+	})
+}
+
+// SetSubscriptionImageLimit sets the "subscription_image_limit" field.
+func (u *PaymentOrderUpsertBulk) SetSubscriptionImageLimit(v int64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetSubscriptionImageLimit(v)
+	})
+}
+
+// AddSubscriptionImageLimit adds v to the "subscription_image_limit" field.
+func (u *PaymentOrderUpsertBulk) AddSubscriptionImageLimit(v int64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddSubscriptionImageLimit(v)
+	})
+}
+
+// UpdateSubscriptionImageLimit sets the "subscription_image_limit" field to the value that was provided on create.
+func (u *PaymentOrderUpsertBulk) UpdateSubscriptionImageLimit() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateSubscriptionImageLimit()
 	})
 }
 

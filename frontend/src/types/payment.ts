@@ -189,6 +189,7 @@ export interface PaymentOrder {
 // ==================== Plans & Channels ====================
 
 export interface SubscriptionPlan {
+  image_limit?: number
   id: number
   group_id: number
   group_platform?: string

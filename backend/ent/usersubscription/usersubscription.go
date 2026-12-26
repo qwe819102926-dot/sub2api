@@ -25,6 +25,10 @@ const (
 	FieldUserID = "user_id"
 	// FieldGroupID holds the string denoting the group_id field in the database.
 	FieldGroupID = "group_id"
+	// FieldImageLimit holds the string denoting the image_limit field in the database.
+	FieldImageLimit = "image_limit"
+	// FieldImageUsage holds the string denoting the image_usage field in the database.
+	FieldImageUsage = "image_usage"
 	// FieldBaseValidityDays holds the string denoting the base_validity_days field in the database.
 	FieldBaseValidityDays = "base_validity_days"
 	// FieldSourcePlanID holds the string denoting the source_plan_id field in the database.
@@ -107,6 +111,8 @@ var Columns = []string{
 	FieldDeletedAt,
 	FieldUserID,
 	FieldGroupID,
+	FieldImageLimit,
+	FieldImageUsage,
 	FieldBaseValidityDays,
 	FieldSourcePlanID,
 	FieldStartsAt,
@@ -150,6 +156,14 @@ var (
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
+	// DefaultImageLimit holds the default value on creation for the "image_limit" field.
+	DefaultImageLimit int64
+	// ImageLimitValidator is a validator for the "image_limit" field. It is called by the builders before save.
+	ImageLimitValidator func(int64) error
+	// DefaultImageUsage holds the default value on creation for the "image_usage" field.
+	DefaultImageUsage int64
+	// ImageUsageValidator is a validator for the "image_usage" field. It is called by the builders before save.
+	ImageUsageValidator func(int64) error
 	// DefaultBaseValidityDays holds the default value on creation for the "base_validity_days" field.
 	DefaultBaseValidityDays int
 	// DefaultStatus holds the default value on creation for the "status" field.
@@ -209,6 +223,16 @@ func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByGroupID orders the results by the group_id field.
 func ByGroupID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldGroupID, opts...).ToFunc()
+}
+
+// ByImageLimit orders the results by the image_limit field.
+func ByImageLimit(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageLimit, opts...).ToFunc()
+}
+
+// ByImageUsage orders the results by the image_usage field.
+func ByImageUsage(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageUsage, opts...).ToFunc()
 }
 
 // ByBaseValidityDays orders the results by the base_validity_days field.

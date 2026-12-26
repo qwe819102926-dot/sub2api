@@ -15,6 +15,8 @@ const (
 	FieldID = "id"
 	// FieldGroupID holds the string denoting the group_id field in the database.
 	FieldGroupID = "group_id"
+	// FieldImageLimit holds the string denoting the image_limit field in the database.
+	FieldImageLimit = "image_limit"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
 	// FieldDescription holds the string denoting the description field in the database.
@@ -51,6 +53,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldGroupID,
+	FieldImageLimit,
 	FieldName,
 	FieldDescription,
 	FieldPrice,
@@ -78,6 +81,10 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultImageLimit holds the default value on creation for the "image_limit" field.
+	DefaultImageLimit int64
+	// ImageLimitValidator is a validator for the "image_limit" field. It is called by the builders before save.
+	ImageLimitValidator func(int64) error
 	// NameValidator is a validator for the "name" field. It is called by the builders before save.
 	NameValidator func(string) error
 	// DefaultDescription holds the default value on creation for the "description" field.
@@ -121,6 +128,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByGroupID orders the results by the group_id field.
 func ByGroupID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldGroupID, opts...).ToFunc()
+}
+
+// ByImageLimit orders the results by the image_limit field.
+func ByImageLimit(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageLimit, opts...).ToFunc()
 }
 
 // ByName orders the results by the name field.

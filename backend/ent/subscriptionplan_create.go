@@ -28,6 +28,20 @@ func (_c *SubscriptionPlanCreate) SetGroupID(v int64) *SubscriptionPlanCreate {
 	return _c
 }
 
+// SetImageLimit sets the "image_limit" field.
+func (_c *SubscriptionPlanCreate) SetImageLimit(v int64) *SubscriptionPlanCreate {
+	_c.mutation.SetImageLimit(v)
+	return _c
+}
+
+// SetNillableImageLimit sets the "image_limit" field if the given value is not nil.
+func (_c *SubscriptionPlanCreate) SetNillableImageLimit(v *int64) *SubscriptionPlanCreate {
+	if v != nil {
+		_c.SetImageLimit(*v)
+	}
+	return _c
+}
+
 // SetName sets the "name" field.
 func (_c *SubscriptionPlanCreate) SetName(v string) *SubscriptionPlanCreate {
 	_c.mutation.SetName(v)
@@ -243,6 +257,10 @@ func (_c *SubscriptionPlanCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *SubscriptionPlanCreate) defaults() {
+	if _, ok := _c.mutation.ImageLimit(); !ok {
+		v := subscriptionplan.DefaultImageLimit
+		_c.mutation.SetImageLimit(v)
+	}
 	if _, ok := _c.mutation.Description(); !ok {
 		v := subscriptionplan.DefaultDescription
 		_c.mutation.SetDescription(v)
@@ -289,6 +307,14 @@ func (_c *SubscriptionPlanCreate) defaults() {
 func (_c *SubscriptionPlanCreate) check() error {
 	if _, ok := _c.mutation.GroupID(); !ok {
 		return &ValidationError{Name: "group_id", err: errors.New(`ent: missing required field "SubscriptionPlan.group_id"`)}
+	}
+	if _, ok := _c.mutation.ImageLimit(); !ok {
+		return &ValidationError{Name: "image_limit", err: errors.New(`ent: missing required field "SubscriptionPlan.image_limit"`)}
+	}
+	if v, ok := _c.mutation.ImageLimit(); ok {
+		if err := subscriptionplan.ImageLimitValidator(v); err != nil {
+			return &ValidationError{Name: "image_limit", err: fmt.Errorf(`ent: validator failed for field "SubscriptionPlan.image_limit": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.Name(); !ok {
 		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "SubscriptionPlan.name"`)}
@@ -376,6 +402,10 @@ func (_c *SubscriptionPlanCreate) createSpec() (*SubscriptionPlan, *sqlgraph.Cre
 	if value, ok := _c.mutation.GroupID(); ok {
 		_spec.SetField(subscriptionplan.FieldGroupID, field.TypeInt64, value)
 		_node.GroupID = value
+	}
+	if value, ok := _c.mutation.ImageLimit(); ok {
+		_spec.SetField(subscriptionplan.FieldImageLimit, field.TypeInt64, value)
+		_node.ImageLimit = value
 	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(subscriptionplan.FieldName, field.TypeString, value)
@@ -500,6 +530,24 @@ func (u *SubscriptionPlanUpsert) UpdateGroupID() *SubscriptionPlanUpsert {
 // AddGroupID adds v to the "group_id" field.
 func (u *SubscriptionPlanUpsert) AddGroupID(v int64) *SubscriptionPlanUpsert {
 	u.Add(subscriptionplan.FieldGroupID, v)
+	return u
+}
+
+// SetImageLimit sets the "image_limit" field.
+func (u *SubscriptionPlanUpsert) SetImageLimit(v int64) *SubscriptionPlanUpsert {
+	u.Set(subscriptionplan.FieldImageLimit, v)
+	return u
+}
+
+// UpdateImageLimit sets the "image_limit" field to the value that was provided on create.
+func (u *SubscriptionPlanUpsert) UpdateImageLimit() *SubscriptionPlanUpsert {
+	u.SetExcluded(subscriptionplan.FieldImageLimit)
+	return u
+}
+
+// AddImageLimit adds v to the "image_limit" field.
+func (u *SubscriptionPlanUpsert) AddImageLimit(v int64) *SubscriptionPlanUpsert {
+	u.Add(subscriptionplan.FieldImageLimit, v)
 	return u
 }
 
@@ -764,6 +812,27 @@ func (u *SubscriptionPlanUpsertOne) AddGroupID(v int64) *SubscriptionPlanUpsertO
 func (u *SubscriptionPlanUpsertOne) UpdateGroupID() *SubscriptionPlanUpsertOne {
 	return u.Update(func(s *SubscriptionPlanUpsert) {
 		s.UpdateGroupID()
+	})
+}
+
+// SetImageLimit sets the "image_limit" field.
+func (u *SubscriptionPlanUpsertOne) SetImageLimit(v int64) *SubscriptionPlanUpsertOne {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.SetImageLimit(v)
+	})
+}
+
+// AddImageLimit adds v to the "image_limit" field.
+func (u *SubscriptionPlanUpsertOne) AddImageLimit(v int64) *SubscriptionPlanUpsertOne {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.AddImageLimit(v)
+	})
+}
+
+// UpdateImageLimit sets the "image_limit" field to the value that was provided on create.
+func (u *SubscriptionPlanUpsertOne) UpdateImageLimit() *SubscriptionPlanUpsertOne {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.UpdateImageLimit()
 	})
 }
 
@@ -1227,6 +1296,27 @@ func (u *SubscriptionPlanUpsertBulk) AddGroupID(v int64) *SubscriptionPlanUpsert
 func (u *SubscriptionPlanUpsertBulk) UpdateGroupID() *SubscriptionPlanUpsertBulk {
 	return u.Update(func(s *SubscriptionPlanUpsert) {
 		s.UpdateGroupID()
+	})
+}
+
+// SetImageLimit sets the "image_limit" field.
+func (u *SubscriptionPlanUpsertBulk) SetImageLimit(v int64) *SubscriptionPlanUpsertBulk {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.SetImageLimit(v)
+	})
+}
+
+// AddImageLimit adds v to the "image_limit" field.
+func (u *SubscriptionPlanUpsertBulk) AddImageLimit(v int64) *SubscriptionPlanUpsertBulk {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.AddImageLimit(v)
+	})
+}
+
+// UpdateImageLimit sets the "image_limit" field to the value that was provided on create.
+func (u *SubscriptionPlanUpsertBulk) UpdateImageLimit() *SubscriptionPlanUpsertBulk {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.UpdateImageLimit()
 	})
 }
 

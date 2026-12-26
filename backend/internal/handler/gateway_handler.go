@@ -2543,6 +2543,12 @@ func (h *GatewayHandler) submitUsageRecordTask(parent context.Context, task serv
 	if h.usageRecordWorkerPool != nil {
 		if mode := h.usageRecordWorkerPool.Submit(task); mode != service.UsageRecordSubmitModeDroppedStopped {
 			if mode.Dropped() {
+				if service.ImageReservationIDFromContext(parent) != "" {
+					ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+					defer cancel()
+					task(ctx)
+					return
+				}
 				abandon()
 			}
 			return

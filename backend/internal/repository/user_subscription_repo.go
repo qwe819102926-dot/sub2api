@@ -31,6 +31,7 @@ func (r *userSubscriptionRepository) Create(ctx context.Context, sub *service.Us
 	builder := client.UserSubscription.Create().
 		SetUserID(sub.UserID).
 		SetGroupID(sub.GroupID).
+		SetImageLimit(sub.ImageLimit).SetImageUsage(sub.ImageUsage).
 		SetBaseValidityDays(sub.BaseValidityDays).
 		SetNillableSourcePlanID(sub.SourcePlanID).
 		SetExpiresAt(sub.ExpiresAt).
@@ -145,6 +146,7 @@ func (r *userSubscriptionRepository) Update(ctx context.Context, sub *service.Us
 	builder := client.UserSubscription.UpdateOneID(sub.ID).
 		SetUserID(sub.UserID).
 		SetGroupID(sub.GroupID).
+		SetImageLimit(sub.ImageLimit).SetImageUsage(sub.ImageUsage).
 		SetBaseValidityDays(sub.BaseValidityDays).
 		SetNillableSourcePlanID(sub.SourcePlanID).
 		SetStartsAt(sub.StartsAt).
@@ -658,11 +660,12 @@ func userSubscriptionEntityToServiceWithStatusMapping(m *dbent.UserSubscription,
 		status = service.SubscriptionStatusRevoked
 	}
 	out := &service.UserSubscription{
-		ID:                 m.ID,
-		UserID:             m.UserID,
-		GroupID:            m.GroupID,
-		BaseValidityDays:   m.BaseValidityDays,
-		SourcePlanID:       m.SourcePlanID,
+		ID:               m.ID,
+		UserID:           m.UserID,
+		GroupID:          m.GroupID,
+		BaseValidityDays: m.BaseValidityDays,
+		SourcePlanID:     m.SourcePlanID,
+		ImageLimit:       m.ImageLimit, ImageUsage: m.ImageUsage,
 		StartsAt:           m.StartsAt,
 		ExpiresAt:          m.ExpiresAt,
 		Status:             status,

@@ -9,6 +9,8 @@ import (
 const subscriptionDayDuration = 24 * time.Hour
 
 type UserSubscription struct {
+	ImageLimit       int64
+	ImageUsage       int64
 	ID               int64
 	UserID           int64
 	GroupID          int64

@@ -140,6 +140,28 @@ function mountDialog({
 }
 
 describe('PlanEditDialog', () => {
+  it('saves the image allowance alongside package validity', async () => {
+    const wrapper = mountDialog({ groups: [groupFixture({ id: 1 })] })
+    await wrapper.findAll('select')[1].setValue('1')
+    await wrapper.find('input[type="number"]').setValue('9.90')
+    await wrapper.get('#plan-image-limit').setValue('1000')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(adminPaymentAPI.createPlan).toHaveBeenLastCalledWith(expect.objectContaining({ image_limit: 1000, validity_days: 30, validity_unit: 'days' }))
+    wrapper.unmount()
+  })
+
+  it('rejects fractional image allowances', async () => {
+    vi.mocked(adminPaymentAPI.createPlan).mockClear()
+    const wrapper = mountDialog({ groups: [groupFixture({ id: 1 })] })
+    await wrapper.findAll('select')[1].setValue('1')
+    await wrapper.find('input[type="number"]').setValue('9.90')
+    await wrapper.get('#plan-image-limit').setValue('1.5')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(adminPaymentAPI.createPlan).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
   it('uses the default price when the balance price is left blank', async () => {
     const wrapper = mountDialog({ groups: [groupFixture({ id: 1 })] })
     await wrapper.findAll('select')[1].setValue('1')

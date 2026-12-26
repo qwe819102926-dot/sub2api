@@ -46,6 +46,8 @@ const (
 	FieldOrderType = "order_type"
 	// FieldPlanID holds the string denoting the plan_id field in the database.
 	FieldPlanID = "plan_id"
+	// FieldSubscriptionImageLimit holds the string denoting the subscription_image_limit field in the database.
+	FieldSubscriptionImageLimit = "subscription_image_limit"
 	// FieldSubscriptionGroupID holds the string denoting the subscription_group_id field in the database.
 	FieldSubscriptionGroupID = "subscription_group_id"
 	// FieldSubscriptionDays holds the string denoting the subscription_days field in the database.
@@ -124,6 +126,7 @@ var Columns = []string{
 	FieldQrCodeImg,
 	FieldOrderType,
 	FieldPlanID,
+	FieldSubscriptionImageLimit,
 	FieldSubscriptionGroupID,
 	FieldSubscriptionDays,
 	FieldProviderInstanceID,
@@ -180,6 +183,10 @@ var (
 	DefaultOrderType string
 	// OrderTypeValidator is a validator for the "order_type" field. It is called by the builders before save.
 	OrderTypeValidator func(string) error
+	// DefaultSubscriptionImageLimit holds the default value on creation for the "subscription_image_limit" field.
+	DefaultSubscriptionImageLimit int64
+	// SubscriptionImageLimitValidator is a validator for the "subscription_image_limit" field. It is called by the builders before save.
+	SubscriptionImageLimitValidator func(int64) error
 	// ProviderInstanceIDValidator is a validator for the "provider_instance_id" field. It is called by the builders before save.
 	ProviderInstanceIDValidator func(string) error
 	// ProviderKeyValidator is a validator for the "provider_key" field. It is called by the builders before save.
@@ -292,6 +299,11 @@ func ByOrderType(opts ...sql.OrderTermOption) OrderOption {
 // ByPlanID orders the results by the plan_id field.
 func ByPlanID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPlanID, opts...).ToFunc()
+}
+
+// BySubscriptionImageLimit orders the results by the subscription_image_limit field.
+func BySubscriptionImageLimit(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSubscriptionImageLimit, opts...).ToFunc()
 }
 
 // BySubscriptionGroupID orders the results by the subscription_group_id field.

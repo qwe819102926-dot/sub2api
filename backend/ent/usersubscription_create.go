@@ -79,6 +79,34 @@ func (_c *UserSubscriptionCreate) SetGroupID(v int64) *UserSubscriptionCreate {
 	return _c
 }
 
+// SetImageLimit sets the "image_limit" field.
+func (_c *UserSubscriptionCreate) SetImageLimit(v int64) *UserSubscriptionCreate {
+	_c.mutation.SetImageLimit(v)
+	return _c
+}
+
+// SetNillableImageLimit sets the "image_limit" field if the given value is not nil.
+func (_c *UserSubscriptionCreate) SetNillableImageLimit(v *int64) *UserSubscriptionCreate {
+	if v != nil {
+		_c.SetImageLimit(*v)
+	}
+	return _c
+}
+
+// SetImageUsage sets the "image_usage" field.
+func (_c *UserSubscriptionCreate) SetImageUsage(v int64) *UserSubscriptionCreate {
+	_c.mutation.SetImageUsage(v)
+	return _c
+}
+
+// SetNillableImageUsage sets the "image_usage" field if the given value is not nil.
+func (_c *UserSubscriptionCreate) SetNillableImageUsage(v *int64) *UserSubscriptionCreate {
+	if v != nil {
+		_c.SetImageUsage(*v)
+	}
+	return _c
+}
+
 // SetBaseValidityDays sets the "base_validity_days" field.
 func (_c *UserSubscriptionCreate) SetBaseValidityDays(v int) *UserSubscriptionCreate {
 	_c.mutation.SetBaseValidityDays(v)
@@ -396,6 +424,14 @@ func (_c *UserSubscriptionCreate) defaults() error {
 		v := usersubscription.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.ImageLimit(); !ok {
+		v := usersubscription.DefaultImageLimit
+		_c.mutation.SetImageLimit(v)
+	}
+	if _, ok := _c.mutation.ImageUsage(); !ok {
+		v := usersubscription.DefaultImageUsage
+		_c.mutation.SetImageUsage(v)
+	}
 	if _, ok := _c.mutation.BaseValidityDays(); !ok {
 		v := usersubscription.DefaultBaseValidityDays
 		_c.mutation.SetBaseValidityDays(v)
@@ -451,6 +487,22 @@ func (_c *UserSubscriptionCreate) check() error {
 	}
 	if _, ok := _c.mutation.GroupID(); !ok {
 		return &ValidationError{Name: "group_id", err: errors.New(`ent: missing required field "UserSubscription.group_id"`)}
+	}
+	if _, ok := _c.mutation.ImageLimit(); !ok {
+		return &ValidationError{Name: "image_limit", err: errors.New(`ent: missing required field "UserSubscription.image_limit"`)}
+	}
+	if v, ok := _c.mutation.ImageLimit(); ok {
+		if err := usersubscription.ImageLimitValidator(v); err != nil {
+			return &ValidationError{Name: "image_limit", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.image_limit": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ImageUsage(); !ok {
+		return &ValidationError{Name: "image_usage", err: errors.New(`ent: missing required field "UserSubscription.image_usage"`)}
+	}
+	if v, ok := _c.mutation.ImageUsage(); ok {
+		if err := usersubscription.ImageUsageValidator(v); err != nil {
+			return &ValidationError{Name: "image_usage", err: fmt.Errorf(`ent: validator failed for field "UserSubscription.image_usage": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.BaseValidityDays(); !ok {
 		return &ValidationError{Name: "base_validity_days", err: errors.New(`ent: missing required field "UserSubscription.base_validity_days"`)}
@@ -549,6 +601,14 @@ func (_c *UserSubscriptionCreate) createSpec() (*UserSubscription, *sqlgraph.Cre
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(usersubscription.FieldDeletedAt, field.TypeTime, value)
 		_node.DeletedAt = &value
+	}
+	if value, ok := _c.mutation.ImageLimit(); ok {
+		_spec.SetField(usersubscription.FieldImageLimit, field.TypeInt64, value)
+		_node.ImageLimit = value
+	}
+	if value, ok := _c.mutation.ImageUsage(); ok {
+		_spec.SetField(usersubscription.FieldImageUsage, field.TypeInt64, value)
+		_node.ImageUsage = value
 	}
 	if value, ok := _c.mutation.BaseValidityDays(); ok {
 		_spec.SetField(usersubscription.FieldBaseValidityDays, field.TypeInt, value)
@@ -784,6 +844,42 @@ func (u *UserSubscriptionUpsert) SetGroupID(v int64) *UserSubscriptionUpsert {
 // UpdateGroupID sets the "group_id" field to the value that was provided on create.
 func (u *UserSubscriptionUpsert) UpdateGroupID() *UserSubscriptionUpsert {
 	u.SetExcluded(usersubscription.FieldGroupID)
+	return u
+}
+
+// SetImageLimit sets the "image_limit" field.
+func (u *UserSubscriptionUpsert) SetImageLimit(v int64) *UserSubscriptionUpsert {
+	u.Set(usersubscription.FieldImageLimit, v)
+	return u
+}
+
+// UpdateImageLimit sets the "image_limit" field to the value that was provided on create.
+func (u *UserSubscriptionUpsert) UpdateImageLimit() *UserSubscriptionUpsert {
+	u.SetExcluded(usersubscription.FieldImageLimit)
+	return u
+}
+
+// AddImageLimit adds v to the "image_limit" field.
+func (u *UserSubscriptionUpsert) AddImageLimit(v int64) *UserSubscriptionUpsert {
+	u.Add(usersubscription.FieldImageLimit, v)
+	return u
+}
+
+// SetImageUsage sets the "image_usage" field.
+func (u *UserSubscriptionUpsert) SetImageUsage(v int64) *UserSubscriptionUpsert {
+	u.Set(usersubscription.FieldImageUsage, v)
+	return u
+}
+
+// UpdateImageUsage sets the "image_usage" field to the value that was provided on create.
+func (u *UserSubscriptionUpsert) UpdateImageUsage() *UserSubscriptionUpsert {
+	u.SetExcluded(usersubscription.FieldImageUsage)
+	return u
+}
+
+// AddImageUsage adds v to the "image_usage" field.
+func (u *UserSubscriptionUpsert) AddImageUsage(v int64) *UserSubscriptionUpsert {
+	u.Add(usersubscription.FieldImageUsage, v)
 	return u
 }
 
@@ -1180,6 +1276,48 @@ func (u *UserSubscriptionUpsertOne) SetGroupID(v int64) *UserSubscriptionUpsertO
 func (u *UserSubscriptionUpsertOne) UpdateGroupID() *UserSubscriptionUpsertOne {
 	return u.Update(func(s *UserSubscriptionUpsert) {
 		s.UpdateGroupID()
+	})
+}
+
+// SetImageLimit sets the "image_limit" field.
+func (u *UserSubscriptionUpsertOne) SetImageLimit(v int64) *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.SetImageLimit(v)
+	})
+}
+
+// AddImageLimit adds v to the "image_limit" field.
+func (u *UserSubscriptionUpsertOne) AddImageLimit(v int64) *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.AddImageLimit(v)
+	})
+}
+
+// UpdateImageLimit sets the "image_limit" field to the value that was provided on create.
+func (u *UserSubscriptionUpsertOne) UpdateImageLimit() *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.UpdateImageLimit()
+	})
+}
+
+// SetImageUsage sets the "image_usage" field.
+func (u *UserSubscriptionUpsertOne) SetImageUsage(v int64) *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.SetImageUsage(v)
+	})
+}
+
+// AddImageUsage adds v to the "image_usage" field.
+func (u *UserSubscriptionUpsertOne) AddImageUsage(v int64) *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.AddImageUsage(v)
+	})
+}
+
+// UpdateImageUsage sets the "image_usage" field to the value that was provided on create.
+func (u *UserSubscriptionUpsertOne) UpdateImageUsage() *UserSubscriptionUpsertOne {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.UpdateImageUsage()
 	})
 }
 
@@ -1790,6 +1928,48 @@ func (u *UserSubscriptionUpsertBulk) SetGroupID(v int64) *UserSubscriptionUpsert
 func (u *UserSubscriptionUpsertBulk) UpdateGroupID() *UserSubscriptionUpsertBulk {
 	return u.Update(func(s *UserSubscriptionUpsert) {
 		s.UpdateGroupID()
+	})
+}
+
+// SetImageLimit sets the "image_limit" field.
+func (u *UserSubscriptionUpsertBulk) SetImageLimit(v int64) *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.SetImageLimit(v)
+	})
+}
+
+// AddImageLimit adds v to the "image_limit" field.
+func (u *UserSubscriptionUpsertBulk) AddImageLimit(v int64) *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.AddImageLimit(v)
+	})
+}
+
+// UpdateImageLimit sets the "image_limit" field to the value that was provided on create.
+func (u *UserSubscriptionUpsertBulk) UpdateImageLimit() *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.UpdateImageLimit()
+	})
+}
+
+// SetImageUsage sets the "image_usage" field.
+func (u *UserSubscriptionUpsertBulk) SetImageUsage(v int64) *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.SetImageUsage(v)
+	})
+}
+
+// AddImageUsage adds v to the "image_usage" field.
+func (u *UserSubscriptionUpsertBulk) AddImageUsage(v int64) *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.AddImageUsage(v)
+	})
+}
+
+// UpdateImageUsage sets the "image_usage" field to the value that was provided on create.
+func (u *UserSubscriptionUpsertBulk) UpdateImageUsage() *UserSubscriptionUpsertBulk {
+	return u.Update(func(s *UserSubscriptionUpsert) {
+		s.UpdateImageUsage()
 	})
 }
 

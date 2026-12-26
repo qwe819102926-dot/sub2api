@@ -59,6 +59,11 @@ func GroupID(v int64) predicate.SubscriptionPlan {
 	return predicate.SubscriptionPlan(sql.FieldEQ(FieldGroupID, v))
 }
 
+// ImageLimit applies equality check predicate on the "image_limit" field. It's identical to ImageLimitEQ.
+func ImageLimit(v int64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldEQ(FieldImageLimit, v))
+}
+
 // Name applies equality check predicate on the "name" field. It's identical to NameEQ.
 func Name(v string) predicate.SubscriptionPlan {
 	return predicate.SubscriptionPlan(sql.FieldEQ(FieldName, v))
@@ -167,6 +172,46 @@ func GroupIDLT(v int64) predicate.SubscriptionPlan {
 // GroupIDLTE applies the LTE predicate on the "group_id" field.
 func GroupIDLTE(v int64) predicate.SubscriptionPlan {
 	return predicate.SubscriptionPlan(sql.FieldLTE(FieldGroupID, v))
+}
+
+// ImageLimitEQ applies the EQ predicate on the "image_limit" field.
+func ImageLimitEQ(v int64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldEQ(FieldImageLimit, v))
+}
+
+// ImageLimitNEQ applies the NEQ predicate on the "image_limit" field.
+func ImageLimitNEQ(v int64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldNEQ(FieldImageLimit, v))
+}
+
+// ImageLimitIn applies the In predicate on the "image_limit" field.
+func ImageLimitIn(vs ...int64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldIn(FieldImageLimit, vs...))
+}
+
+// ImageLimitNotIn applies the NotIn predicate on the "image_limit" field.
+func ImageLimitNotIn(vs ...int64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldNotIn(FieldImageLimit, vs...))
+}
+
+// ImageLimitGT applies the GT predicate on the "image_limit" field.
+func ImageLimitGT(v int64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldGT(FieldImageLimit, v))
+}
+
+// ImageLimitGTE applies the GTE predicate on the "image_limit" field.
+func ImageLimitGTE(v int64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldGTE(FieldImageLimit, v))
+}
+
+// ImageLimitLT applies the LT predicate on the "image_limit" field.
+func ImageLimitLT(v int64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldLT(FieldImageLimit, v))
+}
+
+// ImageLimitLTE applies the LTE predicate on the "image_limit" field.
+func ImageLimitLTE(v int64) predicate.SubscriptionPlan {
+	return predicate.SubscriptionPlan(sql.FieldLTE(FieldImageLimit, v))
 }
 
 // NameEQ applies the EQ predicate on the "name" field.

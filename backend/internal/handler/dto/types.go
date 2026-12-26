@@ -751,9 +751,12 @@ type Setting struct {
 }
 
 type UserSubscription struct {
-	ID      int64 `json:"id"`
-	UserID  int64 `json:"user_id"`
-	GroupID int64 `json:"group_id"`
+	ImageLimit     int64 `json:"image_limit"`
+	ImageUsage     int64 `json:"image_usage"`
+	ImageRemaining int64 `json:"image_remaining"`
+	ID             int64 `json:"id"`
+	UserID         int64 `json:"user_id"`
+	GroupID        int64 `json:"group_id"`
 
 	StartsAt  time.Time `json:"starts_at"`
 	ExpiresAt time.Time `json:"expires_at"`

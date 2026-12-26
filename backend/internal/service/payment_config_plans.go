@@ -62,6 +62,11 @@ func validatePlanRequired(name string, groupID int64, price float64, validityDay
 
 // validatePlanPatch validates only the non-nil fields in a patch update.
 func validatePlanPatch(req UpdatePlanRequest) error {
+	if req.ImageLimit != nil {
+		if err := validateImageLimit(*req.ImageLimit); err != nil {
+			return err
+		}
+	}
 	if req.UseDefaultBalancePrice && req.BalancePrice != nil {
 		return infraerrors.BadRequest("PLAN_BALANCE_PRICE_INVALID", "provide a balance price or use the default")
 	}
@@ -163,6 +168,12 @@ func (s *PaymentConfigService) ListPlansForSale(ctx context.Context) ([]*dbent.S
 }
 
 func (s *PaymentConfigService) CreatePlan(ctx context.Context, req CreatePlanRequest) (*dbent.SubscriptionPlan, error) {
+	if err := validateImageLimit(req.ImageLimit); err != nil {
+		return nil, err
+	}
+	if err := s.validateImagePlanGroup(ctx, req.GroupID, req.ImageLimit); err != nil {
+		return nil, err
+	}
 	if err := validatePlanRequired(req.Name, req.GroupID, req.Price, req.ValidityDays, req.ValidityUnit, req.OriginalPrice); err != nil {
 		return nil, err
 	}
@@ -176,7 +187,7 @@ func (s *PaymentConfigService) CreatePlan(ctx context.Context, req CreatePlanReq
 		return nil, err
 	}
 	b := s.entClient.SubscriptionPlan.Create().
-		SetGroupID(req.GroupID).SetName(req.Name).SetDescription(req.Description).
+		SetImageLimit(req.ImageLimit).SetGroupID(req.GroupID).SetName(req.Name).SetDescription(req.Description).
 		SetPrice(req.Price).SetNillableBalancePrice(req.BalancePrice).SetCurrency(currency).SetValidityDays(req.ValidityDays).SetValidityUnit(req.ValidityUnit).
 		SetFeatures(req.Features).SetProductName(req.ProductName).
 		SetForSale(req.ForSale).SetSortOrder(req.SortOrder)
@@ -193,7 +204,25 @@ func (s *PaymentConfigService) UpdatePlan(ctx context.Context, id int64, req Upd
 	if err := validatePlanPatch(req); err != nil {
 		return nil, err
 	}
+
+	current, err := s.GetPlan(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	gid, limit := current.GroupID, current.ImageLimit
+	if req.GroupID != nil {
+		gid = *req.GroupID
+	}
+	if req.ImageLimit != nil {
+		limit = *req.ImageLimit
+	}
+	if err := s.validateImagePlanGroup(ctx, gid, limit); err != nil {
+		return nil, err
+	}
 	u := s.entClient.SubscriptionPlan.UpdateOneID(id)
+	if req.ImageLimit != nil {
+		u.SetImageLimit(*req.ImageLimit)
+	}
 	if req.GroupID != nil {
 		u.SetGroupID(*req.GroupID)
 	}

@@ -30509,60 +30509,62 @@ func (m *PaymentAuditLogMutation) ResetEdge(name string) error {
 // PaymentOrderMutation represents an operation that mutates the PaymentOrder nodes in the graph.
 type PaymentOrderMutation struct {
 	config
-	op                       Op
-	typ                      string
-	id                       *int64
-	user_email               *string
-	user_name                *string
-	user_notes               *string
-	amount                   *float64
-	addamount                *float64
-	pay_amount               *float64
-	addpay_amount            *float64
-	fee_rate                 *float64
-	addfee_rate              *float64
-	recharge_code            *string
-	out_trade_no             *string
-	payment_type             *string
-	payment_trade_no         *string
-	pay_url                  *string
-	qr_code                  *string
-	qr_code_img              *string
-	order_type               *string
-	plan_id                  *int64
-	addplan_id               *int64
-	subscription_group_id    *int64
-	addsubscription_group_id *int64
-	subscription_days        *int
-	addsubscription_days     *int
-	provider_instance_id     *string
-	provider_key             *string
-	provider_snapshot        *map[string]interface{}
-	status                   *string
-	refund_amount            *float64
-	addrefund_amount         *float64
-	refund_reason            *string
-	refund_at                *time.Time
-	force_refund             *bool
-	refund_requested_at      *time.Time
-	refund_request_reason    *string
-	refund_requested_by      *string
-	expires_at               *time.Time
-	paid_at                  *time.Time
-	completed_at             *time.Time
-	failed_at                *time.Time
-	failed_reason            *string
-	client_ip                *string
-	src_host                 *string
-	src_url                  *string
-	created_at               *time.Time
-	updated_at               *time.Time
-	clearedFields            map[string]struct{}
-	user                     *int64
-	cleareduser              bool
-	done                     bool
-	oldValue                 func(context.Context) (*PaymentOrder, error)
-	predicates               []predicate.PaymentOrder
+	op                          Op
+	typ                         string
+	id                          *int64
+	user_email                  *string
+	user_name                   *string
+	user_notes                  *string
+	amount                      *float64
+	addamount                   *float64
+	pay_amount                  *float64
+	addpay_amount               *float64
+	fee_rate                    *float64
+	addfee_rate                 *float64
+	recharge_code               *string
+	out_trade_no                *string
+	payment_type                *string
+	payment_trade_no            *string
+	pay_url                     *string
+	qr_code                     *string
+	qr_code_img                 *string
+	order_type                  *string
+	plan_id                     *int64
+	addplan_id                  *int64
+	subscription_image_limit    *int64
+	addsubscription_image_limit *int64
+	subscription_group_id       *int64
+	addsubscription_group_id    *int64
+	subscription_days           *int
+	addsubscription_days        *int
+	provider_instance_id        *string
+	provider_key                *string
+	provider_snapshot           *map[string]interface{}
+	status                      *string
+	refund_amount               *float64
+	addrefund_amount            *float64
+	refund_reason               *string
+	refund_at                   *time.Time
+	force_refund                *bool
+	refund_requested_at         *time.Time
+	refund_request_reason       *string
+	refund_requested_by         *string
+	expires_at                  *time.Time
+	paid_at                     *time.Time
+	completed_at                *time.Time
+	failed_at                   *time.Time
+	failed_reason               *string
+	client_ip                   *string
+	src_host                    *string
+	src_url                     *string
+	created_at                  *time.Time
+	updated_at                  *time.Time
+	clearedFields               map[string]struct{}
+	user                        *int64
+	cleareduser                 bool
+	done                        bool
+	oldValue                    func(context.Context) (*PaymentOrder, error)
+	predicates                  []predicate.PaymentOrder
 }
 
 var _ ent.Mutation = (*PaymentOrderMutation)(nil)
@@ -31383,6 +31385,62 @@ func (m *PaymentOrderMutation) ResetPlanID() {
 	m.plan_id = nil
 	m.addplan_id = nil
 	delete(m.clearedFields, paymentorder.FieldPlanID)
+}
+
+// SetSubscriptionImageLimit sets the "subscription_image_limit" field.
+func (m *PaymentOrderMutation) SetSubscriptionImageLimit(i int64) {
+	m.subscription_image_limit = &i
+	m.addsubscription_image_limit = nil
+}
+
+// SubscriptionImageLimit returns the value of the "subscription_image_limit" field in the mutation.
+func (m *PaymentOrderMutation) SubscriptionImageLimit() (r int64, exists bool) {
+	v := m.subscription_image_limit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubscriptionImageLimit returns the old "subscription_image_limit" field's value of the PaymentOrder entity.
+// If the PaymentOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentOrderMutation) OldSubscriptionImageLimit(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubscriptionImageLimit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubscriptionImageLimit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubscriptionImageLimit: %w", err)
+	}
+	return oldValue.SubscriptionImageLimit, nil
+}
+
+// AddSubscriptionImageLimit adds i to the "subscription_image_limit" field.
+func (m *PaymentOrderMutation) AddSubscriptionImageLimit(i int64) {
+	if m.addsubscription_image_limit != nil {
+		*m.addsubscription_image_limit += i
+	} else {
+		m.addsubscription_image_limit = &i
+	}
+}
+
+// AddedSubscriptionImageLimit returns the value that was added to the "subscription_image_limit" field in this mutation.
+func (m *PaymentOrderMutation) AddedSubscriptionImageLimit() (r int64, exists bool) {
+	v := m.addsubscription_image_limit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSubscriptionImageLimit resets all changes to the "subscription_image_limit" field.
+func (m *PaymentOrderMutation) ResetSubscriptionImageLimit() {
+	m.subscription_image_limit = nil
+	m.addsubscription_image_limit = nil
 }
 
 // SetSubscriptionGroupID sets the "subscription_group_id" field.
@@ -32531,7 +32589,7 @@ func (m *PaymentOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PaymentOrderMutation) Fields() []string {
-	fields := make([]string, 0, 39)
+	fields := make([]string, 0, 40)
 	if m.user != nil {
 		fields = append(fields, paymentorder.FieldUserID)
 	}
@@ -32579,6 +32637,9 @@ func (m *PaymentOrderMutation) Fields() []string {
 	}
 	if m.plan_id != nil {
 		fields = append(fields, paymentorder.FieldPlanID)
+	}
+	if m.subscription_image_limit != nil {
+		fields = append(fields, paymentorder.FieldSubscriptionImageLimit)
 	}
 	if m.subscription_group_id != nil {
 		fields = append(fields, paymentorder.FieldSubscriptionGroupID)
@@ -32689,6 +32750,8 @@ func (m *PaymentOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.OrderType()
 	case paymentorder.FieldPlanID:
 		return m.PlanID()
+	case paymentorder.FieldSubscriptionImageLimit:
+		return m.SubscriptionImageLimit()
 	case paymentorder.FieldSubscriptionGroupID:
 		return m.SubscriptionGroupID()
 	case paymentorder.FieldSubscriptionDays:
@@ -32776,6 +32839,8 @@ func (m *PaymentOrderMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldOrderType(ctx)
 	case paymentorder.FieldPlanID:
 		return m.OldPlanID(ctx)
+	case paymentorder.FieldSubscriptionImageLimit:
+		return m.OldSubscriptionImageLimit(ctx)
 	case paymentorder.FieldSubscriptionGroupID:
 		return m.OldSubscriptionGroupID(ctx)
 	case paymentorder.FieldSubscriptionDays:
@@ -32942,6 +33007,13 @@ func (m *PaymentOrderMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPlanID(v)
+		return nil
+	case paymentorder.FieldSubscriptionImageLimit:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubscriptionImageLimit(v)
 		return nil
 	case paymentorder.FieldSubscriptionGroupID:
 		v, ok := value.(int64)
@@ -33124,6 +33196,9 @@ func (m *PaymentOrderMutation) AddedFields() []string {
 	if m.addplan_id != nil {
 		fields = append(fields, paymentorder.FieldPlanID)
 	}
+	if m.addsubscription_image_limit != nil {
+		fields = append(fields, paymentorder.FieldSubscriptionImageLimit)
+	}
 	if m.addsubscription_group_id != nil {
 		fields = append(fields, paymentorder.FieldSubscriptionGroupID)
 	}
@@ -33149,6 +33224,8 @@ func (m *PaymentOrderMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedFeeRate()
 	case paymentorder.FieldPlanID:
 		return m.AddedPlanID()
+	case paymentorder.FieldSubscriptionImageLimit:
+		return m.AddedSubscriptionImageLimit()
 	case paymentorder.FieldSubscriptionGroupID:
 		return m.AddedSubscriptionGroupID()
 	case paymentorder.FieldSubscriptionDays:
@@ -33191,6 +33268,13 @@ func (m *PaymentOrderMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddPlanID(v)
+		return nil
+	case paymentorder.FieldSubscriptionImageLimit:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSubscriptionImageLimit(v)
 		return nil
 	case paymentorder.FieldSubscriptionGroupID:
 		v, ok := value.(int64)
@@ -33410,6 +33494,9 @@ func (m *PaymentOrderMutation) ResetField(name string) error {
 		return nil
 	case paymentorder.FieldPlanID:
 		m.ResetPlanID()
+		return nil
+	case paymentorder.FieldSubscriptionImageLimit:
+		m.ResetSubscriptionImageLimit()
 		return nil
 	case paymentorder.FieldSubscriptionGroupID:
 		m.ResetSubscriptionGroupID()
@@ -41181,6 +41268,8 @@ type SubscriptionPlanMutation struct {
 	id                *int64
 	group_id          *int64
 	addgroup_id       *int64
+	image_limit       *int64
+	addimage_limit    *int64
 	name              *string
 	description       *string
 	price             *float64
@@ -41358,6 +41447,62 @@ func (m *SubscriptionPlanMutation) AddedGroupID() (r int64, exists bool) {
 func (m *SubscriptionPlanMutation) ResetGroupID() {
 	m.group_id = nil
 	m.addgroup_id = nil
+}
+
+// SetImageLimit sets the "image_limit" field.
+func (m *SubscriptionPlanMutation) SetImageLimit(i int64) {
+	m.image_limit = &i
+	m.addimage_limit = nil
+}
+
+// ImageLimit returns the value of the "image_limit" field in the mutation.
+func (m *SubscriptionPlanMutation) ImageLimit() (r int64, exists bool) {
+	v := m.image_limit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageLimit returns the old "image_limit" field's value of the SubscriptionPlan entity.
+// If the SubscriptionPlan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubscriptionPlanMutation) OldImageLimit(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageLimit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageLimit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageLimit: %w", err)
+	}
+	return oldValue.ImageLimit, nil
+}
+
+// AddImageLimit adds i to the "image_limit" field.
+func (m *SubscriptionPlanMutation) AddImageLimit(i int64) {
+	if m.addimage_limit != nil {
+		*m.addimage_limit += i
+	} else {
+		m.addimage_limit = &i
+	}
+}
+
+// AddedImageLimit returns the value that was added to the "image_limit" field in this mutation.
+func (m *SubscriptionPlanMutation) AddedImageLimit() (r int64, exists bool) {
+	v := m.addimage_limit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetImageLimit resets all changes to the "image_limit" field.
+func (m *SubscriptionPlanMutation) ResetImageLimit() {
+	m.image_limit = nil
+	m.addimage_limit = nil
 }
 
 // SetName sets the "name" field.
@@ -42026,9 +42171,12 @@ func (m *SubscriptionPlanMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SubscriptionPlanMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.group_id != nil {
 		fields = append(fields, subscriptionplan.FieldGroupID)
+	}
+	if m.image_limit != nil {
+		fields = append(fields, subscriptionplan.FieldImageLimit)
 	}
 	if m.name != nil {
 		fields = append(fields, subscriptionplan.FieldName)
@@ -42082,6 +42230,8 @@ func (m *SubscriptionPlanMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case subscriptionplan.FieldGroupID:
 		return m.GroupID()
+	case subscriptionplan.FieldImageLimit:
+		return m.ImageLimit()
 	case subscriptionplan.FieldName:
 		return m.Name()
 	case subscriptionplan.FieldDescription:
@@ -42121,6 +42271,8 @@ func (m *SubscriptionPlanMutation) OldField(ctx context.Context, name string) (e
 	switch name {
 	case subscriptionplan.FieldGroupID:
 		return m.OldGroupID(ctx)
+	case subscriptionplan.FieldImageLimit:
+		return m.OldImageLimit(ctx)
 	case subscriptionplan.FieldName:
 		return m.OldName(ctx)
 	case subscriptionplan.FieldDescription:
@@ -42164,6 +42316,13 @@ func (m *SubscriptionPlanMutation) SetField(name string, value ent.Value) error 
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetGroupID(v)
+		return nil
+	case subscriptionplan.FieldImageLimit:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageLimit(v)
 		return nil
 	case subscriptionplan.FieldName:
 		v, ok := value.(string)
@@ -42274,6 +42433,9 @@ func (m *SubscriptionPlanMutation) AddedFields() []string {
 	if m.addgroup_id != nil {
 		fields = append(fields, subscriptionplan.FieldGroupID)
 	}
+	if m.addimage_limit != nil {
+		fields = append(fields, subscriptionplan.FieldImageLimit)
+	}
 	if m.addprice != nil {
 		fields = append(fields, subscriptionplan.FieldPrice)
 	}
@@ -42299,6 +42461,8 @@ func (m *SubscriptionPlanMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case subscriptionplan.FieldGroupID:
 		return m.AddedGroupID()
+	case subscriptionplan.FieldImageLimit:
+		return m.AddedImageLimit()
 	case subscriptionplan.FieldPrice:
 		return m.AddedPrice()
 	case subscriptionplan.FieldBalancePrice:
@@ -42324,6 +42488,13 @@ func (m *SubscriptionPlanMutation) AddField(name string, value ent.Value) error 
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddGroupID(v)
+		return nil
+	case subscriptionplan.FieldImageLimit:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddImageLimit(v)
 		return nil
 	case subscriptionplan.FieldPrice:
 		v, ok := value.(float64)
@@ -42404,6 +42575,9 @@ func (m *SubscriptionPlanMutation) ResetField(name string) error {
 	switch name {
 	case subscriptionplan.FieldGroupID:
 		m.ResetGroupID()
+		return nil
+	case subscriptionplan.FieldImageLimit:
+		m.ResetImageLimit()
 		return nil
 	case subscriptionplan.FieldName:
 		m.ResetName()
@@ -55803,6 +55977,10 @@ type UserSubscriptionMutation struct {
 	created_at              *time.Time
 	updated_at              *time.Time
 	deleted_at              *time.Time
+	image_limit             *int64
+	addimage_limit          *int64
+	image_usage             *int64
+	addimage_usage          *int64
 	base_validity_days      *int
 	addbase_validity_days   *int
 	source_plan_id          *int64
@@ -56131,6 +56309,118 @@ func (m *UserSubscriptionMutation) OldGroupID(ctx context.Context) (v int64, err
 // ResetGroupID resets all changes to the "group_id" field.
 func (m *UserSubscriptionMutation) ResetGroupID() {
 	m.group = nil
+}
+
+// SetImageLimit sets the "image_limit" field.
+func (m *UserSubscriptionMutation) SetImageLimit(i int64) {
+	m.image_limit = &i
+	m.addimage_limit = nil
+}
+
+// ImageLimit returns the value of the "image_limit" field in the mutation.
+func (m *UserSubscriptionMutation) ImageLimit() (r int64, exists bool) {
+	v := m.image_limit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageLimit returns the old "image_limit" field's value of the UserSubscription entity.
+// If the UserSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserSubscriptionMutation) OldImageLimit(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageLimit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageLimit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageLimit: %w", err)
+	}
+	return oldValue.ImageLimit, nil
+}
+
+// AddImageLimit adds i to the "image_limit" field.
+func (m *UserSubscriptionMutation) AddImageLimit(i int64) {
+	if m.addimage_limit != nil {
+		*m.addimage_limit += i
+	} else {
+		m.addimage_limit = &i
+	}
+}
+
+// AddedImageLimit returns the value that was added to the "image_limit" field in this mutation.
+func (m *UserSubscriptionMutation) AddedImageLimit() (r int64, exists bool) {
+	v := m.addimage_limit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetImageLimit resets all changes to the "image_limit" field.
+func (m *UserSubscriptionMutation) ResetImageLimit() {
+	m.image_limit = nil
+	m.addimage_limit = nil
+}
+
+// SetImageUsage sets the "image_usage" field.
+func (m *UserSubscriptionMutation) SetImageUsage(i int64) {
+	m.image_usage = &i
+	m.addimage_usage = nil
+}
+
+// ImageUsage returns the value of the "image_usage" field in the mutation.
+func (m *UserSubscriptionMutation) ImageUsage() (r int64, exists bool) {
+	v := m.image_usage
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageUsage returns the old "image_usage" field's value of the UserSubscription entity.
+// If the UserSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserSubscriptionMutation) OldImageUsage(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageUsage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageUsage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageUsage: %w", err)
+	}
+	return oldValue.ImageUsage, nil
+}
+
+// AddImageUsage adds i to the "image_usage" field.
+func (m *UserSubscriptionMutation) AddImageUsage(i int64) {
+	if m.addimage_usage != nil {
+		*m.addimage_usage += i
+	} else {
+		m.addimage_usage = &i
+	}
+}
+
+// AddedImageUsage returns the value that was added to the "image_usage" field in this mutation.
+func (m *UserSubscriptionMutation) AddedImageUsage() (r int64, exists bool) {
+	v := m.addimage_usage
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetImageUsage resets all changes to the "image_usage" field.
+func (m *UserSubscriptionMutation) ResetImageUsage() {
+	m.image_usage = nil
+	m.addimage_usage = nil
 }
 
 // SetBaseValidityDays sets the "base_validity_days" field.
@@ -57166,7 +57456,7 @@ func (m *UserSubscriptionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserSubscriptionMutation) Fields() []string {
-	fields := make([]string, 0, 22)
+	fields := make([]string, 0, 24)
 	if m.created_at != nil {
 		fields = append(fields, usersubscription.FieldCreatedAt)
 	}
@@ -57181,6 +57471,12 @@ func (m *UserSubscriptionMutation) Fields() []string {
 	}
 	if m.group != nil {
 		fields = append(fields, usersubscription.FieldGroupID)
+	}
+	if m.image_limit != nil {
+		fields = append(fields, usersubscription.FieldImageLimit)
+	}
+	if m.image_usage != nil {
+		fields = append(fields, usersubscription.FieldImageUsage)
 	}
 	if m.base_validity_days != nil {
 		fields = append(fields, usersubscription.FieldBaseValidityDays)
@@ -57251,6 +57547,10 @@ func (m *UserSubscriptionMutation) Field(name string) (ent.Value, bool) {
 		return m.UserID()
 	case usersubscription.FieldGroupID:
 		return m.GroupID()
+	case usersubscription.FieldImageLimit:
+		return m.ImageLimit()
+	case usersubscription.FieldImageUsage:
+		return m.ImageUsage()
 	case usersubscription.FieldBaseValidityDays:
 		return m.BaseValidityDays()
 	case usersubscription.FieldSourcePlanID:
@@ -57304,6 +57604,10 @@ func (m *UserSubscriptionMutation) OldField(ctx context.Context, name string) (e
 		return m.OldUserID(ctx)
 	case usersubscription.FieldGroupID:
 		return m.OldGroupID(ctx)
+	case usersubscription.FieldImageLimit:
+		return m.OldImageLimit(ctx)
+	case usersubscription.FieldImageUsage:
+		return m.OldImageUsage(ctx)
 	case usersubscription.FieldBaseValidityDays:
 		return m.OldBaseValidityDays(ctx)
 	case usersubscription.FieldSourcePlanID:
@@ -57381,6 +57685,20 @@ func (m *UserSubscriptionMutation) SetField(name string, value ent.Value) error 
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetGroupID(v)
+		return nil
+	case usersubscription.FieldImageLimit:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageLimit(v)
+		return nil
+	case usersubscription.FieldImageUsage:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageUsage(v)
 		return nil
 	case usersubscription.FieldBaseValidityDays:
 		v, ok := value.(int)
@@ -57509,6 +57827,12 @@ func (m *UserSubscriptionMutation) SetField(name string, value ent.Value) error 
 // this mutation.
 func (m *UserSubscriptionMutation) AddedFields() []string {
 	var fields []string
+	if m.addimage_limit != nil {
+		fields = append(fields, usersubscription.FieldImageLimit)
+	}
+	if m.addimage_usage != nil {
+		fields = append(fields, usersubscription.FieldImageUsage)
+	}
 	if m.addbase_validity_days != nil {
 		fields = append(fields, usersubscription.FieldBaseValidityDays)
 	}
@@ -57541,6 +57865,10 @@ func (m *UserSubscriptionMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *UserSubscriptionMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case usersubscription.FieldImageLimit:
+		return m.AddedImageLimit()
+	case usersubscription.FieldImageUsage:
+		return m.AddedImageUsage()
 	case usersubscription.FieldBaseValidityDays:
 		return m.AddedBaseValidityDays()
 	case usersubscription.FieldSourcePlanID:
@@ -57566,6 +57894,20 @@ func (m *UserSubscriptionMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *UserSubscriptionMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case usersubscription.FieldImageLimit:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddImageLimit(v)
+		return nil
+	case usersubscription.FieldImageUsage:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddImageUsage(v)
+		return nil
 	case usersubscription.FieldBaseValidityDays:
 		v, ok := value.(int)
 		if !ok {
@@ -57708,6 +58050,12 @@ func (m *UserSubscriptionMutation) ResetField(name string) error {
 		return nil
 	case usersubscription.FieldGroupID:
 		m.ResetGroupID()
+		return nil
+	case usersubscription.FieldImageLimit:
+		m.ResetImageLimit()
+		return nil
+	case usersubscription.FieldImageUsage:
+		m.ResetImageUsage()
 		return nil
 	case usersubscription.FieldBaseValidityDays:
 		m.ResetBaseValidityDays()

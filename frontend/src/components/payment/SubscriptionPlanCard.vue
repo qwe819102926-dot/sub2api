@@ -36,17 +36,22 @@
 
       <div :class="['mb-3 flex min-h-8 items-center gap-2 rounded-md px-3 py-1.5 text-xs', badgeLightClass]">
         <span :class="['font-semibold', iconClass]" aria-hidden="true">◈</span>
-        <span v-if="plan.daily_limit_usd != null">{{ t('payment.planCard.dailyLimit') }}: ${{ plan.daily_limit_usd }}</span>
+        <span v-if="(plan.image_limit ?? 0) > 0">{{ t('imageSubscription.packageTotal', { count: plan.image_limit?.toLocaleString() }) }}</span>
+        <span v-else-if="plan.daily_limit_usd != null">{{ t('payment.planCard.dailyLimit') }}: ${{ plan.daily_limit_usd }}</span>
         <span v-else-if="plan.weekly_limit_usd != null">{{ t('payment.planCard.weeklyLimit') }}: ${{ plan.weekly_limit_usd }}</span>
         <span v-else-if="plan.monthly_limit_usd != null">{{ t('payment.planCard.monthlyLimit') }}: ${{ plan.monthly_limit_usd }}</span>
         <span v-else-if="(plan.daily_token_limit ?? 0) > 0">{{ t('admin.groups.subscription.dailyTokenLimit') }}: {{ plan.daily_token_limit?.toLocaleString() }}</span>
         <span v-else-if="(plan.weekly_token_limit ?? 0) > 0">{{ t('admin.groups.subscription.weeklyTokenLimit') }}: {{ plan.weekly_token_limit?.toLocaleString() }}</span>
         <span v-else-if="(plan.monthly_token_limit ?? 0) > 0">{{ t('admin.groups.subscription.monthlyTokenLimit') }}: {{ plan.monthly_token_limit?.toLocaleString() }}</span>
         <span v-else>{{ t('payment.planCard.quota') }}: {{ t('payment.planCard.unlimited') }}</span>
-        <span class="text-gray-500 dark:text-gray-400">{{ t('payment.planCard.rate') }} {{ rateDisplay }}</span>
+        <span v-if="!(plan.image_limit ?? 0)" class="text-gray-500 dark:text-gray-400">{{ t('payment.planCard.rate') }} {{ rateDisplay }}</span>
       </div>
 
-      <div class="mb-3 space-y-2 text-sm text-gray-700 dark:text-gray-300">
+      <div v-if="(plan.image_limit ?? 0) > 0" class="mb-3 space-y-2 text-sm text-gray-700 dark:text-gray-300" data-testid="image-plan-allowance">
+        <p>{{ t('imageSubscription.packageTotal', { count: plan.image_limit?.toLocaleString() }) }}</p>
+        <p>{{ t('imageSubscription.packageHint') }}</p>
+      </div>
+      <div v-else class="mb-3 space-y-2 text-sm text-gray-700 dark:text-gray-300">
         <div v-if="plan.daily_limit_usd != null" class="flex items-center gap-2">
           <span :class="['text-base font-bold leading-none', iconClass]">✓</span>
           <span>{{ t('payment.planCard.dailyLimit') }}: ${{ plan.daily_limit_usd }}</span>

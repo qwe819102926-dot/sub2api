@@ -247,9 +247,10 @@
 
           <template #cell-usage="{ row }">
             <div class="subscription-usage space-y-2">
-              <SubscriptionTokenUsage :subscription="row" />
+              <SubscriptionImageUsage v-if="(row.image_limit ?? 0) > 0" :subscription="row" />
+              <SubscriptionTokenUsage v-else :subscription="row" />
             <!-- Daily Usage -->
-              <div v-if="row.group?.daily_limit_usd" class="usage-row">
+                <div v-if="!(row.image_limit ?? 0) && row.group?.daily_limit_usd" class="usage-row">
                 <div class="flex items-center gap-2">
                   <span class="usage-label">{{ t('admin.subscriptions.daily') }}</span>
                   <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
@@ -286,7 +287,7 @@
               </div>
 
               <!-- Weekly Usage -->
-              <div v-if="row.group?.weekly_limit_usd" class="usage-row">
+                <div v-if="!(row.image_limit ?? 0) && row.group?.weekly_limit_usd" class="usage-row">
                 <div class="flex items-center gap-2">
                   <span class="usage-label">{{ t('admin.subscriptions.weekly') }}</span>
                   <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
@@ -323,7 +324,7 @@
               </div>
 
               <!-- Monthly Usage -->
-              <div v-if="row.group?.monthly_limit_usd" class="usage-row">
+                <div v-if="!(row.image_limit ?? 0) && row.group?.monthly_limit_usd" class="usage-row">
                 <div class="flex items-center gap-2">
                   <span class="usage-label">{{ t('admin.subscriptions.monthly') }}</span>
                   <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
@@ -362,7 +363,7 @@
               <!-- No Limits - Unlimited badge -->
               <div
                 v-if="
-                  !row.group?.daily_limit_usd &&
+                  !(row.image_limit ?? 0) && !row.group?.daily_limit_usd &&
                   !row.group?.weekly_limit_usd &&
                   !row.group?.monthly_limit_usd && !hasSubscriptionTokenLimits(row.group)
                 "
@@ -841,6 +842,7 @@
 </template>
 
 <script setup lang="ts">
+import SubscriptionImageUsage from '@/components/common/SubscriptionImageUsage.vue'
 import SubscriptionTokenUsage from "@/components/common/SubscriptionTokenUsage.vue"
 import { hasSubscriptionTokenLimits } from "@/utils/subscriptionTokenQuota"
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'

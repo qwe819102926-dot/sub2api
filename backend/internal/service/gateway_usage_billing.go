@@ -341,6 +341,19 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 
 	cmd := buildUsageBillingCommand(requestID, usageLog, p)
 	if cmd != nil {
+		cmd.ImageReservationID = ImageReservationIDFromContext(ctx)
+		if p.Subscription != nil && p.Subscription.ImageLimit > 0 && cmd.ImageCount > 0 && cmd.ImageReservationID != "" {
+			// New generations use their admission ID, even if a client reuses its ID.
+			cmd.RequestID = "image-subscription:" + cmd.ImageReservationID
+			if usageLog != nil {
+				usageLog.RequestID = cmd.RequestID
+			}
+		}
+	}
+	if p.Subscription != nil && p.Subscription.ImageLimit > 0 && repo == nil {
+		return false, ErrBillingServiceUnavailable
+	}
+	if cmd != nil {
 		p.SubscriptionTokens = cmd.TotalTokens()
 	}
 	if cmd == nil || cmd.RequestID == "" || repo == nil {
