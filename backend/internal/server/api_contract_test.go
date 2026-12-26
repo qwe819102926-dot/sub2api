@@ -451,6 +451,9 @@ func TestAPIContracts(t *testing.T) {
 						"daily_token_usage": 0,
 						"weekly_token_usage": 0,
 						"monthly_token_usage": 0,
+						"image_limit": 0,
+						"image_usage": 0,
+						"image_remaining": 0,
 						"created_at": "2025-01-02T03:04:05Z",
 						"updated_at": "2025-01-02T03:04:05Z"
 					}
