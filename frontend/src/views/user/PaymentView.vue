@@ -254,7 +254,7 @@
                       <PlatformIcon :platform="category.platform || undefined" size="lg" aria-hidden="true" />
                     </span>
                     <span class="min-w-0">
-                      <span class="block whitespace-nowrap text-sm font-semibold">{{ t(`payment.categories.${category.key}`) }}</span>
+                      <span class="block whitespace-nowrap text-sm font-semibold">{{ categoryLabel(category) }}</span>
                       <span class="mt-0.5 block whitespace-nowrap text-xs opacity-75">{{ category.plans.length }} {{ t('payment.planCount') }}</span>
                     </span>
                   </button>
@@ -266,7 +266,7 @@
                         <PlatformIcon :platform="activeCategoryGroup.platform || undefined" size="lg" />
                       </div>
                       <div class="min-w-0">
-                        <h2 class="truncate text-xl font-bold text-gray-900 dark:text-white">{{ t(`payment.categories.${activeCategory}`) }}</h2>
+                        <h2 class="truncate text-xl font-bold text-gray-900 dark:text-white">{{ categoryLabel(activeCategoryGroup) }}</h2>
                         <p class="text-sm text-gray-500 dark:text-gray-400">{{ activeCategoryGroup.platform ? platformLabel(activeCategoryGroup.platform) : t('payment.categories.moreModels') }}</p>
                       </div>
                     </div>
@@ -649,6 +649,11 @@ const subscriptionGroups = computed(() => groupSubscriptionPlans(checkout.value.
 const selectedCategory = ref<SubscriptionCategoryKey | null>(null)
 const activeCategoryGroup = computed(() => subscriptionGroups.value.find(group => group.key === selectedCategory.value) ?? subscriptionGroups.value[0])
 const activeCategory = computed(() => activeCategoryGroup.value?.key)
+
+function categoryLabel(category: { key: string; label: string }): string {
+  if (['gpt', 'claude', 'deepseek', 'other'].includes(category.key)) return t(`payment.categories.${category.key}`)
+  return category.label
+}
 
 function handleCategoryKeydown(event: KeyboardEvent, key: SubscriptionCategoryKey) {
   const categories = subscriptionGroups.value

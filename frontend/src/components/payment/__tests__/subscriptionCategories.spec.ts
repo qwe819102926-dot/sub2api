@@ -18,4 +18,14 @@ describe('subscription categories', () => {
     expect(groups[2].plans.map(plan => plan.id)).toEqual([4, 5])
     expect(plans).toEqual(before)
   })
+
+  it('uses saved category names without requiring a code change', () => {
+    const groups = groupSubscriptionPlans([
+      { id: 10, category: 'GLM', group_platform: 'zhipu', sort_order: 0 },
+      { id: 11, category: 'Kimi', group_platform: 'kimi', sort_order: 0 },
+      { id: 12, category: 'GLM', group_platform: 'zhipu', sort_order: 1 },
+    ] as SubscriptionPlan[])
+    expect(groups.map(group => group.label)).toEqual(['GLM', 'Kimi'])
+    expect(groups[0].plans.map(plan => plan.id)).toEqual([10, 12])
+  })
 })

@@ -19,6 +19,8 @@ const (
 	FieldImageLimit = "image_limit"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
+	// FieldCategory holds the string denoting the category field in the database.
+	FieldCategory = "category"
 	// FieldDescription holds the string denoting the description field in the database.
 	FieldDescription = "description"
 	// FieldPrice holds the string denoting the price field in the database.
@@ -55,6 +57,7 @@ var Columns = []string{
 	FieldGroupID,
 	FieldImageLimit,
 	FieldName,
+	FieldCategory,
 	FieldDescription,
 	FieldPrice,
 	FieldBalancePrice,
@@ -87,6 +90,10 @@ var (
 	ImageLimitValidator func(int64) error
 	// NameValidator is a validator for the "name" field. It is called by the builders before save.
 	NameValidator func(string) error
+	// DefaultCategory holds the default value on creation for the "category" field.
+	DefaultCategory string
+	// CategoryValidator is a validator for the "category" field. It is called by the builders before save.
+	CategoryValidator func(string) error
 	// DefaultDescription holds the default value on creation for the "description" field.
 	DefaultDescription string
 	// DefaultCurrency holds the default value on creation for the "currency" field.
@@ -138,6 +145,11 @@ func ByImageLimit(opts ...sql.OrderTermOption) OrderOption {
 // ByName orders the results by the name field.
 func ByName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldName, opts...).ToFunc()
+}
+
+// ByCategory orders the results by the category field.
+func ByCategory(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCategory, opts...).ToFunc()
 }
 
 // ByDescription orders the results by the description field.

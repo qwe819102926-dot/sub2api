@@ -3,12 +3,8 @@
     <form id="plan-form" @submit.prevent="handleSavePlan" class="space-y-4">
       <div>
         <label for="plan-model-category" class="input-label">{{ t('payment.categories.category') }}</label>
-        <select v-if="!plan" id="plan-model-category" v-model="categoryFilter" class="input" @change="onCategoryChange">
-          <option value="all">{{ t('payment.categories.all') }}</option>
-          <option v-for="category in categoryOptions" :key="category.key" :value="category.key">{{ t(`payment.categories.${category.key}`) }}</option>
-        </select>
-        <p v-else class="text-sm text-gray-700 dark:text-gray-300">{{ t(`payment.categories.${subscriptionCategory(selectedGroupInfo?.platform || plan.group_platform)}`) }}</p>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.categories.groupHint') }}</p>
+        <input id="plan-model-category" v-model="planForm.category" type="text" maxlength="100" class="input" :placeholder="t('payment.categories.categoryPlaceholder')" required />
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.categories.categoryHint') }}</p>
       </div>
       <div class="grid grid-cols-2 gap-4">
         <div>
@@ -124,7 +120,7 @@ import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import { platformTextClass } from '@/utils/platformColors'
-import { SUBSCRIPTION_CATEGORIES, subscriptionCategory, type SubscriptionCategoryKey } from '@/components/payment/subscriptionCategories'
+import { subscriptionCategory } from '@/components/payment/subscriptionCategories'
 
 const props = defineProps<{
   show: boolean
@@ -142,16 +138,9 @@ const { t } = useI18n()
 const appStore = useAppStore()
 
 const saving = ref(false)
-const planForm = reactive({ name: '', group_id: null as number | null, description: '', image_limit: 0, price: 0, balance_price: '' as number | '', original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
+const planForm = reactive({ name: '', category: '', group_id: null as number | null, description: '', image_limit: 0, price: 0, balance_price: '' as number | '', original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
 const planFeaturesText = ref('')
-const categoryFilter = ref<SubscriptionCategoryKey | 'all'>('all')
-const categoryOptions = [...SUBSCRIPTION_CATEGORIES].sort((a, b) => a.sortOrder - b.sortOrder)
-
-function onCategoryChange() {
-  if (selectedGroupInfo.value && categoryFilter.value !== 'all' && subscriptionCategory(selectedGroupInfo.value.platform) !== categoryFilter.value) {
-    planForm.group_id = null
-  }
-}
+const legacyCategoryPlatforms: Record<string, string> = { gpt: 'openai', claude: 'anthropic', deepseek: 'deepseek', glm: 'zhipu' }
 
 const validityUnitOptions = computed(() => [
   { value: 'days', label: t('payment.admin.days') },
@@ -162,7 +151,7 @@ const validityUnitOptions = computed(() => [
 const groupOptions = computed(() =>
   props.groups
     .filter(g => g.subscription_type === 'subscription')
-    .filter(g => props.plan || categoryFilter.value === 'all' || subscriptionCategory(g.platform) === categoryFilter.value)
+    .filter(g => !legacyCategoryPlatforms[planForm.category.trim().toLowerCase()] || g.platform === legacyCategoryPlatforms[planForm.category.trim().toLowerCase()])
     .map(g => ({
       value: g.id,
       label: `${g.name} — ${g.platform} (${g.rate_multiplier}x)`,
@@ -203,12 +192,11 @@ const subscriptionCnyPreview = computed(() => {
 // Reset form when dialog opens
 watch(() => props.show, (visible) => {
   if (!visible) return
-  categoryFilter.value = 'all'
   if (props.plan) {
-    Object.assign(planForm, { name: props.plan.name, group_id: props.plan.group_id, description: props.plan.description, image_limit: props.plan.image_limit ?? 0, price: props.plan.price, balance_price: props.plan.balance_price ?? '', original_price: props.plan.original_price || 0, currency: props.plan.currency || '', validity_days: props.plan.validity_days, validity_unit: props.plan.validity_unit || 'days', sort_order: props.plan.sort_order || 0, for_sale: props.plan.for_sale })
+    Object.assign(planForm, { name: props.plan.name, category: props.plan.category || subscriptionCategory(props.plan.group_platform), group_id: props.plan.group_id, description: props.plan.description, image_limit: props.plan.image_limit ?? 0, price: props.plan.price, balance_price: props.plan.balance_price ?? '', original_price: props.plan.original_price || 0, currency: props.plan.currency || '', validity_days: props.plan.validity_days, validity_unit: props.plan.validity_unit || 'days', sort_order: props.plan.sort_order || 0, for_sale: props.plan.for_sale })
     planFeaturesText.value = (props.plan.features || []).join('\n')
   } else {
-    Object.assign(planForm, { name: '', group_id: null, description: '', image_limit: 0, price: 0, balance_price: '', original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
+    Object.assign(planForm, { name: '', category: '', group_id: null, description: '', image_limit: 0, price: 0, balance_price: '', original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
     planFeaturesText.value = ''
   }
 })
@@ -218,6 +206,7 @@ function buildPlanPayload() {
   const features = planFeaturesText.value.split('\n').map(f => f.trim()).filter(Boolean).join('\n')
   return {
     name: planForm.name,
+    category: planForm.category.trim(),
     group_id: planForm.group_id,
     description: planForm.description,
     price: planForm.price,
@@ -236,6 +225,10 @@ function buildPlanPayload() {
 async function handleSavePlan() {
   if (!planForm.group_id) {
     appStore.showError(t('payment.admin.groupRequired'))
+    return
+  }
+  if (!planForm.category.trim()) {
+    appStore.showError(t('payment.admin.categoryRequired'))
     return
   }
   if (!planForm.price || planForm.price <= 0) {

@@ -48,6 +48,20 @@ func (_c *SubscriptionPlanCreate) SetName(v string) *SubscriptionPlanCreate {
 	return _c
 }
 
+// SetCategory sets the "category" field.
+func (_c *SubscriptionPlanCreate) SetCategory(v string) *SubscriptionPlanCreate {
+	_c.mutation.SetCategory(v)
+	return _c
+}
+
+// SetNillableCategory sets the "category" field if the given value is not nil.
+func (_c *SubscriptionPlanCreate) SetNillableCategory(v *string) *SubscriptionPlanCreate {
+	if v != nil {
+		_c.SetCategory(*v)
+	}
+	return _c
+}
+
 // SetDescription sets the "description" field.
 func (_c *SubscriptionPlanCreate) SetDescription(v string) *SubscriptionPlanCreate {
 	_c.mutation.SetDescription(v)
@@ -261,6 +275,10 @@ func (_c *SubscriptionPlanCreate) defaults() {
 		v := subscriptionplan.DefaultImageLimit
 		_c.mutation.SetImageLimit(v)
 	}
+	if _, ok := _c.mutation.Category(); !ok {
+		v := subscriptionplan.DefaultCategory
+		_c.mutation.SetCategory(v)
+	}
 	if _, ok := _c.mutation.Description(); !ok {
 		v := subscriptionplan.DefaultDescription
 		_c.mutation.SetDescription(v)
@@ -322,6 +340,14 @@ func (_c *SubscriptionPlanCreate) check() error {
 	if v, ok := _c.mutation.Name(); ok {
 		if err := subscriptionplan.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "SubscriptionPlan.name": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Category(); !ok {
+		return &ValidationError{Name: "category", err: errors.New(`ent: missing required field "SubscriptionPlan.category"`)}
+	}
+	if v, ok := _c.mutation.Category(); ok {
+		if err := subscriptionplan.CategoryValidator(v); err != nil {
+			return &ValidationError{Name: "category", err: fmt.Errorf(`ent: validator failed for field "SubscriptionPlan.category": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Description(); !ok {
@@ -410,6 +436,10 @@ func (_c *SubscriptionPlanCreate) createSpec() (*SubscriptionPlan, *sqlgraph.Cre
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(subscriptionplan.FieldName, field.TypeString, value)
 		_node.Name = value
+	}
+	if value, ok := _c.mutation.Category(); ok {
+		_spec.SetField(subscriptionplan.FieldCategory, field.TypeString, value)
+		_node.Category = value
 	}
 	if value, ok := _c.mutation.Description(); ok {
 		_spec.SetField(subscriptionplan.FieldDescription, field.TypeString, value)
@@ -560,6 +590,18 @@ func (u *SubscriptionPlanUpsert) SetName(v string) *SubscriptionPlanUpsert {
 // UpdateName sets the "name" field to the value that was provided on create.
 func (u *SubscriptionPlanUpsert) UpdateName() *SubscriptionPlanUpsert {
 	u.SetExcluded(subscriptionplan.FieldName)
+	return u
+}
+
+// SetCategory sets the "category" field.
+func (u *SubscriptionPlanUpsert) SetCategory(v string) *SubscriptionPlanUpsert {
+	u.Set(subscriptionplan.FieldCategory, v)
+	return u
+}
+
+// UpdateCategory sets the "category" field to the value that was provided on create.
+func (u *SubscriptionPlanUpsert) UpdateCategory() *SubscriptionPlanUpsert {
+	u.SetExcluded(subscriptionplan.FieldCategory)
 	return u
 }
 
@@ -847,6 +889,20 @@ func (u *SubscriptionPlanUpsertOne) SetName(v string) *SubscriptionPlanUpsertOne
 func (u *SubscriptionPlanUpsertOne) UpdateName() *SubscriptionPlanUpsertOne {
 	return u.Update(func(s *SubscriptionPlanUpsert) {
 		s.UpdateName()
+	})
+}
+
+// SetCategory sets the "category" field.
+func (u *SubscriptionPlanUpsertOne) SetCategory(v string) *SubscriptionPlanUpsertOne {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.SetCategory(v)
+	})
+}
+
+// UpdateCategory sets the "category" field to the value that was provided on create.
+func (u *SubscriptionPlanUpsertOne) UpdateCategory() *SubscriptionPlanUpsertOne {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.UpdateCategory()
 	})
 }
 
@@ -1331,6 +1387,20 @@ func (u *SubscriptionPlanUpsertBulk) SetName(v string) *SubscriptionPlanUpsertBu
 func (u *SubscriptionPlanUpsertBulk) UpdateName() *SubscriptionPlanUpsertBulk {
 	return u.Update(func(s *SubscriptionPlanUpsert) {
 		s.UpdateName()
+	})
+}
+
+// SetCategory sets the "category" field.
+func (u *SubscriptionPlanUpsertBulk) SetCategory(v string) *SubscriptionPlanUpsertBulk {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.SetCategory(v)
+	})
+}
+
+// UpdateCategory sets the "category" field to the value that was provided on create.
+func (u *SubscriptionPlanUpsertBulk) UpdateCategory() *SubscriptionPlanUpsertBulk {
+	return u.Update(func(s *SubscriptionPlanUpsert) {
+		s.UpdateCategory()
 	})
 }
 

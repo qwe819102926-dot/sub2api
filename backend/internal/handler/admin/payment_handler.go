@@ -336,6 +336,7 @@ type AdminSubscriptionPlanResult struct {
 	GroupID           int64     `json:"group_id"`
 	GroupPlatform     string    `json:"group_platform,omitempty"`
 	GroupName         string    `json:"group_name,omitempty"`
+	Category          string    `json:"category"`
 	RateMultiplier    float64   `json:"rate_multiplier,omitempty"`
 	DailyLimitUSD     *float64  `json:"daily_limit_usd,omitempty"`
 	DailyTokenLimit   *int64    `json:"daily_token_limit,omitempty"`
@@ -373,6 +374,7 @@ func adminSubscriptionPlansForResponse(plans []*dbent.SubscriptionPlan, groupInf
 			GroupID:           p.GroupID,
 			GroupPlatform:     gi.Platform,
 			GroupName:         gi.Name,
+			Category:          p.Category,
 			RateMultiplier:    gi.RateMultiplier,
 			DailyLimitUSD:     gi.DailyLimitUSD,
 			DailyTokenLimit:   gi.DailyTokenLimit,

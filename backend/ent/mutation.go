@@ -41271,6 +41271,7 @@ type SubscriptionPlanMutation struct {
 	image_limit       *int64
 	addimage_limit    *int64
 	name              *string
+	category          *string
 	description       *string
 	price             *float64
 	addprice          *float64
@@ -41539,6 +41540,42 @@ func (m *SubscriptionPlanMutation) OldName(ctx context.Context) (v string, err e
 // ResetName resets all changes to the "name" field.
 func (m *SubscriptionPlanMutation) ResetName() {
 	m.name = nil
+}
+
+// SetCategory sets the "category" field.
+func (m *SubscriptionPlanMutation) SetCategory(s string) {
+	m.category = &s
+}
+
+// Category returns the value of the "category" field in the mutation.
+func (m *SubscriptionPlanMutation) Category() (r string, exists bool) {
+	v := m.category
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCategory returns the old "category" field's value of the SubscriptionPlan entity.
+// If the SubscriptionPlan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubscriptionPlanMutation) OldCategory(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCategory is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCategory requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCategory: %w", err)
+	}
+	return oldValue.Category, nil
+}
+
+// ResetCategory resets all changes to the "category" field.
+func (m *SubscriptionPlanMutation) ResetCategory() {
+	m.category = nil
 }
 
 // SetDescription sets the "description" field.
@@ -42171,7 +42208,7 @@ func (m *SubscriptionPlanMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SubscriptionPlanMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 17)
 	if m.group_id != nil {
 		fields = append(fields, subscriptionplan.FieldGroupID)
 	}
@@ -42180,6 +42217,9 @@ func (m *SubscriptionPlanMutation) Fields() []string {
 	}
 	if m.name != nil {
 		fields = append(fields, subscriptionplan.FieldName)
+	}
+	if m.category != nil {
+		fields = append(fields, subscriptionplan.FieldCategory)
 	}
 	if m.description != nil {
 		fields = append(fields, subscriptionplan.FieldDescription)
@@ -42234,6 +42274,8 @@ func (m *SubscriptionPlanMutation) Field(name string) (ent.Value, bool) {
 		return m.ImageLimit()
 	case subscriptionplan.FieldName:
 		return m.Name()
+	case subscriptionplan.FieldCategory:
+		return m.Category()
 	case subscriptionplan.FieldDescription:
 		return m.Description()
 	case subscriptionplan.FieldPrice:
@@ -42275,6 +42317,8 @@ func (m *SubscriptionPlanMutation) OldField(ctx context.Context, name string) (e
 		return m.OldImageLimit(ctx)
 	case subscriptionplan.FieldName:
 		return m.OldName(ctx)
+	case subscriptionplan.FieldCategory:
+		return m.OldCategory(ctx)
 	case subscriptionplan.FieldDescription:
 		return m.OldDescription(ctx)
 	case subscriptionplan.FieldPrice:
@@ -42330,6 +42374,13 @@ func (m *SubscriptionPlanMutation) SetField(name string, value ent.Value) error 
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetName(v)
+		return nil
+	case subscriptionplan.FieldCategory:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCategory(v)
 		return nil
 	case subscriptionplan.FieldDescription:
 		v, ok := value.(string)
@@ -42581,6 +42632,9 @@ func (m *SubscriptionPlanMutation) ResetField(name string) error {
 		return nil
 	case subscriptionplan.FieldName:
 		m.ResetName()
+		return nil
+	case subscriptionplan.FieldCategory:
+		m.ResetCategory()
 		return nil
 	case subscriptionplan.FieldDescription:
 		m.ResetDescription()

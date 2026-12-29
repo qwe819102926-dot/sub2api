@@ -214,6 +214,7 @@ type CreatePlanRequest struct {
 	ImageLimit    int64    `json:"image_limit"`
 	GroupID       int64    `json:"group_id"`
 	Name          string   `json:"name"`
+	Category      string   `json:"category"`
 	Description   string   `json:"description"`
 	Price         float64  `json:"price"`
 	BalancePrice  *float64 `json:"balance_price"`
@@ -231,6 +232,7 @@ type UpdatePlanRequest struct {
 	ImageLimit             *int64   `json:"image_limit"`
 	GroupID                *int64   `json:"group_id"`
 	Name                   *string  `json:"name"`
+	Category               *string  `json:"category"`
 	Description            *string  `json:"description"`
 	Price                  *float64 `json:"price"`
 	BalancePrice           *float64 `json:"balance_price"`

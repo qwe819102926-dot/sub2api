@@ -35,6 +35,10 @@ func (SubscriptionPlan) Fields() []ent.Field {
 		field.String("name").
 			MaxLen(100).
 			NotEmpty(),
+		field.String("category").
+			MaxLen(100).
+			Default("").
+			Comment("用户可配置的订阅展示分类；为空时由前端按历史平台规则兼容显示"),
 		field.String("description").
 			SchemaType(map[string]string{dialect.Postgres: "text"}).
 			Default(""),

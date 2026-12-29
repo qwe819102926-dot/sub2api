@@ -187,7 +187,7 @@ func (s *PaymentConfigService) CreatePlan(ctx context.Context, req CreatePlanReq
 		return nil, err
 	}
 	b := s.entClient.SubscriptionPlan.Create().
-		SetImageLimit(req.ImageLimit).SetGroupID(req.GroupID).SetName(req.Name).SetDescription(req.Description).
+		SetImageLimit(req.ImageLimit).SetGroupID(req.GroupID).SetName(req.Name).SetCategory(strings.TrimSpace(req.Category)).SetDescription(req.Description).
 		SetPrice(req.Price).SetNillableBalancePrice(req.BalancePrice).SetCurrency(currency).SetValidityDays(req.ValidityDays).SetValidityUnit(req.ValidityUnit).
 		SetFeatures(req.Features).SetProductName(req.ProductName).
 		SetForSale(req.ForSale).SetSortOrder(req.SortOrder)
@@ -228,6 +228,9 @@ func (s *PaymentConfigService) UpdatePlan(ctx context.Context, id int64, req Upd
 	}
 	if req.Name != nil {
 		u.SetName(*req.Name)
+	}
+	if req.Category != nil {
+		u.SetCategory(strings.TrimSpace(*req.Category))
 	}
 	if req.Description != nil {
 		u.SetDescription(*req.Description)
