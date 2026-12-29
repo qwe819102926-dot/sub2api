@@ -346,6 +346,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 	var firstTokenMs *int
 	clientDisconnected := false
 	clientOutputStarted := false
+	sawSemanticOutput := false
 	pendingLines := make([]string, 0, 8)
 	refusalDetector := newOpenAIChatSilentRefusalDetector(requestBodyLen)
 	var terminal openAIRawStreamTerminalState
@@ -354,7 +355,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		if clientDisconnected {
 			return
 		}
-		if !clientOutputStarted && !refusalDetector.ShouldReleaseClientOutput() {
+		if !clientOutputStarted && (!sawSemanticOutput || !refusalDetector.ShouldReleaseClientOutput()) {
 			pendingLines = append(pendingLines, line)
 			return
 		}
@@ -389,6 +390,9 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 			trimmedPayload := strings.TrimSpace(payload)
 			terminal.ObserveDataLine(trimmedPayload)
 			if trimmedPayload != "[DONE]" {
+				if isOpenAIChatSemanticStreamChunk(payload) {
+					sawSemanticOutput = true
+				}
 				observer.ObserveOpenAI([]byte(payload), strings.TrimSpace(gjson.Get(payload, "type").String()))
 				usageOnlyChunk := isOpenAIChatUsageOnlyStreamChunk(payload)
 				if u := extractCCStreamUsage(payload); u != nil {
@@ -480,6 +484,16 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		return resultWithUsage(), newOpenAIUpstreamStreamReadError(cause)
 	}
 
+	// Some compatible providers return HTTP 200 followed by only a terminal
+	// frame (or a zero-valued usage frame) when overloaded. The stream is
+	// technically terminated, but it contains no semantic output and no
+	// billable usage. Treat it as an upstream failure so the caller can switch
+	// accounts instead of recording a successful 0/0 request.
+	if !clientAborted && terminal.sawDataLine && !sawSemanticOutput &&
+		usage.InputTokens == 0 && usage.OutputTokens == 0 {
+		return nil, newOpenAISilentRefusalFailoverError(c, account, requestID)
+	}
+
 	if scanErr == nil && !clientDisconnected && !clientOutputStarted {
 		if refusalDetector.IsSilentRefusal() {
 			return nil, newOpenAISilentRefusalFailoverError(c, account, requestID)
@@ -527,6 +541,40 @@ func isOpenAIChatUsageOnlyStreamChunk(payload string) bool {
 	}
 	choices := gjson.Get(payload, "choices")
 	return choices.Exists() && choices.IsArray() && len(choices.Array()) == 0
+}
+
+// isOpenAIChatSemanticStreamChunk reports whether a Chat Completions SSE
+// payload contains actual assistant output. Role-only, finish-only, and
+// zero-valued usage chunks are protocol bookkeeping and do not count.
+func isOpenAIChatSemanticStreamChunk(payload string) bool {
+	choices := gjson.Get(payload, "choices")
+	if !choices.Exists() || !choices.IsArray() {
+		return false
+	}
+	for _, choice := range choices.Array() {
+		for _, path := range []string{
+			"delta.content",
+			"delta.reasoning_content",
+			"delta.reasoning",
+			"delta.reasoning_summary",
+			"delta.refusal",
+			"message.content",
+			"message.refusal",
+			"text",
+		} {
+			value := choice.Get(path)
+			if value.Exists() && value.String() != "" {
+				return true
+			}
+		}
+		for _, path := range []string{"delta.tool_calls", "delta.function_call", "message.tool_calls", "message.function_call", "delta.audio", "message.audio"} {
+			value := choice.Get(path)
+			if value.Exists() && ((value.IsArray() && len(value.Array()) > 0) || value.IsObject()) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // extractCCStreamUsage 从单个 CC 流式 chunk 的 payload 中提取 usage 字段。
