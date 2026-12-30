@@ -335,7 +335,7 @@ func (s *OpenAIGatewayService) IsCodexVideoReadBridgeEnabledForAPIKey(ctx contex
 		for i := range accounts {
 			acc := &accounts[i]
 			if !acc.SupportsOpenAIEndpointCapability(OpenAIEndpointCapabilityCodexVideoRead) &&
-				!(acc.IsOpenAIApiKey() && acc.SupportsOpenAIEndpointCapability(OpenAIEndpointCapabilityResponses)) {
+				(!acc.IsOpenAIApiKey() || !acc.SupportsOpenAIEndpointCapability(OpenAIEndpointCapabilityResponses)) {
 				continue
 			}
 			if s.IsOpenAIOAuthRoutedToPlugin(acc) {

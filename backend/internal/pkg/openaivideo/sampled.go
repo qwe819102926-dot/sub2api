@@ -155,7 +155,7 @@ func SampleVideo(ctx context.Context, data []byte, includeAudio bool) (*SampledM
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	path := filepath.Join(dir, "input.mp4")
-	if err := os.WriteFile(path, data, 0600); err != nil {
+	if err := os.WriteFile(path, data, 0600); err != nil { //nolint:gosec // G703: path is a constant filename inside an OS-created private directory; uploaded bytes never select a path.
 		return nil, errors.New("cannot stage video for processing")
 	}
 	args := localMediaArgs(path)
