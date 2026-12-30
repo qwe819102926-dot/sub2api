@@ -365,13 +365,6 @@ func TestNewConfiguredCodexModelDescriptorUsesProviderMetadataAndSafeFallback(t 
 	require.True(t, isOpenAICodexReasoningGPTModel("openai/gpt-6-astra"))
 	require.True(t, isOpenAIGPT6AstraModel("gpt-6-astra-2026-09-01"))
 	require.False(t, isOpenAIGPT6AstraModel("gpt-6-other"))
-	for _, modelID := range []string{"gpt-6.2-astra", "gpt-6.3-astra"} {
-		model := newConfiguredCodexModelDescriptor(modelID)
-		require.Equal(t, []string{"low", "medium", "high", "xhigh", "max"}, effortsFromConfiguredCodexLevels(model.SupportedReasoningLevels), modelID)
-		require.Equal(t, "medium", *model.DefaultReasoningLevel, modelID)
-		require.True(t, isOpenAIGPT6ReasoningModel(modelID), modelID)
-		require.True(t, isOpenAICodexReasoningGPTModel(modelID), modelID)
-	}
 	require.Equal(t, int64(1_050_000), gpt6Astra.ContextWindow)
 	require.Equal(t, int64(1_050_000), gpt6Astra.MaxContextWindow)
 	gpt6 := newConfiguredCodexModelDescriptor("gpt-6")

@@ -138,17 +138,6 @@ func isOpenAIGPT6AstraModel(model string) bool {
 	return normalized == "gpt-6" || normalized == "gpt-6-astra" || strings.HasPrefix(normalized, "gpt-6-astra-")
 }
 
-// isOpenAIGPT6ReasoningModel reports GPT-6 models that expose configurable
-// reasoning effort in the Codex model manifest. GPT-6.2 is discovered through
-// account model mappings on older deployments, so it needs the same fallback
-// descriptor as the bundled GPT-6 and GPT-6.3 models.
-func isOpenAIGPT6ReasoningModel(model string) bool {
-	normalized := canonicalizeOpenAIModelAliasSpelling(model)
-	return openai.GPT63ModelID(normalized) != "" ||
-		isOpenAIGPT6AstraModel(normalized) ||
-		strings.HasPrefix(normalized, "gpt-6.2-")
-}
-
 func appendUsageBillingModelCandidate(candidates []string, seen map[string]struct{}, model string) []string {
 	trimmed := strings.TrimSpace(model)
 	if trimmed == "" {
