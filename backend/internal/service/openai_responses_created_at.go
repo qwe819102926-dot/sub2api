@@ -82,13 +82,3 @@ func ensureOpenAIResponseObjectCreatedAt(body []byte) []byte {
 	}
 	return stamped
 }
-
-// openAIResponsesFailedSequenceNumber reuses the sequence slot of the bare
-// error event a synthesized response.failed replaces (that error frame is
-// suppressed), keeping the client-visible sequence monotonic; 0 when unknown.
-func openAIResponsesFailedSequenceNumber(source []byte) int64 {
-	if seq := gjson.GetBytes(source, "sequence_number"); seq.Type == gjson.Number && seq.Int() >= 0 {
-		return seq.Int()
-	}
-	return 0
-}

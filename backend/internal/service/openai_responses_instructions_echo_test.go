@@ -8,8 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const instructionsEchoMarker = "UPSTREAM-ECHOED-INSTRUCTIONS"
-
 func TestOpenAIResponsesInstructionsEchoRestoreHelpers(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, tt := range []struct {
