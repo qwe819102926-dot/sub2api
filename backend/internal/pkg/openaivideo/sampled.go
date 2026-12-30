@@ -206,9 +206,14 @@ func SampleVideo(ctx context.Context, data []byte, includeAudio bool) (*SampledM
 	// Preserve short-clip sampling; long clips use approximately one frame every ten seconds.
 	frameLimit := min(SampledMaxFrames, max(12, int(math.Ceil(duration/10))))
 	rate := math.Min(1, float64(frameLimit)/duration)
+	frameSize := 512
+	// Keep long audio+image requests within the tested upstream media budget.
+	if includeAudio && duration > 120 {
+		frameSize = 256
+	}
 	args = append([]string{"-nostdin", "-y"}, localMediaArgs(path)...)
 	args = append(args, "-filter_threads", "1", "-map", "0:v:0", "-an", "-sn", "-dn", "-t", strconv.FormatFloat(SampledMaxDuration, 'f', 0, 64),
-		"-vf", fmt.Sprintf("fps=fps=%.9f:start_time=0:round=up,scale=512:512:force_original_aspect_ratio=decrease", rate),
+		"-vf", fmt.Sprintf("fps=fps=%.9f:start_time=0:round=up,scale=%d:%d:force_original_aspect_ratio=decrease", rate, frameSize, frameSize),
 		"-frames:v", strconv.Itoa(frameLimit), "-threads", "1", "-q:v", "5", filepath.Join(dir, "frame-%02d.jpg"))
 	if _, err := runMedia(ctx, "ffmpeg", args...); err != nil {
 		return nil, err
