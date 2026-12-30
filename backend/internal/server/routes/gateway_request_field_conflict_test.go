@@ -24,7 +24,7 @@ import (
 func TestGatewayRoutesRejectConflictingFieldsMountedOnEveryGatewayRoute(t *testing.T) {
 	routeSource, err := os.ReadFile("gateway.go")
 	require.NoError(t, err)
-	source := string(routeSource)
+	source := strings.ReplaceAll(string(routeSource), "\r\n", "\n")
 
 	// 每一处白名单挂载点后面都紧跟着字段歧义拒绝，两者数量一致。
 	allowlistUses := regexp.MustCompile(`\bgroupModelAllowlist\b`).FindAllStringIndex(source, -1)

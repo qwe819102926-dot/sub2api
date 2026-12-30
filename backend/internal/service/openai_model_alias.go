@@ -1,6 +1,9 @@
 package service
 
-import "strings"
+import (
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
+	"strings"
+)
 
 func lastOpenAIModelSegment(model string) string {
 	model = strings.TrimSpace(model)
@@ -65,7 +68,7 @@ func normalizeKnownOpenAICodexModel(model string) string {
 	}
 
 	switch {
-	case strings.HasPrefix(normalized, "gpt-6.3-astra"):
+	case openai.GPT63ModelID(normalized) != "":
 		return "gpt-6.3-astra"
 	case normalized == "gpt-6" || normalized == "gpt-6-astra":
 		return "gpt-6-astra"

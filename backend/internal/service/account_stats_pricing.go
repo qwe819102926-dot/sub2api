@@ -341,6 +341,7 @@ func applyAccountStatsCost(
 	tokens UsageTokens,
 	totalCost float64,
 	billedModel string,
+	turnUsages ...OpenAIUsage,
 ) {
 	original := requestedModel
 	chain := ""
@@ -373,6 +374,46 @@ func applyAccountStatsCost(
 	}
 	if usageLog != nil && usageLog.ReasoningEffort != nil {
 		reasoningEffort = *usageLog.ReasoningEffort
+	}
+
+	if len(turnUsages) > 0 {
+		var channel *Channel
+		if cs != nil {
+			channel, _ = cs.GetChannelForGroup(ctx, groupID)
+		}
+		perRequest := false
+		hasCustomRule := false
+		if channel != nil {
+			platform := cs.GetGroupPlatform(ctx, groupID)
+			for _, rule := range channel.AccountStatsPricingRules {
+				if !matchAccountStatsRule(&rule, accountID, groupID) {
+					continue
+				}
+				pricing := findPricingForModel(rule.Pricing, platform, strings.ToLower(model))
+				if pricing == nil {
+					continue
+				}
+				hasCustomRule = true
+				perRequest = pricing.BillingMode == BillingModePerRequest || pricing.BillingMode == BillingModeImage || pricing.BillingMode == BillingModeVideo
+				break
+			}
+		}
+		reuseTotal := !hasCustomRule && channel != nil && channel.ApplyPricingToAccountStats && accountStatsShouldReuseUserTotalCost(model, billedModel)
+		if !perRequest && !reuseTotal {
+			var total float64
+			anyCost := false
+			for _, turn := range turnUsages {
+				tier := resolveTurnBillingServiceTier(turn, serviceTier, false)
+				if cost := resolveAccountStatsCost(ctx, cs, bs, accountID, groupID, model, turn.billingUsageTokens(), requestCount, 0, tier, billedModel, reasoningEffort); cost != nil {
+					total += *cost
+					anyCost = true
+				}
+			}
+			if anyCost {
+				usageLog.AccountStatsCost = &total
+			}
+			return
+		}
 	}
 	usageLog.AccountStatsCost = resolveAccountStatsCost(
 		ctx, cs, bs, accountID, groupID, model, tokens, requestCount, totalCost, serviceTier, billedModel, reasoningEffort,

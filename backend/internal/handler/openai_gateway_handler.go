@@ -21,6 +21,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openaivideo"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/requestmodel"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -604,6 +605,13 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	// Get subscription info (may be nil)
 	subscription, _ := middleware2.GetSubscriptionFromContext(c)
 	requestPlatform := openAICompatibleRequestPlatform(c.Request.Context(), apiKey)
+	videoRead, videoRelease, videoHandled := h.prepareResponsesVideoRead(c, reqLog, apiKey, subject, body, reqModel, legacyCompact, nativeV2, requestPlatform)
+	if videoRelease != nil {
+		defer videoRelease()
+	}
+	if videoHandled {
+		return
+	}
 
 	service.SetOpsLatencyMs(c, service.OpsAuthLatencyMsKey, time.Since(requestStart).Milliseconds())
 	routingStart := time.Now()
@@ -656,6 +664,12 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	// 该判断已排除 Codex 被动 image_gen namespace，避免 CC-only 账号被误过滤（#4476）。
 	needsResponses := nativeV2 || legacyCompact
 	requiredCapability := openAIResponsesRequiredCapabilityForRequest(imageIntent, needsResponses, requestPlatform)
+	requiredTransport := service.OpenAIUpstreamTransportAny
+	videoSkippedIncompatible := false
+	if videoRead {
+		requiredCapability = service.OpenAIEndpointCapabilityCodexVideoRead
+		requiredTransport = service.OpenAIUpstreamTransportHTTPSSE
+	}
 
 	// 分组利润控制：请求级装配定价上下文——pricingAt 固定本请求的
 	// D 与计费高峰因子，选号、槽位终检与全部 failover 重入共用同一门与阈值。
@@ -669,6 +683,18 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		pricingCtx = service.WithOpenAIOutputTPS(pricingCtx)
 	}
 	c.Request = c.Request.WithContext(pricingCtx)
+	if videoRead {
+		releaseInflight, reserveErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, videoReadInflightEstimate(reqModel, body))
+		if reserveErr != nil {
+			status, code, message, retryAfter := billingErrorDetails(reserveErr)
+			if retryAfter > 0 {
+				c.Header("Retry-After", strconv.Itoa(retryAfter))
+			}
+			h.handleStreamingAwareError(c, status, code, message, streamStarted)
+			return
+		}
+		defer releaseInflight()
+	}
 
 	var (
 		requestPayloadHashComputed bool
@@ -698,7 +724,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			sessionHash,
 			forwardModel,
 			failedAccountIDs,
-			service.OpenAIUpstreamTransportAny,
+			requiredTransport,
 			requiredCapability,
 			requireCompact,
 			false,
@@ -710,6 +736,10 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				reqLog.Info("openai.account_select_aborted_client_disconnected", zap.Error(err))
 				return
 			}
+			if videoRead && lastFailoverErr == nil && videoSkippedIncompatible {
+				h.handleStreamingAwareError(c, http.StatusUnprocessableEntity, "invalid_request_error", openaivideo.ErrUnsupported.Error(), streamStarted)
+				return
+			}
 			reqLog.Warn("openai.account_select_failed",
 				zap.Error(openAICompatibleSelectionErrorForLog(err, requestPlatform)),
 				zap.Int("excluded_account_count", len(failedAccountIDs)),
@@ -719,6 +749,17 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					markOpsRoutingCapacityLimitedIfNoAvailable(c, err)
 					h.handleStreamingAwareError(c, http.StatusServiceUnavailable, "compact_not_supported", "No available accounts support /responses/compact", streamStarted)
 					return
+				}
+
+				if videoRead {
+					if model, unsupported := h.gatewayService.OpenAIVideoReadSparkModelUnsupported(c.Request.Context(), apiKey, forwardModel); unsupported {
+						h.handleStreamingAwareError(c, http.StatusBadRequest, "invalid_request_error", fmt.Sprintf("model %s does not support video_read", model), streamStarted)
+						return
+					}
+					if h.gatewayService.OpenAIVideoReadLacksCompatibleCredential(c.Request.Context(), apiKey) {
+						h.handleStreamingAwareError(c, http.StatusUnprocessableEntity, "invalid_request_error", openaivideo.ErrUnsupported.Error(), streamStarted)
+						return
+					}
 				}
 				cls := classifyNoAccountErrorFromGin(c, h.gatewayService, apiKey, reqModel, reqModel, requestPlatform)
 				cls = classifySelectionFailureError(err, cls)
@@ -756,11 +797,20 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			zap.Float64("load_skew", scheduleDecision.LoadSkew),
 		)
 		account := selection.Account
+		if videoRead && (!h.gatewayService.IsCodexVideoReadBridgeEnabled(c.Request.Context(), account, apiKey) || h.gatewayService.IsOpenAIOAuthRoutedToPlugin(account)) {
+			failedAccountIDs[account.ID] = struct{}{}
+			if selection.ReleaseFunc != nil {
+				selection.ReleaseFunc()
+				selection.ReleaseFunc = nil
+			}
+			videoSkippedIncompatible = true
+			continue
+		}
 		if bodyLimitFailoverState.skip(selection, failedAccountIDs, apiKey.GroupID) {
 			reqLog.Debug("openai.account_skipped_request_body_limited_upstream", zap.Int64("account_id", account.ID))
 			continue
 		}
-		if previousResponseID != "" && requestPlatform == service.PlatformOpenAI && !account.IsOpenAIApiKey() {
+		if !videoRead && previousResponseID != "" && requestPlatform == service.PlatformOpenAI && !account.IsOpenAIApiKey() {
 			// The public Responses HTTP API supports previous_response_id on API-key
 			// accounts. OAuth/SetupToken upstreams do not, so keep searching instead
 			// of silently deleting continuation state from a mixed account pool.
@@ -817,12 +867,21 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					accountReleaseFunc()
 				}
 			}()
-			result, err := h.gatewayService.Forward(c.Request.Context(), c, account, attemptBody)
+			forwardCtx := c.Request.Context()
+			if videoRead {
+				lease, leaseErr := h.gatewayService.VideoStore().AcquireWorkingLease()
+				if leaseErr != nil {
+					return nil, leaseErr
+				}
+				defer lease.ReleaseAll()
+				forwardCtx = openaivideo.WithWorkingLease(forwardCtx, lease)
+			}
+			result, err := h.gatewayService.Forward(forwardCtx, c, account, attemptBody)
 			selection.FinishLatencyRecoveryProbe(c.Request.Context(), result, err)
 			return result, err
 		}()
 		if service.GetOpsCyberPolicy(c) != nil {
-			h.recordCyberPolicyIfMarked(c, apiKey, account, subscription, reqModel, err != nil, sessionHashBody, clientRequestedUsageFields(c, channelMapping, reqModel, ""), getRequestPayloadHash())
+			h.recordCyberPolicyIfMarked(c, apiKey, account, subscription, reqModel, err != nil && result == nil, sessionHashBody, clientRequestedUsageFields(c, channelMapping, reqModel, ""), getRequestPayloadHash())
 		}
 		forwardDurationMs := time.Since(forwardStart).Milliseconds()
 		upstreamLatencyMs, _ := getContextInt64(c, service.OpsUpstreamLatencyMsKey)

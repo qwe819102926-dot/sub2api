@@ -2337,7 +2337,7 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 		completeDescriptor := completeAll || isDeepSeekCodexModel(slug)
 		forceOfficialImage := officialOpenAI && isOpenAICodexImageInputModel(slug)
 		forceOfficialAudio := officialOpenAI && isOpenAICodexAudioInputModel(slug)
-		if !completeDescriptor && !forceOfficialImage {
+		if !completeDescriptor && !forceOfficialImage && !forceOfficialAudio {
 			continue
 		}
 

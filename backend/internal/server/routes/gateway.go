@@ -8,6 +8,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openaivideo"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/requestmodel"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -44,7 +45,7 @@ func RegisterGatewayRoutes(
 	opsErrorLogger := handler.GatewayOpsErrorLoggerMiddleware(opsService, cfg.Gateway.MaxLineSize)
 	endpointNorm := handler.InboundEndpointMiddleware()
 	fixedSourceRouting := middleware.NewFixedSourceRoutingMiddleware(settingService, cfg)
-	compositeTarget := compositeTargetPlatformMiddleware(compositeResolver)
+	compositeTarget := compositeTargetPlatformMiddleware(compositeResolver, h.OpenAIGateway)
 	compositeGeminiTarget := compositeGeminiTargetPlatformMiddleware(compositeResolver)
 
 	// 未分组 Key 拦截中间件（按协议格式区分错误响应）
@@ -241,6 +242,8 @@ func RegisterGatewayRoutes(
 		// Codex manifest format; other clients keep the OpenAI-style list.
 		gateway.GET("/models", modelsHandler)
 		gateway.GET("/usage", h.Gateway.Usage)
+		gateway.POST("/files", h.OpenAIGateway.UploadVideoFile)
+		gateway.DELETE("/files/:file_id", h.OpenAIGateway.DeleteVideoFile)
 		gateway.POST("/live", h.OpenAIGateway.Live)
 		gateway.GET("/live/:call_id", h.OpenAIGateway.LiveSideband)
 		// OpenAI Responses API: auto-route based on group platform
@@ -404,6 +407,8 @@ func RegisterGatewayRoutes(
 	}
 	r.POST("/responses", bodyLimit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, imageSubscriptionQuota, fixedSourceRouting, compositeTarget, requireGroupAnthropic, responsesHandler)
 	r.POST("/responses/*subpath", bodyLimit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, imageSubscriptionQuota, fixedSourceRouting, compositeTarget, requireGroupAnthropic, guardResponsesSubpath(responsesHandler))
+	r.POST("/files", bodyLimit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, imageSubscriptionQuota, fixedSourceRouting, compositeTarget, requireGroupAnthropic, h.OpenAIGateway.UploadVideoFile)
+	r.DELETE("/files/:file_id", bodyLimit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, imageSubscriptionQuota, fixedSourceRouting, compositeTarget, requireGroupAnthropic, h.OpenAIGateway.DeleteVideoFile)
 	r.POST("/alpha/search", textBodyLimit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, imageSubscriptionQuota, fixedSourceRouting, compositeTarget, requireGroupAnthropic, h.OpenAIGateway.AlphaSearch)
 	r.GET("/responses", bodyLimit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, imageSubscriptionQuota, fixedSourceRouting, compositeTarget, requireGroupAnthropic, func(c *gin.Context) {
 		h.OpenAIGateway.ResponsesWebSocket(c)
@@ -584,7 +589,7 @@ func getGroupPlatform(c *gin.Context) string {
 	return apiKey.Group.Platform
 }
 
-func compositeTargetPlatformMiddleware(resolver *service.CompositeRouteResolver) gin.HandlerFunc {
+func compositeTargetPlatformMiddleware(resolver *service.CompositeRouteResolver, videoHandlers ...*handler.OpenAIGatewayHandler) gin.HandlerFunc {
 	if resolver == nil {
 		resolver = service.NewCompositeRouteResolver(nil)
 	}
@@ -613,6 +618,18 @@ func compositeTargetPlatformMiddleware(resolver *service.CompositeRouteResolver)
 			return
 		}
 
+		if len(videoHandlers) > 0 && videoHandlers[0] != nil && strings.HasSuffix(c.Request.URL.Path, "/responses") && openaivideo.MayContainVideoReference(body) {
+			if _, matched, _ := openaivideo.Reference(body); matched && videoHandlers[0].IsVideoReadBridgeEnabledForAPIKey(c.Request.Context(), apiKey) {
+				if platform, ok := service.DetectModelPlatform(gjson.GetBytes(body, "model").String()); ok && platform != service.PlatformOpenAI {
+					c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": gin.H{"type": "invalid_request_error", "message": "video_read requires an OpenAI OAuth model"}})
+					return
+				}
+				c.Request = c.Request.WithContext(service.WithResolvedTargetPlatform(c.Request.Context(), service.PlatformOpenAI))
+				requestmodel.ResetRequestBody(c.Request, body)
+				c.Next()
+				return
+			}
+		}
 		// Live 入口按 session.model 分发并改写（与白名单准入、Live handler 的
 		// 解析保持一致），避免顶层 model 别名与 session 模型不一致时改错对象。
 		routePath := c.FullPath()

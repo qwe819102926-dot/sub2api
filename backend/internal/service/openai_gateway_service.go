@@ -19,6 +19,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openaivideo"
 	"github.com/Wei-Shaw/sub2api/internal/platform/liveattestation"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
 	"github.com/cespare/xxhash/v2"
@@ -221,12 +222,23 @@ func (s *OpenAICodexUsageSnapshot) Normalize() *NormalizedCodexLimits {
 
 // OpenAIUsage represents OpenAI API response usage
 type OpenAIUsage struct {
-	InputTokens              int `json:"input_tokens"`
-	ImageInputTokens         int `json:"image_input_tokens,omitempty"`
-	OutputTokens             int `json:"output_tokens"`
-	CacheCreationInputTokens int `json:"cache_creation_input_tokens,omitempty"`
-	CacheReadInputTokens     int `json:"cache_read_input_tokens,omitempty"`
-	ImageOutputTokens        int `json:"image_output_tokens,omitempty"`
+	InputTokens                     int    `json:"input_tokens"`
+	ImageInputTokens                int    `json:"image_input_tokens,omitempty"`
+	ImageCacheReadTokens            int    `json:"image_cache_read_tokens,omitempty"`
+	OutputTokens                    int    `json:"output_tokens"`
+	CacheCreationInputTokens        int    `json:"cache_creation_input_tokens,omitempty"`
+	CacheCreation5mTokens           int    `json:"cache_creation_5m_tokens,omitempty"`
+	CacheCreation1hTokens           int    `json:"cache_creation_1h_tokens,omitempty"`
+	CacheCreation30mInputTokens     int    `json:"cache_creation_30m_input_tokens,omitempty"`
+	CacheCreation12hInputTokens     int    `json:"cache_creation_12h_input_tokens,omitempty"`
+	CacheReadInputTokens            int    `json:"cache_read_input_tokens,omitempty"`
+	ImageOutputTokens               int    `json:"image_output_tokens,omitempty"`
+	RequestedServiceTier            string `json:"-"`
+	ObservedServiceTier             string `json:"-"`
+	HasTurnServiceTier              bool   `json:"-"`
+	BillingServiceTier              string `json:"-"`
+	HasBillingServiceTier           bool   `json:"-"`
+	cacheCreationInputTokensPresent bool
 }
 
 // OpenAIForwardResult represents the result of forwarding
@@ -235,6 +247,7 @@ type OpenAIForwardResult struct {
 	ResponseID string
 	// UpstreamHeaders 是直接上游的响应头，用于按账户配置解析上游请求标识。
 	UpstreamHeaders http.Header
+	TurnUsages      []OpenAIUsage
 	Usage           OpenAIUsage
 	Model           string // 原始模型（用于响应和日志显示）
 	// BillingModel is the model used for cost calculation.
@@ -462,6 +475,8 @@ type OpenAIGatewayService struct {
 	openaiProxyStreamCircuitOnce   sync.Once
 	openaiWSPassthroughDialerOnce  sync.Once
 	openaiModelTransientOnce       sync.Once
+	openaiVideoOptInCache          openAIVideoGroupOptInCache
+	openaiVideoStoreOnce           sync.Once
 	agentIdentityTaskMu            sync.Mutex
 	openaiWSPool                   *openAIWSConnPool
 	openaiWSStateStore             OpenAIWSStateStore
@@ -470,6 +485,7 @@ type OpenAIGatewayService struct {
 	openaiWSSessionPreemptions     openAIWSSessionPreemptRegistry
 	openaiAccountStats             *openAIAccountRuntimeStats
 	openaiModelTransient           *openAIAccountModelTransientState
+	openaiVideoStore               *openaivideo.Store
 	openaiProxyStreamCircuit       *openAIProxyStreamCircuit
 	openaiProxyStreamFailOpenLogAt atomic.Int64
 

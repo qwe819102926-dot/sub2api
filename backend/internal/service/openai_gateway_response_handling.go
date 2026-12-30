@@ -1530,12 +1530,17 @@ func openAIUsageFromGJSON(value gjson.Result) (OpenAIUsage, bool) {
 		value.Get("prompt_tokens_details.image_tokens"),
 	)
 	return OpenAIUsage{
-		InputTokens:              int(inputTokens),
-		ImageInputTokens:         imageInputTokens,
-		OutputTokens:             int(outputTokens),
-		CacheCreationInputTokens: cacheCreationTokens,
-		CacheReadInputTokens:     cacheReadTokens,
-		ImageOutputTokens:        int(imageOutputTokens),
+		InputTokens:                 int(inputTokens),
+		ImageInputTokens:            imageInputTokens,
+		OutputTokens:                int(outputTokens),
+		CacheCreationInputTokens:    cacheCreationTokens,
+		CacheCreation5mTokens:       int(value.Get("cache_creation.ephemeral_5m_input_tokens").Int()),
+		CacheCreation1hTokens:       int(value.Get("cache_creation.ephemeral_1h_input_tokens").Int()),
+		CacheCreation30mInputTokens: int(value.Get("input_tokens_details.cache_write_tokens_details.ttl_30m_tokens").Int()),
+		CacheCreation12hInputTokens: int(value.Get("input_tokens_details.cache_write_tokens_details.ttl_12h_tokens").Int()),
+		ImageCacheReadTokens:        int(value.Get("input_tokens_details.cached_tokens_details.image_tokens").Int()),
+		CacheReadInputTokens:        cacheReadTokens,
+		ImageOutputTokens:           int(imageOutputTokens),
 	}, true
 }
 

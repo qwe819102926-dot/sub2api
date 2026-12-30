@@ -532,8 +532,16 @@ func (s *BillingService) initFallbackPricing() {
 		LongContextInputMultiplier:         2,
 		LongContextOutputMultiplier:        1.5,
 	}
-	// GPT-6.3 Astra currently follows the published GPT-6 Astra price shape.
-	s.fallbackPrices["gpt-6.3-astra"] = s.fallbackPrices["gpt-6-astra"]
+
+	// Backported upstream GPT-6.3 Astra static token prices.
+	s.fallbackPrices["gpt-6.3-astra"] = &ModelPricing{
+		InputPricePerToken: 8e-6, InputPricePerTokenPriority: 16e-6,
+		OutputPricePerToken: 40e-6, OutputPricePerTokenPriority: 80e-6,
+		CacheCreationPricePerToken: 10e-6, CacheCreationPricePerTokenPriority: 20e-6,
+		CacheReadPricePerToken: 0.4e-6, CacheReadPricePerTokenPriority: 0.8e-6,
+		CacheCreationPriceExplicit: true,
+		LongContextInputThreshold:  272000, LongContextInputMultiplier: 2, LongContextOutputMultiplier: 1.5,
+	}
 
 	// OpenAI GPT-5.6 官方价格（USD/token）。缓存写入为输入价的 1.25 倍。
 	s.fallbackPrices["gpt-5.6-sol"] = &ModelPricing{

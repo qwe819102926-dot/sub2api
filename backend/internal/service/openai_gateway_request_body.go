@@ -1248,6 +1248,11 @@ func normalizeOpenAIOAuthResponsesCompatibilityBody(body []byte) ([]byte, bool, 
 }
 
 func normalizeOpenAIResponsesReasoningMode(body []byte) ([]byte, bool, error) {
+	if openai.GPT63ModelID(gjson.GetBytes(body, "model").String()) != "" {
+		normalized, err := normalizeGPT63ResponsesRequest(body, gjson.GetBytes(body, "model").String())
+		return normalized, !bytes.Equal(body, normalized), err
+	}
+
 	if len(body) == 0 {
 		return body, false, nil
 	}
