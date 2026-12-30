@@ -19,15 +19,15 @@ import (
 )
 
 const (
-	SampledMaxDuration = 120.0
-	SampledMaxFrames   = 12
+	SampledMaxDuration = 1200.0
+	SampledMaxFrames   = 120
 	// Covers the encoded media, JSON expansion and forwarding copies.
-	SampledWorkingBytes  int64 = 40 << 20
-	sampledMaxFrameBytes       = 256 << 10
-	sampledMaxAudioBytes       = 120 * 16000 * 2
+	SampledWorkingBytes  int64 = 384 << 20
+	sampledMaxFrameBytes       = 128 << 10
+	sampledMaxAudioBytes       = int(SampledMaxDuration) * 16000 * 2
 )
 
-var sampledSlots = make(chan struct{}, 2)
+var sampledSlots = make(chan struct{}, 1)
 
 type SampledOptions struct {
 	FileID       string
@@ -147,7 +147,7 @@ func SampleVideo(ctx context.Context, data []byte, includeAudio bool) (*SampledM
 	default:
 		return nil, NewMemoryLimitError()
 	}
-	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 180*time.Second)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "sub2-video-")
 	if err != nil {
@@ -180,7 +180,7 @@ func SampleVideo(ctx context.Context, data []byte, includeAudio bool) (*SampledM
 	}
 	duration, err := strconv.ParseFloat(probe.Format.Duration, 64)
 	if err != nil || math.IsNaN(duration) || math.IsInf(duration, 0) || duration <= 0 || duration > SampledMaxDuration {
-		return nil, errors.New("sampled video must be between 0 and 120 seconds")
+		return nil, errors.New("sampled video must be between 0 and 1200 seconds (20 minutes)")
 	}
 	media := &SampledMedia{Duration: duration, IncludeAudio: includeAudio}
 	video := false
@@ -203,15 +203,17 @@ func SampleVideo(ctx context.Context, data []byte, includeAudio bool) (*SampledM
 	if !video {
 		return nil, errors.New("MP4 contains no video stream")
 	}
-	rate := math.Min(1, float64(SampledMaxFrames)/duration)
+	// Preserve short-clip sampling; long clips use approximately one frame every ten seconds.
+	frameLimit := min(SampledMaxFrames, max(12, int(math.Ceil(duration/10))))
+	rate := math.Min(1, float64(frameLimit)/duration)
 	args = append([]string{"-nostdin", "-y"}, localMediaArgs(path)...)
-	args = append(args, "-filter_threads", "1", "-map", "0:v:0", "-an", "-sn", "-dn", "-t", "120",
+	args = append(args, "-filter_threads", "1", "-map", "0:v:0", "-an", "-sn", "-dn", "-t", strconv.FormatFloat(SampledMaxDuration, 'f', 0, 64),
 		"-vf", fmt.Sprintf("fps=fps=%.9f:start_time=0:round=up,scale=512:512:force_original_aspect_ratio=decrease", rate),
-		"-frames:v", strconv.Itoa(SampledMaxFrames), "-threads", "1", "-q:v", "5", filepath.Join(dir, "frame-%02d.jpg"))
+		"-frames:v", strconv.Itoa(frameLimit), "-threads", "1", "-q:v", "5", filepath.Join(dir, "frame-%02d.jpg"))
 	if _, err := runMedia(ctx, "ffmpeg", args...); err != nil {
 		return nil, err
 	}
-	for i := 1; i <= SampledMaxFrames; i++ {
+	for i := 1; i <= frameLimit; i++ {
 		frame, err := readMediaFile(filepath.Join(dir, fmt.Sprintf("frame-%02d.jpg", i)), sampledMaxFrameBytes)
 		if errors.Is(err, os.ErrNotExist) {
 			break
@@ -228,7 +230,7 @@ func SampleVideo(ctx context.Context, data []byte, includeAudio bool) (*SampledM
 	if includeAudio && media.HasAudio {
 		audioPath := filepath.Join(dir, "audio.pcm")
 		args = append([]string{"-nostdin", "-y"}, localMediaArgs(path)...)
-		args = append(args, "-map", "0:a:0", "-vn", "-sn", "-dn", "-t", "120", "-ac", "1", "-ar", "16000", "-threads", "1", "-f", "s16le", "-fs", strconv.Itoa(sampledMaxAudioBytes+1), audioPath)
+		args = append(args, "-map", "0:a:0", "-vn", "-sn", "-dn", "-t", strconv.FormatFloat(SampledMaxDuration, 'f', 0, 64), "-ac", "1", "-ar", "16000", "-threads", "1", "-f", "s16le", "-fs", strconv.Itoa(sampledMaxAudioBytes+1), audioPath)
 		if _, err := runMedia(ctx, "ffmpeg", args...); err != nil {
 			return nil, err
 		}

@@ -119,7 +119,7 @@ func TestSampleVideoSilentFrameLimit(t *testing.T) {
 	require.NoError(t, err)
 	media, err := SampleVideo(t.Context(), data, true)
 	require.NoError(t, err)
-	require.Len(t, media.Frames, SampledMaxFrames)
+	require.Len(t, media.Frames, 12)
 	require.False(t, media.HasAudio)
 	require.Empty(t, media.Audio)
 	require.Less(t, media.Times[len(media.Times)-1], media.Duration)
@@ -128,7 +128,7 @@ func TestSampleVideoSilentFrameLimit(t *testing.T) {
 func TestSampleVideoRejectsDurationAndDimensions(t *testing.T) {
 	requireMediaTools(t)
 	for _, tc := range []struct{ name, source, message string }{
-		{"duration", "color=c=blue:s=32x32:r=1:d=121", "120 seconds"},
+		{"duration", "color=c=blue:s=32x32:r=1:d=1201", "1200 seconds"},
 		{"dimensions", "color=c=blue:s=5000x32:r=1:d=1", "dimensions"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -141,4 +141,22 @@ func TestSampleVideoRejectsDurationAndDimensions(t *testing.T) {
 			require.ErrorContains(t, err, tc.message)
 		})
 	}
+}
+
+func TestSampleVideoTwentyMinuteExtraction(t *testing.T) {
+	requireMediaTools(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "long.mp4")
+	out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=64x64:r=1:d=1200", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000:duration=1200", "-c:v", "mpeg4", "-c:a", "aac", "-shortest", path).CombinedOutput()
+	require.NoError(t, err, string(out))
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	media, err := SampleVideo(t.Context(), data, true)
+	require.NoError(t, err)
+	require.InDelta(t, 1200, media.Duration, 0.1)
+	require.Len(t, media.Frames, 120)
+	require.InDelta(t, 1190, media.Times[119], 0.1)
+	pcm, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(media.Audio, "data:audio/pcm;base64,"))
+	require.NoError(t, err)
+	require.InDelta(t, 1200*16000*2, len(pcm), 4096)
 }

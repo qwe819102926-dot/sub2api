@@ -692,7 +692,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		if sampledVideo {
 			estimate.Turns = 1
 			// Include the bounded image/audio input in the first (only) turn.
-			estimate.BodyBytes += 4 * (openaivideo.SampledMaxFrames*1024 + 120*40)
+			estimate.BodyBytes += 4 * (openaivideo.SampledMaxFrames*1024 + int(openaivideo.SampledMaxDuration)*40)
 			estimate.ExtraTurnBodyBytes = 0
 		}
 		releaseInflight, reserveErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, estimate)
