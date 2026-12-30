@@ -400,7 +400,7 @@ func TestCodexVideoReadBridgeFeatureGatePrecedence(t *testing.T) {
 		require.False(t, svcGlobalOn.IsCodexVideoReadBridgeEnabled(ctx, &optOutAcc, openAIKey))
 	})
 
-	t.Run("apikey account opt-in does not enable staging", func(t *testing.T) {
+	t.Run("apikey account opt-in enables staging for sampled mode", func(t *testing.T) {
 		apiKeyAcc := Account{
 			ID:          202,
 			Platform:    PlatformOpenAI,
@@ -412,8 +412,17 @@ func TestCodexVideoReadBridgeFeatureGatePrecedence(t *testing.T) {
 			Extra:       map[string]any{"codex_video_read_bridge": true},
 		}
 		svc := makeService(false, nil, []Account{apiKeyAcc})
-		require.False(t, svc.IsCodexVideoReadBridgeEnabledForAPIKey(ctx, openAIKey))
+		require.True(t, svc.IsCodexVideoReadBridgeEnabledForAPIKey(ctx, openAIKey))
+		require.False(t, apiKeyAcc.SupportsOpenAIEndpointCapability(OpenAIEndpointCapabilityCodexVideoRead), "hosted mode still requires OAuth")
 	})
+}
+
+func TestSupportsSampledVideoModel(t *testing.T) {
+	acc := &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Credentials: map[string]any{}}
+	require.True(t, SupportsSampledVideoModel(acc, "gpt-6.3-astra"))
+	acc.Credentials = map[string]any{"model_mapping": map[string]any{"gpt-6.3-astra": "gpt-5.4"}}
+	require.False(t, SupportsSampledVideoModel(acc, "gpt-6.3-astra"))
+	require.False(t, SupportsSampledVideoModel(nil, "gpt-6.3-astra"))
 }
 
 func TestForwardOpenAICodexVideoReadFullLoop(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openaivideo"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -123,6 +124,16 @@ func (h *OpenAIGatewayHandler) prepareResponsesVideoRead(
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", refErr.Error())
 		return true, nil, true
 	}
+	if openaivideo.IsSampledRequest(body) {
+		if _, err := openaivideo.SampledReference(body); err != nil {
+			h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+			return true, nil, true
+		}
+		if openai.GPT63ModelID(reqModel) == "" {
+			h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "sampled video currently requires gpt-6.3-astra")
+			return true, nil, true
+		}
+	}
 	owner, ownerOK := videoCallerOwner(subject, apiKey)
 	store := h.gatewayService.VideoStore()
 	videoBytes, releaseFileLease, found := store.Acquire(owner, ownerOK, fileID)
@@ -134,7 +145,7 @@ func (h *OpenAIGatewayHandler) prepareResponsesVideoRead(
 		if releaseFileLease != nil {
 			releaseFileLease()
 		}
-		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "video_read requires an OpenAI OAuth model")
+		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "video_read requires an OpenAI model")
 		return true, nil, true
 	}
 	releaseAll := sync.OnceFunc(func() {
@@ -152,6 +163,50 @@ func (h *OpenAIGatewayHandler) prepareResponsesVideoRead(
 	}
 	c.Request = c.Request.WithContext(ctx)
 	return true, releaseAll, false
+}
+
+// expandSampledVideo runs after billing eligibility and concurrency checks.
+func (h *OpenAIGatewayHandler) expandSampledVideo(c *gin.Context, reqLog *zap.Logger, apiKey *service.APIKey, subject middleware2.AuthSubject, model string, body []byte) ([]byte, func(), bool) {
+	lease, err := h.gatewayService.VideoStore().AcquireWorkingLease()
+	if err != nil {
+		h.errorResponse(c, http.StatusServiceUnavailable, "api_error", err.Error())
+		return nil, nil, false
+	}
+	release := lease.ReleaseAll
+	if err := lease.SetTransformBytes(openaivideo.SampledWorkingBytes); err != nil {
+		release()
+		h.errorResponse(c, http.StatusServiceUnavailable, "api_error", err.Error())
+		return nil, nil, false
+	}
+	opts, err := openaivideo.SampledReference(body)
+	if err != nil {
+		release()
+		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+		return nil, nil, false
+	}
+	media, err := openaivideo.SampleVideo(c.Request.Context(), openaivideo.File(c.Request.Context()), opts.IncludeAudio)
+	if err != nil {
+		release()
+		h.errorResponse(c, http.StatusUnprocessableEntity, "invalid_request_error", err.Error())
+		return nil, nil, false
+	}
+	if err := h.buildVideoFrameModerator(c, reqLog, apiKey, subject, model)(c.Request.Context(), media.Frames); err != nil {
+		release()
+		if !c.Writer.Written() {
+			h.errorResponse(c, http.StatusForbidden, "permission_error", "Video frames blocked by content policy")
+		}
+		return nil, nil, false
+	}
+	expanded, err := openaivideo.ExpandSampled(body, media)
+	if err != nil {
+		release()
+		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+		return nil, nil, false
+	}
+	c.Header("X-Video-Processing", "sampled")
+	c.Header("X-Video-Frames", strconv.Itoa(len(media.Frames)))
+	c.Header("X-Video-Audio", strconv.FormatBool(media.Audio != ""))
+	return expanded, release, true
 }
 
 func (h *OpenAIGatewayHandler) buildVideoFrameModerator(

@@ -3401,9 +3401,9 @@
         </div>
       </div>
 
-      <!-- Codex 视频读取桥接（仅 OpenAI OAuth） -->
+      <!-- OpenAI video_read and sampled API-key video -->
       <div
-        v-if="form.platform === 'openai' && form.type === 'oauth'"
+        v-if="form.platform === 'openai' && ['oauth', 'apikey'].includes(form.type)"
         class="border-t border-gray-200 pt-4 dark:border-dark-600"
       >
         <div class="flex items-center justify-between gap-4">
@@ -5582,9 +5582,9 @@ const buildOpenAIExtra = (base?: Record<string, unknown>): Record<string, unknow
     delete extra.codex_cli_only_allow_app_server
   }
   delete extra.codex_video_read_bridge_enabled
-  if (form.type === 'oauth' && codexVideoReadBridgeMode.value === 'enabled') {
+  if (['oauth', 'apikey'].includes(form.type) && codexVideoReadBridgeMode.value === 'enabled') {
     extra.codex_video_read_bridge = true
-  } else if (form.type === 'oauth' && codexVideoReadBridgeMode.value === 'disabled') {
+  } else if (['oauth', 'apikey'].includes(form.type) && codexVideoReadBridgeMode.value === 'disabled') {
     extra.codex_video_read_bridge = false
   } else {
     delete extra.codex_video_read_bridge

@@ -1,6 +1,28 @@
 # Video read backport
 
-This dev backport implements the direct ChatGPT OAuth video_read bridge and GPT-6.3-Astra audio input metadata. It does not enable API-key video relay or imply that all upstream subscriptions expose video_understanding.
+This dev backport implements direct ChatGPT OAuth video_read and an explicit local sampled mode for OpenAI API-key accounts using GPT-6.3-Astra. Sampled mode does not require an upstream Files API or hosted video tool. It decodes the uploaded MP4 locally, then sends ordinary image/audio inputs through the existing Responses gateway.
+
+## API-key sampled mode
+
+Enable Video read in the account or channel editor, or set the existing global gateway switch. Upload the MP4 with the Files API below, then use:
+
+```json
+{
+  "model": "gpt-6.3-astra",
+  "stream": false,
+  "tools": [{"type": "video_read", "execution": "server", "mode": "sampled", "include_audio": true}],
+  "input": [{"role": "user", "content": [
+    {"type": "input_text", "text": "Describe the video and transcribe any speech."},
+    {"type": "input_video_reference", "execution": "server", "file_id": "file-..."}
+  ]}]
+}
+```
+
+`include_audio` defaults to false. Set it to true to send the video audio track as 16 kHz mono PCM in a Responses `input_audio.audio_url`. Silent videos do not receive fabricated audio. The response uses the ordinary Responses format and reports `X-Video-Processing: sampled`, `X-Video-Frames` and `X-Video-Audio`. Token usage and billing use the normal model route.
+
+Current limits: MP4 up to 32 MiB, duration up to 120 seconds, at most 12 uniformly sampled frames (at most 1 per second), scaled to fit 512×512. Sampling can miss brief events and does not establish continuous motion; the model receives this limitation and approximate frame timestamps. H.264, HEVC, VP9, AV1 and MPEG-4 video codecs are accepted within dimension limits. Processing uses ffmpeg/ffprobe, a 45-second timeout, two concurrent decoder slots, private temporary files removed after extraction, and the existing shared working-memory lease. Video external references and network protocols are disabled. Docker runtime images include ffmpeg; native deployments must install ffmpeg and ffprobe.
+
+Only `gpt-6.3-astra` aliases and account mappings retaining that model are accepted in sampled mode for now. The upstream must accept Responses image inputs and, when requested, audio inputs. Existing non-sampled requests retain their direct OAuth requirement.
 
 ## Enable
 

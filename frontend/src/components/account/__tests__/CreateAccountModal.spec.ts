@@ -392,7 +392,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     const apiKeyWrapper = mountModal()
     await selectButtonByText(apiKeyWrapper, 'OpenAI')
     await selectButtonByText(apiKeyWrapper, 'API Key')
-    expect(apiKeyWrapper.find('[data-testid="create-codex-video-read-bridge-select"]').exists()).toBe(false)
+    expect(apiKeyWrapper.find('[data-testid="create-codex-video-read-bridge-select"]').exists()).toBe(true)
     apiKeyWrapper.unmount()
   })
 

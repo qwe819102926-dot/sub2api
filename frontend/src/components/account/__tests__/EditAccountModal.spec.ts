@@ -1301,9 +1301,9 @@ describe('EditAccountModal', () => {
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('codex_image_generation_bridge')
   })
 
-  it('hydrates and submits Codex video_read bridge modes for direct OpenAI OAuth accounts', async () => {
+  it.each(['oauth', 'apikey'] as const)('hydrates and submits video_read bridge modes for %s accounts', async (accountType) => {
     const account = buildAccount()
-    account.type = 'oauth'
+    account.type = accountType
     account.extra = {
       codex_video_read_bridge_enabled: true,
       openai: { codex_video_read_bridge: false, keep_me: 'ok' }
@@ -1337,7 +1337,7 @@ describe('EditAccountModal', () => {
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('codex_video_read_bridge_enabled')
   })
 
-  it('hides Codex video_read bridge control for setup-token, apikey, and spark shadow accounts', () => {
+  it('shows sampled video control for API keys but hides it for setup-token and shadows', () => {
     const setupTokenWrapper = mountModal(buildOpenAISetupTokenAccount())
     expect(setupTokenWrapper.find('[data-testid="codex-video-read-bridge-enabled"]').exists()).toBe(false)
     setupTokenWrapper.unmount()
@@ -1345,7 +1345,7 @@ describe('EditAccountModal', () => {
     const apiKeyAccount = buildAccount()
     apiKeyAccount.type = 'apikey'
     const apiKeyWrapper = mountModal(apiKeyAccount)
-    expect(apiKeyWrapper.find('[data-testid="codex-video-read-bridge-enabled"]').exists()).toBe(false)
+    expect(apiKeyWrapper.find('[data-testid="codex-video-read-bridge-enabled"]').exists()).toBe(true)
     apiKeyWrapper.unmount()
 
     const shadowAccount = buildAccount()

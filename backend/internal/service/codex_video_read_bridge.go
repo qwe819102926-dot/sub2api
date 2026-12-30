@@ -28,6 +28,16 @@ import (
 const CodexVideoReadBridgeExtraKey = "codex_video_read_bridge"
 const CodexVideoReadBridgeLegacyExtraKey = "codex_video_read_bridge_enabled"
 
+// SupportsSampledVideoModel prevents mappings to models without the required
+// image/audio input capabilities.
+func SupportsSampledVideoModel(account *Account, model string) bool {
+	if account == nil || account.Platform != PlatformOpenAI {
+		return false
+	}
+	_, upstream := resolveOpenAIForwardMappedModels(account, model, false)
+	return openai.GPT63ModelID(upstream) != ""
+}
+
 const (
 	featureKeyCodexVideoReadBridge    = "codex_video_read_bridge"
 	openAIVideoGroupOptInCacheTTL     = 5 * time.Second
@@ -324,7 +334,8 @@ func (s *OpenAIGatewayService) IsCodexVideoReadBridgeEnabledForAPIKey(ctx contex
 		}
 		for i := range accounts {
 			acc := &accounts[i]
-			if !acc.SupportsOpenAIEndpointCapability(OpenAIEndpointCapabilityCodexVideoRead) {
+			if !acc.SupportsOpenAIEndpointCapability(OpenAIEndpointCapabilityCodexVideoRead) &&
+				!(acc.IsOpenAIApiKey() && acc.SupportsOpenAIEndpointCapability(OpenAIEndpointCapabilityResponses)) {
 				continue
 			}
 			if s.IsOpenAIOAuthRoutedToPlugin(acc) {

@@ -973,8 +973,8 @@
         </div>
       </div>
 
-      <!-- Codex 视频读取桥接（仅 OpenAI OAuth） -->
-      <div v-if="allOpenAIOAuthOnly" class="border-t border-gray-200 pt-4 dark:border-dark-600">
+      <!-- OpenAI video_read and sampled API-key video -->
+      <div v-if="allOpenAIVideoCapable" class="border-t border-gray-200 pt-4 dark:border-dark-600">
         <div class="mb-3 flex items-center justify-between">
           <label
             id="bulk-edit-codex-video-read-bridge-label"
@@ -1621,6 +1621,8 @@ const allOpenAIAPIKey = computed(() => {
   )
 })
 
+const allOpenAIVideoCapable = computed(() => allOpenAIOAuthOnly.value || allOpenAIAPIKey.value)
+
 // 上游倍率自动探测已放宽到全部 API-key 平台：只要求所选类型全为 apikey，
 // 平台不限（sub2api 上游即可应答 /v1/sub2api/billing）。
 const allBillingProbeCapable = computed(() => {
@@ -2126,7 +2128,7 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
     extra.codex_cli_only_allow_app_server = codexCLIOnlyAppServerEnabled.value
   }
 
-  if (enableCodexVideoReadBridge.value && allOpenAIOAuthOnly.value) {
+  if (enableCodexVideoReadBridge.value && allOpenAIVideoCapable.value) {
     const extra = ensureExtra()
     // 批量更新走 JSONB 合并：inherit 时显式写 null 清除账号级覆盖并回退到渠道/全局策略。
     extra.codex_video_read_bridge_enabled = null
@@ -2273,7 +2275,7 @@ const handleSubmit = async () => {
     enableUpstreamBillingAutoProbe.value ||
     enableCodexCLIOnly.value ||
     enableCodexCLIOnlyAppServer.value ||
-    (enableCodexVideoReadBridge.value && allOpenAIOAuthOnly.value) ||
+    (enableCodexVideoReadBridge.value && allOpenAIVideoCapable.value) ||
     enableCodexFingerprintMode.value ||
     enableOpenAICompactMode.value ||
     enableOpenAICompactModelMapping.value ||

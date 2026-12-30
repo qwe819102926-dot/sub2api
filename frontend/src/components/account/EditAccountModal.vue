@@ -1821,9 +1821,9 @@
         </div>
       </div>
 
-      <!-- OpenAI Codex server-side video_read bridge policy (direct OAuth only) -->
+      <!-- Hosted OAuth video_read and sampled API-key video policy -->
       <div
-        v-if="account?.platform === 'openai' && account?.type === 'oauth' && !isSparkShadow"
+        v-if="account?.platform === 'openai' && ['oauth', 'apikey'].includes(account?.type) && !isSparkShadow"
         class="border-t border-gray-200 pt-4 dark:border-dark-600"
       >
         <div class="overflow-hidden rounded-lg border border-indigo-100 bg-indigo-50/60 shadow-sm dark:border-indigo-900/50 dark:bg-indigo-950/20">
@@ -4046,7 +4046,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
     } else if (codexImageGenerationBridgeValue === false) {
       codexImageToolMode.value = 'disabled'
     }
-    if (newAccount.type === 'oauth') {
+    if (newAccount.type === 'oauth' || newAccount.type === 'apikey') {
       const nestedOpenAIExtra =
         extra?.openai && typeof extra.openai === 'object' && !Array.isArray(extra.openai)
           ? (extra.openai as Record<string, unknown>)
@@ -5584,7 +5584,7 @@ const handleSubmit = async () => {
           delete newExtra.codex_image_generation_explicit_tool_policy
       }
 
-      if (props.account.type === 'oauth' && !isSparkShadow.value) {
+      if (['oauth', 'apikey'].includes(props.account.type) && !isSparkShadow.value) {
         delete newExtra.codex_video_read_bridge_enabled
         if (newExtra.openai && typeof newExtra.openai === 'object' && !Array.isArray(newExtra.openai)) {
           const openaiExtra = { ...(newExtra.openai as Record<string, unknown>) }

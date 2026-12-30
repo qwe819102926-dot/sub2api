@@ -682,7 +682,7 @@ export default {
         codexImageToolBadgeBlock: 'Client image tools stripped',
         codexVideoReadBridge: 'Codex video_read bridge',
         codexVideoReadBridgeDesc:
-          'Controls in-memory MP4 staging (/v1/files) and server-side video_read bridging on non-streaming /v1/responses requests for direct OpenAI OAuth accounts. Account policy takes precedence over channel and global settings.',
+          'Controls MP4 staging (/v1/files) and non-streaming video_read requests. Direct OAuth uses the hosted video tool; API-key accounts use explicit sampled mode with local frames and optional audio for GPT-6.3-Astra. Account policy overrides channel and global settings.',
         codexVideoReadBridgeInherit: 'Follow channel / global',
         codexVideoReadBridgeInheritDesc: 'No account override; follows the channel or global bridge setting.',
         codexVideoReadBridgeEnabled: 'Enable video_read bridge',

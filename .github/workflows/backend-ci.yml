@@ -41,6 +41,13 @@ jobs:
       - name: Unit tests
         working-directory: backend
         run: make test-unit
+      - name: Verify local video extraction
+        working-directory: backend
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          SUB2_REQUIRE_FFMPEG=1 go test ./internal/pkg/openaivideo -run "Sampled|SampleVideo" -count=1
+          SUB2_REQUIRE_FFMPEG=1 go test ./internal/server/routes -run TestGatewaySampledVideoAPIKey -count=1
       - name: Integration tests
         working-directory: backend
         run: make test-integration

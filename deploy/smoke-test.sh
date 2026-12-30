@@ -134,6 +134,10 @@ until curl -fsS -o /dev/null "${BASE}/health" 2>/dev/null; do
   sleep 1
 done
 
+# Media decoder is needed by sampled video mode in the shipped image.
+docker exec "${PREFIX}-sub2api" ffmpeg -version >/dev/null
+docker exec "${PREFIX}-sub2api" ffprobe -version >/dev/null
+
 # ---------------------------------------------------------------------------
 # Smoke checks
 # ---------------------------------------------------------------------------

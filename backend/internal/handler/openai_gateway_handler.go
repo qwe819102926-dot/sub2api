@@ -612,6 +612,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	if videoHandled {
 		return
 	}
+	sampledVideo := videoRead && openaivideo.IsSampledRequest(body)
 
 	service.SetOpsLatencyMs(c, service.OpsAuthLatencyMsKey, time.Since(requestStart).Milliseconds())
 	routingStart := time.Now()
@@ -669,6 +670,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	if videoRead {
 		requiredCapability = service.OpenAIEndpointCapabilityCodexVideoRead
 		requiredTransport = service.OpenAIUpstreamTransportHTTPSSE
+		if sampledVideo {
+			requiredCapability = service.OpenAIEndpointCapabilityResponses
+		}
 	}
 
 	// 分组利润控制：请求级装配定价上下文——pricingAt 固定本请求的
@@ -684,7 +688,14 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	}
 	c.Request = c.Request.WithContext(pricingCtx)
 	if videoRead {
-		releaseInflight, reserveErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, videoReadInflightEstimate(reqModel, body))
+		estimate := videoReadInflightEstimate(reqModel, body)
+		if sampledVideo {
+			estimate.Turns = 1
+			// Include the bounded image/audio input in the first (only) turn.
+			estimate.BodyBytes += 4 * (openaivideo.SampledMaxFrames*1024 + 120*40)
+			estimate.ExtraTurnBodyBytes = 0
+		}
+		releaseInflight, reserveErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, estimate)
 		if reserveErr != nil {
 			status, code, message, retryAfter := billingErrorDetails(reserveErr)
 			if retryAfter > 0 {
@@ -694,6 +705,15 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			return
 		}
 		defer releaseInflight()
+	}
+	if sampledVideo {
+		expanded, release, ok := h.expandSampledVideo(c, reqLog, apiKey, subject, reqModel, forwardBody)
+		if !ok {
+			return
+		}
+		defer release()
+		forwardBody = expanded
+		c.Request = c.Request.WithContext(openaivideo.WithFile(c.Request.Context(), "", nil))
 	}
 
 	var (
@@ -737,7 +757,11 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				return
 			}
 			if videoRead && lastFailoverErr == nil && videoSkippedIncompatible {
-				h.handleStreamingAwareError(c, http.StatusUnprocessableEntity, "invalid_request_error", openaivideo.ErrUnsupported.Error(), streamStarted)
+				message := openaivideo.ErrUnsupported.Error()
+				if sampledVideo {
+					message = "sampled video requires an enabled OpenAI Responses account mapped to gpt-6.3-astra"
+				}
+				h.handleStreamingAwareError(c, http.StatusUnprocessableEntity, "invalid_request_error", message, streamStarted)
 				return
 			}
 			reqLog.Warn("openai.account_select_failed",
@@ -751,7 +775,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					return
 				}
 
-				if videoRead {
+				if videoRead && !sampledVideo {
 					if model, unsupported := h.gatewayService.OpenAIVideoReadSparkModelUnsupported(c.Request.Context(), apiKey, forwardModel); unsupported {
 						h.handleStreamingAwareError(c, http.StatusBadRequest, "invalid_request_error", fmt.Sprintf("model %s does not support video_read", model), streamStarted)
 						return
@@ -797,7 +821,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			zap.Float64("load_skew", scheduleDecision.LoadSkew),
 		)
 		account := selection.Account
-		if videoRead && (!h.gatewayService.IsCodexVideoReadBridgeEnabled(c.Request.Context(), account, apiKey) || h.gatewayService.IsOpenAIOAuthRoutedToPlugin(account)) {
+		if videoRead && (!h.gatewayService.IsCodexVideoReadBridgeEnabled(c.Request.Context(), account, apiKey) || (!sampledVideo && h.gatewayService.IsOpenAIOAuthRoutedToPlugin(account)) || (sampledVideo && !service.SupportsSampledVideoModel(account, forwardModel))) {
 			failedAccountIDs[account.ID] = struct{}{}
 			if selection.ReleaseFunc != nil {
 				selection.ReleaseFunc()
@@ -868,7 +892,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				}
 			}()
 			forwardCtx := c.Request.Context()
-			if videoRead {
+			if videoRead && !sampledVideo {
 				lease, leaseErr := h.gatewayService.VideoStore().AcquireWorkingLease()
 				if leaseErr != nil {
 					return nil, leaseErr
