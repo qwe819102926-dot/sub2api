@@ -3,6 +3,8 @@ package openai
 
 import (
 	_ "embed"
+	"encoding/json"
+	"fmt"
 	"strings"
 )
 
@@ -23,6 +25,7 @@ var DefaultModels = []Model{
 	{ID: "gpt-5.6", Object: "model", Created: 1780876800, OwnedBy: "openai", Type: "model", DisplayName: "GPT-5.6 (Sol)"},
 	{ID: "gpt-5.6-terra", Object: "model", Created: 1780876800, OwnedBy: "openai", Type: "model", DisplayName: "GPT-5.6 Terra"},
 	{ID: "gpt-5.6-luna", Object: "model", Created: 1780876800, OwnedBy: "openai", Type: "model", DisplayName: "GPT-5.6 Luna"},
+	{ID: "gpt-6.3-astra", Object: "model", Created: 1796947200, OwnedBy: "openai", Type: "model", DisplayName: "GPT-6.3 Astra"},
 	{ID: "gpt-6-astra", Object: "model", Created: 1788480000, OwnedBy: "openai", Type: "model", DisplayName: "GPT-6 Astra"},
 	{ID: "gpt-5.5", Object: "model", Created: 1776873600, OwnedBy: "openai", Type: "model", DisplayName: "GPT-5.5"},
 	{ID: "gpt-5.4", Object: "model", Created: 1738368000, OwnedBy: "openai", Type: "model", DisplayName: "GPT-5.4"},
@@ -69,6 +72,9 @@ var instructionsGPT52 string
 //go:embed instructions_gpt5_5.txt
 var instructionsGPT55 string
 
+//go:embed codex_gpt63_astra.json
+var CodexGPT63AstraMetadata []byte
+
 // latestCodexInstructions 返回当前已知最新版本的 Codex base instructions，
 // 当前为 GPT-5.5；若 5.5 prompt 意外为空则回退到 DefaultInstructions 保证非空。
 func latestCodexInstructions() string {
@@ -89,6 +95,8 @@ func latestCodexInstructions() string {
 func CodexBaseInstructionsForModel(model string) string {
 	m := strings.ToLower(strings.TrimSpace(model))
 	switch {
+	case GPT63ModelID(m) != "":
+		return codexInstructionsTemplate(CodexGPT63AstraMetadata)
 	case strings.Contains(m, "codex"):
 		return DefaultInstructions
 	case strings.HasPrefix(m, "gpt-5.5"):
@@ -103,4 +111,55 @@ func CodexBaseInstructionsForModel(model string) string {
 		}
 	}
 	return latestCodexInstructions()
+}
+
+func codexInstructionsTemplate(descriptor []byte) string {
+	var metadata struct {
+		ModelMessages struct {
+			InstructionsTemplate string `json:"instructions_template"`
+		} `json:"model_messages"`
+	}
+	if err := json.Unmarshal(descriptor, &metadata); err != nil {
+		return ""
+	}
+	return metadata.ModelMessages.InstructionsTemplate
+}
+
+// GPT63ModelID recognizes the published model and its dated/effort aliases.
+func GPT63ModelID(model string) string {
+	canonical := strings.ToLower(strings.TrimSpace(model))
+	if slash := strings.LastIndexByte(canonical, '/'); slash >= 0 {
+		canonical = canonical[slash+1:]
+	}
+	canonical = strings.ReplaceAll(canonical, "_", "-")
+	if canonical == "gpt-6.3-astra" {
+		return canonical
+	}
+	suffix, ok := strings.CutPrefix(canonical, "gpt-6.3-astra-")
+	if !ok {
+		return ""
+	}
+	switch suffix {
+	case "none", "minimal", "low", "medium", "high", "xhigh", "max", "openai-compact":
+		return "gpt-6.3-astra"
+	}
+	if len(suffix) == 10 && suffix[4] == '-' && suffix[7] == '-' {
+		for i, c := range suffix {
+			if i != 4 && i != 7 && (c < '0' || c > '9') {
+				return ""
+			}
+		}
+		return "gpt-6.3-astra"
+	}
+	return ""
+}
+
+func ValidateGPT63ReasoningEffort(model, effort string) error {
+	if GPT63ModelID(model) != "" {
+		switch strings.ToLower(strings.TrimSpace(effort)) {
+		case "none", "minimal":
+			return fmt.Errorf("gpt-6.3-astra does not support reasoning effort %q; use low, medium, high, xhigh or max", effort)
+		}
+	}
+	return nil
 }

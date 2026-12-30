@@ -65,6 +65,8 @@ func normalizeKnownOpenAICodexModel(model string) string {
 	}
 
 	switch {
+	case strings.HasPrefix(normalized, "gpt-6.3-astra"):
+		return "gpt-6.3-astra"
 	case normalized == "gpt-6" || normalized == "gpt-6-astra":
 		return "gpt-6-astra"
 	case strings.Contains(normalized, "gpt-5.6-sol"):

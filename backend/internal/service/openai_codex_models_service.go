@@ -512,6 +512,9 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 			descriptor.SupportVerbosity = true
 			descriptor.DefaultVerbosity = &defaultVerbosity
 		}
+		if isOpenAICodexAudioInputModel(modelID) {
+			descriptor.InputModalities = []string{"text", "image", "audio"}
+		}
 	}
 
 	return descriptor
@@ -673,7 +676,7 @@ func isOpenAICodexGPTModel(modelID string) bool {
 
 func isOpenAICodexReasoningGPTModel(modelID string) bool {
 	normalized := canonicalizeOpenAIModelAliasSpelling(modelID)
-	return isOpenAIGPT6AstraModel(normalized) || strings.HasPrefix(normalized, "gpt-5")
+	return openai.GPT63ModelID(normalized) != "" || isOpenAIGPT6AstraModel(normalized) || strings.HasPrefix(normalized, "gpt-5")
 }
 
 func isOpenAICodexImageInputModel(modelID string) bool {
@@ -685,6 +688,10 @@ func isOpenAICodexImageInputModel(modelID string) bool {
 		strings.HasPrefix(normalized, "gpt-4.5") ||
 		strings.HasPrefix(normalized, "gpt-4-turbo") ||
 		strings.HasPrefix(normalized, "gpt-4-vision")
+}
+
+func isOpenAICodexAudioInputModel(modelID string) bool {
+	return openai.GPT63ModelID(modelID) != ""
 }
 
 func isOfficialOpenAICodexCatalogModel(modelID string) bool {
@@ -942,6 +949,9 @@ func buildCodexModelsManifest(
 		descriptor.Slug = modelID
 		if imageInputModels[modelID] {
 			descriptor.InputModalities = []string{"text", "image"}
+		}
+		if isOpenAICodexAudioInputModel(metadataModelID) {
+			descriptor.InputModalities = []string{"text", "image", "audio"}
 		}
 		descriptor.SupportsSearchTool = searchToolModels[modelID]
 		if metadata, ok := modelMetadata[modelID]; ok {
@@ -2326,6 +2336,7 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 
 		completeDescriptor := completeAll || isDeepSeekCodexModel(slug)
 		forceOfficialImage := officialOpenAI && isOpenAICodexImageInputModel(slug)
+		forceOfficialAudio := officialOpenAI && isOpenAICodexAudioInputModel(slug)
 		if !completeDescriptor && !forceOfficialImage {
 			continue
 		}
@@ -2338,6 +2349,9 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 		if forceOfficialImage {
 			descriptor.InputModalities = []string{"text", "image"}
 			descriptor.SupportsImageDetailOriginal = true
+		}
+		if forceOfficialAudio {
+			descriptor.InputModalities = []string{"text", "image", "audio"}
 		}
 		defaultBody, err := json.Marshal(descriptor)
 		if err != nil {
@@ -2373,6 +2387,16 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 			imageDetailOriginal := json.RawMessage("true")
 			if !bytes.Equal(bytes.TrimSpace(model["supports_image_detail_original"]), imageDetailOriginal) {
 				model["supports_image_detail_original"] = imageDetailOriginal
+				modelChanged = true
+			}
+		}
+		if forceOfficialAudio {
+			modalities, err := json.Marshal([]string{"text", "image", "audio"})
+			if err != nil {
+				return nil, fmt.Errorf("encode audio modalities for model %q: %w", slug, err)
+			}
+			if !bytes.Equal(bytes.TrimSpace(model["input_modalities"]), modalities) {
+				model["input_modalities"] = modalities
 				modelChanged = true
 			}
 		}
