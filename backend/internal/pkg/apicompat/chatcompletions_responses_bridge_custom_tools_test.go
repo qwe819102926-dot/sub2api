@@ -73,6 +73,31 @@ func TestResponsesChatBridge_MixedCustomAndNamespaceToolNames(t *testing.T) {
 	assert.Equal(t, "not-json", out.Output[2].Input)
 }
 
+func TestResponsesChatBridge_NamespacedCustomToolBecomesExecutableAndRoundTrips(t *testing.T) {
+	req := &ResponsesRequest{
+		Model: "gpt-6.2-sol",
+		Input: json.RawMessage(`[{"type":"additional_tools","tools":[{"type":"namespace","name":"functions","tools":[{"type":"custom","name":"exec","description":"Run JavaScript"},{"type":"function","name":"wait","parameters":{"type":"object"}}]}]},{"role":"user","content":"list files"}]`),
+	}
+	effective, err := EffectiveResponsesTools(req)
+	require.NoError(t, err)
+	chatReq, err := ResponsesToChatCompletionsRequest(req)
+	require.NoError(t, err)
+	require.Len(t, chatReq.Tools, 2)
+	assert.Equal(t, "functions__exec", chatReq.Tools[0].Function.Name)
+	assert.JSONEq(t, customToolInputSchema, string(chatReq.Tools[0].Function.Parameters))
+	assert.Equal(t, "functions__wait", chatReq.Tools[1].Function.Name)
+
+	namespaces := NamespaceToolNames(effective)
+	assert.Equal(t, "custom", namespaces["functions__exec"].Type)
+	response := ChatCompletionsResponseToResponses(&ChatCompletionsResponse{Choices: []ChatChoice{{Message: ChatMessage{ToolCalls: []ChatToolCall{{
+		ID: "call_exec", Function: ChatFunctionCall{Name: "functions__exec", Arguments: `{"input":"text(1)"}`},
+	}}}}}}, req.Model, CustomToolNames(effective), FunctionToolNames(effective), false, namespaces)
+	require.Len(t, response.Output, 1)
+	assert.Equal(t, "custom_tool_call", response.Output[0].Type)
+	assert.Equal(t, "exec", response.Output[0].Name)
+	assert.Equal(t, "text(1)", response.Output[0].Input)
+}
+
 func TestChatCompletionsResponseToResponses_ExplicitFunctionOwnsCustomAliasCollision(t *testing.T) {
 	resp := &ChatCompletionsResponse{Choices: []ChatChoice{{Message: ChatMessage{ToolCalls: []ChatToolCall{{
 		ID: "call_function", Function: ChatFunctionCall{Name: "functions__exec", Arguments: `{"path":"/tmp"}`},
@@ -542,17 +567,19 @@ func TestResponsesToChatCompletionsRequest_NamespaceToolFlattensChildren(t *test
 			Name: "gmail",
 			Tools: []ResponsesTool{
 				{Type: "function", Name: "send", Description: "Send mail", Parameters: json.RawMessage(`{"type":"object","properties":{}}`)},
-				{Type: "custom", Name: "ignored_child"},
+				{Type: "custom", Name: "exec"},
 			},
 		}},
 	}
 
 	out, err := ResponsesToChatCompletionsRequest(req)
 	require.NoError(t, err)
-	require.Len(t, out.Tools, 1, "namespace 子工具中仅 function 类型被摊平")
+	require.Len(t, out.Tools, 2, "namespace 中的 function 和 custom 子工具都应被摊平")
 
 	assert.Equal(t, "gmail__send", out.Tools[0].Function.Name)
 	assert.Equal(t, "Send mail", out.Tools[0].Function.Description)
+	assert.Equal(t, "gmail__exec", out.Tools[1].Function.Name)
+	assert.JSONEq(t, customToolInputSchema, string(out.Tools[1].Function.Parameters))
 }
 
 func TestResponsesToolsParsing_StringToolBecomesCustom(t *testing.T) {
@@ -776,8 +803,9 @@ func TestNamespaceToolNames_MapsFlattenedNames(t *testing.T) {
 	}
 
 	m := NamespaceToolNames(tools)
-	require.Len(t, m, 2)
+	require.Len(t, m, 3)
 	assert.Equal(t, NamespacedToolName{Namespace: "gmail", Name: "send"}, m["gmail__send"])
+	assert.Equal(t, NamespacedToolName{Namespace: "gmail", Name: "skip_me", Type: "custom"}, m["gmail__skip_me"])
 	assert.Equal(t, NamespacedToolName{Namespace: "crm", Name: "query"}, m["crm__query"])
 
 	// 摊平名超长时截断加哈希，无法按字符串切分还原，必须经映射反查。
@@ -791,6 +819,17 @@ func TestNamespaceToolNames_MapsFlattenedNames(t *testing.T) {
 		m2[flattenNamespaceToolName(longNS, longChild)])
 
 	assert.Nil(t, NamespaceToolNames(nil))
+}
+
+func TestResponsesInputToChatMessages_NamespacedCustomToolCallHistory(t *testing.T) {
+	input := json.RawMessage(`[
+		{"type":"custom_tool_call","call_id":"call_exec","name":"exec","namespace":"functions","input":"dir"},
+		{"type":"custom_tool_call_output","call_id":"call_exec","output":"main.go"}
+	]`)
+	messages, err := responsesInputToChatMessages("", input)
+	require.NoError(t, err)
+	require.Len(t, messages, 2)
+	assert.Equal(t, "functions__exec", messages[0].ToolCalls[0].Function.Name)
 }
 
 // 内置 tool_search 降级后的代理 function 与客户端声明的同名工具无法区分：回程会把
