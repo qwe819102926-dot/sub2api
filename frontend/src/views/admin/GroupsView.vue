@@ -369,6 +369,32 @@
             </div>
           </template>
 
+          <template #cell-probes="{ row }">
+            <div class="min-w-44 space-y-1.5 text-xs">
+              <div
+                v-for="probeType in ['candy', 'fingerprint']"
+                :key="probeType"
+                class="flex items-start gap-1.5"
+              >
+                <span
+                  class="mt-1 h-2 w-2 shrink-0 rounded-full"
+                  :class="probeStatusClass(getProbe(row.id, probeType)?.last_status)"
+                ></span>
+                <div class="min-w-0">
+                  <div class="font-medium text-gray-700 dark:text-gray-200">
+                    {{ probeType === 'candy' ? '糖果' : '指纹' }}
+                    <span class="font-normal text-gray-400">· {{ getProbe(row.id, probeType)?.model_id || '自动' }}</span>
+                  </div>
+                  <div class="truncate text-gray-500 dark:text-gray-400" :title="getProbe(row.id, probeType)?.last_summary || ''">
+                    {{ getProbe(row.id, probeType)?.last_account_name || '尚未运行' }}
+                    <span v-if="getProbe(row.id, probeType)?.last_account_id">（#{{ getProbe(row.id, probeType)?.last_account_id }}）</span>
+                    <span v-if="getProbe(row.id, probeType)?.last_summary"> · {{ getProbe(row.id, probeType)?.last_summary }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+
           <template #cell-status="{ value }">
             <span
               :class="[
@@ -4713,7 +4739,7 @@
       @close="showRPMOverridesModal = false"
       @success="loadGroups"
     />
-    <GroupProbeModal :show="showGroupProbeModal" :group="probeGroup" @close="showGroupProbeModal = false" />
+    <GroupProbeModal :show="showGroupProbeModal" :group="probeGroup" @close="showGroupProbeModal = false" @updated="loadProbeSummaryForGroup" />
   </AppLayout>
 </template>
 
@@ -4724,6 +4750,7 @@ import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/app";
 import { useOnboardingStore } from "@/stores/onboarding";
 import { adminAPI } from "@/api/admin";
+import type { GroupProbeConfig } from "@/api/admin/groups";
 import type {
   AdminGroup,
   CodexModelsManifestConfig,
@@ -4941,6 +4968,7 @@ const allColumns = computed<Column[]>(() => [
     sortable: false,
   },
   { key: "usage", label: t("admin.groups.columns.usage"), sortable: false },
+  { key: "probes", label: "检测", sortable: false },
   { key: "status", label: t("admin.groups.columns.status"), sortable: true },
   { key: "actions", label: t("admin.groups.columns.actions"), sortable: false },
 ]);
@@ -5026,6 +5054,7 @@ const hasVisibleUsageSummaryConsumer = computed(
   () => isColumnVisible("usage") || isColumnVisible("billing_type"),
 );
 const hasVisibleCapacityColumn = computed(() => isColumnVisible("capacity"));
+const hasVisibleProbeColumn = computed(() => isColumnVisible("probes"));
 
 const toggleColumn = (key: string) => {
   const validKeys = getValidHiddenColumnKeys();
@@ -5044,6 +5073,9 @@ const toggleColumn = (key: string) => {
   }
   if (wasHidden && key === "capacity") {
     loadCapacitySummary();
+  }
+  if (wasHidden && key === "probes") {
+    void loadProbeSummaries(groups.value);
   }
 };
 
@@ -5235,6 +5267,7 @@ const copyAccountsGroupOptionsForEdit = computed(() => {
 
 const groups = ref<AdminGroup[]>([]);
 const loading = ref(false);
+const probeMap = ref<Map<number, GroupProbeConfig[]>>(new Map());
 type GroupUsageSummary = {
   today_cost: number;
   yesterday_cost: number;
@@ -6083,6 +6116,11 @@ const loadGroups = async () => {
     groups.value = response.items;
     pagination.total = response.total;
     pagination.pages = response.pages;
+    if (hasVisibleProbeColumn.value) {
+      void loadProbeSummaries(response.items, signal);
+    } else {
+      probeMap.value = new Map();
+    }
     if (hasVisibleUsageSummaryConsumer.value) {
       loadUsageSummary();
     } else {
@@ -6106,6 +6144,38 @@ const loadGroups = async () => {
       loading.value = false;
     }
   }
+};
+
+const getProbe = (groupId: number, probeType: string): GroupProbeConfig | undefined =>
+  probeMap.value.get(groupId)?.find((probe) => probe.probe_type === probeType);
+
+const probeStatusClass = (status?: string): string => {
+  if (status === "success") return "bg-emerald-500";
+  if (status === "failed") return "bg-red-500";
+  return "bg-gray-300 dark:bg-dark-500";
+};
+
+const loadProbeSummaries = async (groupList: AdminGroup[], signal?: AbortSignal) => {
+  const entries = await Promise.all(
+    groupList.map(async (group) => {
+      try {
+        return [group.id, await adminAPI.groups.listProbes(group.id)] as const;
+      } catch (error) {
+        console.error(`Error loading probes for group ${group.id}:`, error);
+        return null;
+      }
+    }),
+  );
+  if (signal?.aborted) return;
+  const map = new Map<number, GroupProbeConfig[]>();
+  for (const entry of entries) {
+    if (entry) map.set(entry[0], entry[1]);
+  }
+  probeMap.value = map;
+};
+
+const loadProbeSummaryForGroup = async () => {
+  if (probeGroup.value) await loadProbeSummaries([probeGroup.value]);
 };
 
 const formatCost = (cost: number): string => {

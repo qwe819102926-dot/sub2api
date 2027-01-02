@@ -102,6 +102,26 @@ func (s *GroupProbeService) ListConfigs(ctx context.Context, groupID int64) ([]*
 			byType[probeType] = &GroupProbeConfig{GroupID: groupID, ProbeType: probeType, IntervalSeconds: 1800}
 		}
 	}
+	// Keep the list response useful even for configurations created before the
+	// result summary was persisted. The latest result is the authoritative
+	// source for the account that was actually hit.
+	for _, config := range byType {
+		latest, resultErr := s.repo.ListResults(ctx, groupID, config.ProbeType, 1)
+		if resultErr != nil {
+			return nil, resultErr
+		}
+		if len(latest) == 0 {
+			continue
+		}
+		result := latest[0]
+		finishedAt := result.FinishedAt
+		config.LastRunAt = &finishedAt
+		config.LastStatus = result.Status
+		config.LastAccountID = result.AccountID
+		config.LastAccountName = result.AccountName
+		config.LastSummary = result.Summary
+		config.LastError = result.ErrorMessage
+	}
 	return []*GroupProbeConfig{byType[GroupProbeCandy], byType[GroupProbeFingerprint]}, nil
 }
 

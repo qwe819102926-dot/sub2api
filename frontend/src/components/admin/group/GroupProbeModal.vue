@@ -18,10 +18,27 @@
             </button>
           </div>
         </div>
-        <div class="mt-3 grid gap-2 text-xs text-gray-600 dark:text-gray-300 sm:grid-cols-3">
+        <div class="mt-3 grid gap-3 text-xs text-gray-600 dark:text-gray-300 sm:grid-cols-3">
           <div>周期：{{ Math.round(probe.interval_seconds / 60) }} 分钟</div>
-          <div>模型：{{ probe.model_id || '自动' }}</div>
           <div>命中账号：<span class="font-medium text-gray-900 dark:text-white">{{ probe.last_account_name || '—' }}</span><span v-if="probe.last_account_id">（#{{ probe.last_account_id }}）</span></div>
+          <div class="flex items-center gap-2 sm:col-span-3">
+            <label class="shrink-0">测试模型：</label>
+            <input
+              v-model="modelDraft[probe.probe_type]"
+              type="text"
+              class="input h-8 min-w-0 flex-1 text-xs"
+              placeholder="留空自动选择，例如 gpt-4o"
+              @keyup.enter="saveConfig(probe)"
+            />
+            <button
+              type="button"
+              class="btn btn-secondary h-8 shrink-0 px-3 text-xs"
+              :disabled="saving === probe.probe_type"
+              @click="saveConfig(probe)"
+            >
+              {{ saving === probe.probe_type ? '保存中…' : '保存模型' }}
+            </button>
+          </div>
         </div>
         <div v-if="results[probe.probe_type]?.length" class="mt-3 space-y-1 border-t border-gray-100 pt-2 text-xs dark:border-dark-700">
           <div v-for="item in results[probe.probe_type].slice(0, 5)" :key="item.id" class="flex flex-wrap items-center justify-between gap-2">
@@ -44,29 +61,61 @@ import type { GroupProbeConfig, GroupProbeResult } from '@/api/admin/groups'
 import { useAppStore } from '@/stores/app'
 
 const props = defineProps<{ show: boolean; group: AdminGroup | null }>()
-defineEmits<{ (event: 'close'): void }>()
+const emit = defineEmits<{ (event: 'close'): void; (event: 'updated'): void }>()
 const appStore = useAppStore()
 const loading = ref(false)
 const busy = ref<'candy' | 'fingerprint' | null>(null)
+const saving = ref<'candy' | 'fingerprint' | null>(null)
 const probes = ref<GroupProbeConfig[]>([])
 const results = ref<Record<string, GroupProbeResult[]>>({})
+const modelDraft = ref<Record<'candy' | 'fingerprint', string>>({ candy: '', fingerprint: '' })
 
 const load = async () => {
   if (!props.group) return
   loading.value = true
   try {
     probes.value = await adminAPI.groups.listProbes(props.group.id)
-    for (const type of ['candy', 'fingerprint'] as const) results.value[type] = await adminAPI.groups.listProbeResults(props.group.id, type, 5)
+    modelDraft.value = {
+      candy: probes.value.find((probe) => probe.probe_type === 'candy')?.model_id || '',
+      fingerprint: probes.value.find((probe) => probe.probe_type === 'fingerprint')?.model_id || '',
+    }
+    for (const type of ['candy', 'fingerprint'] as const) {
+      results.value[type] = await adminAPI.groups.listProbeResults(props.group.id, type, 5)
+      const latest = results.value[type][0]
+      const config = probes.value.find((probe) => probe.probe_type === type)
+      if (config && latest) {
+        config.last_run_at = latest.finished_at || latest.created_at
+        config.last_status = latest.status
+        config.last_account_id = latest.account_id
+        config.last_account_name = latest.account_name
+        config.last_summary = latest.summary || latest.error_message
+        config.last_error = latest.error_message
+      }
+    }
   } catch (error) { appStore.showError(error instanceof Error ? error.message : '加载分组检测失败') } finally { loading.value = false }
+}
+const saveConfig = async (probe: GroupProbeConfig) => {
+  if (!props.group) return
+  saving.value = probe.probe_type
+  try {
+    const updated = await adminAPI.groups.updateProbe(props.group.id, probe.probe_type, {
+      enabled: probe.enabled,
+      interval_seconds: probe.interval_seconds,
+      model_id: modelDraft.value[probe.probe_type].trim(),
+    })
+    Object.assign(probe, updated)
+    appStore.showSuccess('测试模型已保存')
+    emit('updated')
+  } catch (error) { appStore.showError(error instanceof Error ? error.message : '保存检测配置失败') } finally { saving.value = null }
 }
 const toggle = async (probe: GroupProbeConfig) => {
   if (!props.group) return
-  try { const updated = await adminAPI.groups.updateProbe(props.group.id, probe.probe_type, { enabled: !probe.enabled, interval_seconds: probe.interval_seconds, model_id: probe.model_id }); Object.assign(probe, updated) } catch (error) { appStore.showError(error instanceof Error ? error.message : '保存检测配置失败') }
+  try { const updated = await adminAPI.groups.updateProbe(props.group.id, probe.probe_type, { enabled: !probe.enabled, interval_seconds: probe.interval_seconds, model_id: modelDraft.value[probe.probe_type].trim() }); Object.assign(probe, updated); emit('updated') } catch (error) { appStore.showError(error instanceof Error ? error.message : '保存检测配置失败') }
 }
 const run = async (type: 'candy' | 'fingerprint') => {
   if (!props.group) return
   busy.value = type
-  try { await adminAPI.groups.runProbe(props.group.id, type); await load(); appStore.showSuccess('检测完成，已记录命中账号') } catch (error) { appStore.showError(error instanceof Error ? error.message : '检测失败') } finally { busy.value = null }
+  try { await adminAPI.groups.runProbe(props.group.id, type); await load(); emit('updated'); appStore.showSuccess('检测完成，已记录命中账号') } catch (error) { appStore.showError(error instanceof Error ? error.message : '检测失败') } finally { busy.value = null }
 }
 const formatTime = (value: string) => new Date(value).toLocaleString()
 watch(() => [props.show, props.group?.id], ([show]) => { if (show) void load() }, { immediate: true })
