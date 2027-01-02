@@ -31,7 +31,7 @@ type options struct {
 
 var (
 	errInvalidURL = errors.New("base URL must be a valid HTTP or HTTPS URL")
-	errURLParts   = errors.New("Base URL must use HTTP or HTTPS without credentials, a query, or a fragment.")
+	errURLParts   = errors.New("base URL must use HTTP or HTTPS without credentials, a query, or a fragment")
 	geminiModel   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 	geminiMethod  = regexp.MustCompile(`:(generateContent|streamGenerateContent)$`)
 	geminiURL     = regexp.MustCompile(`^(.*?/models/)([^/]+):(generateContent|streamGenerateContent)$`)

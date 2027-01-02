@@ -23,8 +23,8 @@ var sampleClient = &http.Client{
 }
 
 var (
-	errRefused         = errors.New("The model refused the request.")
-	errInvalidResponse = errors.New("The server did not return valid JSON or SSE.")
+	errRefused         = errors.New("the model refused the request")
+	errInvalidResponse = errors.New("the server did not return valid JSON or SSE")
 	ansiPattern        = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]`)
 	controlPattern     = regexp.MustCompile(`[\x00-\x1f\x7f-\x{9f}]`)
 	trailingDigits     = regexp.MustCompile(`[0-9]+$`)
@@ -204,7 +204,7 @@ func (s *sampler) geminiText(data payload) string {
 	var text strings.Builder
 	for _, part := range items(record(candidate["content"])["parts"]) {
 		if part["thought"] != true {
-			text.WriteString(str(part["text"]))
+			_, _ = text.WriteString(str(part["text"]))
 		}
 	}
 	return text.String()
@@ -412,7 +412,7 @@ func (s *sampler) readJSON(body io.Reader, done func()) error {
 		var b strings.Builder
 		for _, part := range items(data["content"]) {
 			if part["type"] == "text" {
-				b.WriteString(str(part["text"]))
+				_, _ = b.WriteString(str(part["text"]))
 			}
 		}
 		text, s.finish, s.terminal = b.String(), str(data["stop_reason"]), true
