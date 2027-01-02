@@ -99,6 +99,7 @@ export interface GroupProbeConfig {
   last_account_name: string
   last_summary: string
   last_error: string
+  recent_results?: GroupProbeResult[]
 }
 
 export interface GroupProbeResult {
@@ -131,13 +132,13 @@ export async function updateProbe(groupId: number, probeType: 'candy' | 'fingerp
 }
 
 export async function runProbe(groupId: number, probeType: 'candy' | 'fingerprint'): Promise<GroupProbeResult> {
-  const { data } = await apiClient.post<GroupProbeResult>(`/admin/groups/${groupId}/probes/${probeType}/run`)
+  const { data } = await apiClient.post<GroupProbeResult>(`/admin/groups/${groupId}/probes/${probeType}/run`, undefined, { timeout: 300000 })
   return data
 }
 
 export async function listProbeResults(groupId: number, probeType: 'candy' | 'fingerprint', limit = 20): Promise<GroupProbeResult[]> {
   const { data } = await apiClient.get<GroupProbeResult[]>(`/admin/groups/${groupId}/probes/${probeType}/results`, { params: { limit } })
-  return data
+  return data || []
 }
 
 /** 获取当前 Sub2API 服务端的 Live 运行环境能力。 */

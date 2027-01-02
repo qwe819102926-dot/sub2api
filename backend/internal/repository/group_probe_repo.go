@@ -44,7 +44,7 @@ func (r *groupProbeRepository) list(ctx context.Context, query string, arg any) 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var result []*service.GroupProbeConfig
 	for rows.Next() {
 		c, scanErr := scanGroupProbeConfig(rows)
@@ -78,8 +78,8 @@ func (r *groupProbeRepository) ListResults(ctx context.Context, groupID int64, p
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var result []*service.GroupProbeResult
+	defer func() { _ = rows.Close() }()
+	result := make([]*service.GroupProbeResult, 0)
 	for rows.Next() {
 		item := &service.GroupProbeResult{}
 		if err := rows.Scan(&item.ID, &item.GroupID, &item.ProbeType, &item.AccountID, &item.AccountName, &item.ModelID, &item.Status, &item.Summary, &item.Prediction, &item.Probability, &item.ResponseText, &item.ErrorMessage, &item.LatencyMs, &item.StartedAt, &item.FinishedAt, &item.CreatedAt); err != nil {

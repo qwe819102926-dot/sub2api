@@ -30,7 +30,7 @@ type options struct {
 }
 
 var (
-	errInvalidURL = errors.New("Base URL must be a valid HTTP or HTTPS URL.")
+	errInvalidURL = errors.New("base URL must be a valid HTTP or HTTPS URL")
 	errURLParts   = errors.New("Base URL must use HTTP or HTTPS without credentials, a query, or a fragment.")
 	geminiModel   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 	geminiMethod  = regexp.MustCompile(`:(generateContent|streamGenerateContent)$`)
@@ -145,7 +145,7 @@ func (o *options) geminiEndpoint(path, query string, otherEndpoint bool) (string
 		return "", "", errors.New("Use a Gemini model ID, optionally prefixed with models/.")
 	}
 	full := geminiURL.FindStringSubmatch(path)
-	if query != "" && !(full != nil && full[3] == "streamGenerateContent" && query == "alt=sse") {
+	if query != "" && (full == nil || full[3] != "streamGenerateContent" || query != "alt=sse") {
 		return "", "", errors.New("Gemini streaming endpoints only accept the query ?alt=sse.")
 	}
 	if full != nil {

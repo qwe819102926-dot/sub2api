@@ -370,28 +370,10 @@
           </template>
 
           <template #cell-probes="{ row }">
-            <div class="min-w-44 space-y-1.5 text-xs">
-              <div
-                v-for="probeType in ['candy', 'fingerprint']"
-                :key="probeType"
-                class="flex items-start gap-1.5"
-              >
-                <span
-                  class="mt-1 h-2 w-2 shrink-0 rounded-full"
-                  :class="probeStatusClass(getProbe(row.id, probeType)?.last_status)"
-                ></span>
-                <div class="min-w-0">
-                  <div class="font-medium text-gray-700 dark:text-gray-200">
-                    {{ probeType === 'candy' ? '糖果' : '指纹' }}
-                    <span class="font-normal text-gray-400">· {{ getProbe(row.id, probeType)?.model_id || '自动' }}</span>
-                  </div>
-                  <div class="truncate text-gray-500 dark:text-gray-400" :title="getProbe(row.id, probeType)?.last_summary || ''">
-                    {{ getProbe(row.id, probeType)?.last_account_name || '尚未运行' }}
-                    <span v-if="getProbe(row.id, probeType)?.last_account_id">（#{{ getProbe(row.id, probeType)?.last_account_id }}）</span>
-                    <span v-if="getProbe(row.id, probeType)?.last_summary"> · {{ getProbe(row.id, probeType)?.last_summary }}</span>
-                  </div>
-                </div>
-              </div>
+            <div class="space-y-3">
+              <GroupProbeStatus v-for="probeType in probeTypes" :key="probeType" :type="probeType"
+                :config="getProbe(row.id, probeType)" :busy="probeSaving.has(`${row.id}:${probeType}`)"
+                @open="handleGroupProbes(row, probeType, $event)" @toggle="toggleGroupProbe(row, probeType)" />
             </div>
           </template>
 
@@ -4739,7 +4721,7 @@
       @close="showRPMOverridesModal = false"
       @success="loadGroups"
     />
-    <GroupProbeModal :show="showGroupProbeModal" :group="probeGroup" @close="showGroupProbeModal = false" @updated="loadProbeSummaryForGroup" />
+    <GroupProbeModal :show="showGroupProbeModal" :group="probeGroup" :initial-type="probeInitialType" :initial-result-id="probeInitialResultId" @close="showGroupProbeModal = false" @updated="loadProbeSummaryForGroup" />
   </AppLayout>
 </template>
 
@@ -4750,7 +4732,7 @@ import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/app";
 import { useOnboardingStore } from "@/stores/onboarding";
 import { adminAPI } from "@/api/admin";
-import type { GroupProbeConfig } from "@/api/admin/groups";
+import type { GroupProbeConfig, GroupProbeResult } from "@/api/admin/groups";
 import type {
   AdminGroup,
   CodexModelsManifestConfig,
@@ -4780,6 +4762,7 @@ import Icon from "@/components/icons/Icon.vue";
 import GroupRateMultipliersModal from "@/components/admin/group/GroupRateMultipliersModal.vue";
 import GroupRPMOverridesModal from "@/components/admin/group/GroupRPMOverridesModal.vue";
 import GroupProbeModal from "@/components/admin/group/GroupProbeModal.vue";
+import GroupProbeStatus from "@/components/admin/group/GroupProbeStatus.vue";
 import GroupCapacityBadge from "@/components/common/GroupCapacityBadge.vue";
 import ReasoningEffortPolicyFields from "@/components/admin/group/ReasoningEffortPolicyFields.vue";
 import CodexManifestAccountsField from "@/components/admin/group/CodexManifestAccountsField.vue";
@@ -5331,6 +5314,10 @@ const rateMultipliersGroup = ref<AdminGroup | null>(null);
 const showRPMOverridesModal = ref(false);
 const rpmOverridesGroup = ref<AdminGroup | null>(null);
 const probeGroup = ref<AdminGroup | null>(null);
+const probeTypes = ['candy', 'fingerprint'] as const;
+const probeInitialType = ref<'candy' | 'fingerprint'>();
+const probeInitialResultId = ref<number>();
+const probeSaving = reactive(new Set<string>());
 const showGroupProbeModal = ref(false);
 const sortableGroups = ref<AdminGroup[]>([]);
 type ConcreteGroupPlatform = Exclude<GroupPlatform, "composite">;
@@ -6149,12 +6136,6 @@ const loadGroups = async () => {
 const getProbe = (groupId: number, probeType: string): GroupProbeConfig | undefined =>
   probeMap.value.get(groupId)?.find((probe) => probe.probe_type === probeType);
 
-const probeStatusClass = (status?: string): string => {
-  if (status === "success") return "bg-emerald-500";
-  if (status === "failed") return "bg-red-500";
-  return "bg-gray-300 dark:bg-dark-500";
-};
-
 const loadProbeSummaries = async (groupList: AdminGroup[], signal?: AbortSignal) => {
   const entries = await Promise.all(
     groupList.map(async (group) => {
@@ -6175,7 +6156,24 @@ const loadProbeSummaries = async (groupList: AdminGroup[], signal?: AbortSignal)
 };
 
 const loadProbeSummaryForGroup = async () => {
-  if (probeGroup.value) await loadProbeSummaries([probeGroup.value]);
+  if (!probeGroup.value) return;
+  const groupId = probeGroup.value.id;
+  try {
+    const configs = await adminAPI.groups.listProbes(groupId);
+    probeMap.value = new Map(probeMap.value).set(groupId, configs);
+  } catch (error) { appStore.showError(extractApiErrorMessage(error, '加载检测结果失败')); }
+};
+const toggleGroupProbe = async (group: AdminGroup, type: 'candy' | 'fingerprint') => {
+  const key = `${group.id}:${type}`;
+  if (probeSaving.has(key)) return;
+  probeSaving.add(key);
+  try {
+    const config = getProbe(group.id, type);
+    await adminAPI.groups.updateProbe(group.id, type, { enabled: !config?.enabled, model_id: config?.model_id || '', interval_seconds: config?.interval_seconds || 1800 });
+    const configs = await adminAPI.groups.listProbes(group.id);
+    probeMap.value = new Map(probeMap.value).set(group.id, configs);
+  } catch (error) { appStore.showError(extractApiErrorMessage(error, '保存检测配置失败')); }
+  finally { probeSaving.delete(key); }
 };
 
 const formatCost = (cost: number): string => {
@@ -6961,8 +6959,10 @@ const handleRPMOverrides = (group: AdminGroup) => {
   showRPMOverridesModal.value = true;
 };
 
-const handleGroupProbes = (group: AdminGroup) => {
+const handleGroupProbes = (group: AdminGroup, type?: 'candy' | 'fingerprint', result?: GroupProbeResult) => {
   probeGroup.value = group;
+  probeInitialType.value = type;
+  probeInitialResultId.value = result?.id;
   showGroupProbeModal.value = true;
 };
 

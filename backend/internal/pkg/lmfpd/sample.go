@@ -85,7 +85,7 @@ func responseText(data payload) string {
 		}
 		for _, part := range items(item["content"]) {
 			if part["type"] == "output_text" {
-				b.WriteString(str(part["text"]))
+				_, _ = b.WriteString(str(part["text"]))
 			}
 		}
 	}
@@ -485,7 +485,7 @@ func (s *sampler) run(ctx context.Context, prompt string, stopTimer func() bool)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return httpError(resp)
 	}

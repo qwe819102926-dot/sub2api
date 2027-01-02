@@ -19,20 +19,21 @@ const (
 )
 
 type GroupProbeConfig struct {
-	GroupID         int64      `json:"group_id"`
-	ProbeType       string     `json:"probe_type"`
-	Enabled         bool       `json:"enabled"`
-	IntervalSeconds int        `json:"interval_seconds"`
-	ModelID         string     `json:"model_id"`
-	LastRunAt       *time.Time `json:"last_run_at"`
-	NextRunAt       *time.Time `json:"next_run_at"`
-	LastStatus      string     `json:"last_status"`
-	LastAccountID   *int64     `json:"last_account_id"`
-	LastAccountName string     `json:"last_account_name"`
-	LastSummary     string     `json:"last_summary"`
-	LastError       string     `json:"last_error"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	GroupID         int64               `json:"group_id"`
+	ProbeType       string              `json:"probe_type"`
+	Enabled         bool                `json:"enabled"`
+	IntervalSeconds int                 `json:"interval_seconds"`
+	ModelID         string              `json:"model_id"`
+	LastRunAt       *time.Time          `json:"last_run_at"`
+	NextRunAt       *time.Time          `json:"next_run_at"`
+	LastStatus      string              `json:"last_status"`
+	LastAccountID   *int64              `json:"last_account_id"`
+	LastAccountName string              `json:"last_account_name"`
+	LastSummary     string              `json:"last_summary"`
+	LastError       string              `json:"last_error"`
+	CreatedAt       time.Time           `json:"created_at"`
+	UpdatedAt       time.Time           `json:"updated_at"`
+	RecentResults   []*GroupProbeResult `json:"recent_results,omitempty"`
 }
 
 type GroupProbeResult struct {
@@ -106,12 +107,18 @@ func (s *GroupProbeService) ListConfigs(ctx context.Context, groupID int64) ([]*
 	// result summary was persisted. The latest result is the authoritative
 	// source for the account that was actually hit.
 	for _, config := range byType {
-		latest, resultErr := s.repo.ListResults(ctx, groupID, config.ProbeType, 1)
+		latest, resultErr := s.repo.ListResults(ctx, groupID, config.ProbeType, 5)
 		if resultErr != nil {
 			return nil, resultErr
 		}
 		if len(latest) == 0 {
 			continue
+		}
+		config.RecentResults = make([]*GroupProbeResult, 0, len(latest))
+		for _, item := range latest {
+			preview := *item
+			preview.ResponseText = ""
+			config.RecentResults = append(config.RecentResults, &preview)
 		}
 		result := latest[0]
 		finishedAt := result.FinishedAt
@@ -142,7 +149,7 @@ func (s *GroupProbeService) Configure(ctx context.Context, groupID int64, probeT
 	if err != nil && !isNotFoundError(err) {
 		return nil, err
 	}
-	if current == nil {
+	if current == nil || isNotFoundError(err) {
 		current = &GroupProbeConfig{GroupID: groupID, ProbeType: probeType}
 	}
 	current.Enabled, current.IntervalSeconds, current.ModelID = enabled, intervalSeconds, strings.TrimSpace(modelID)
