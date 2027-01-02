@@ -64,7 +64,7 @@ func newDetector(b *bank, det *detector) (*Detector, error) {
 		matches = b.Models[i].ID == det.modelIDs[i] && b.Models[i].ResponseCount == det.responseCounts[i]
 	}
 	if !matches {
-		return nil, errors.New("The reference bank does not match its detector.")
+		return nil, errors.New("the reference bank does not match its detector")
 	}
 	return &Detector{bank: b, detector: det}, nil
 }
@@ -78,7 +78,7 @@ func readDir(dir string) (*Detector, error) {
 		err = json.Unmarshal(data, b)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("Cannot read %s.", bankPath)
+		return nil, fmt.Errorf("cannot read %s", bankPath)
 	}
 	data, err = os.ReadFile(detectorPath)
 	var det *detector
@@ -86,7 +86,7 @@ func readDir(dir string) (*Detector, error) {
 		det, err = decodeDetector(data)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("Cannot read %s.", detectorPath)
+		return nil, fmt.Errorf("cannot read %s", detectorPath)
 	}
 	return newDetector(b, det)
 }
@@ -207,13 +207,13 @@ func refreshFrom(ctx context.Context, source, cachePath, cachedVersion string) (
 		return nil, err
 	}
 	if b.Schema != dataSchema || b.DetectorSchema != detectorSchema {
-		return nil, fmt.Errorf("data schema %s/%s is not supported by this SDK version. Upgrade lmfpd.",
+		return nil, fmt.Errorf("data schema %s/%s is not supported by this SDK version. Upgrade lmfpd",
 			jsString(b.Schema), jsString(b.DetectorSchema))
 	}
 	// The detector's SHA-256 names its version.
 	file, ok := b.Files[detectorFile]
 	if !ok {
-		return nil, errors.New("bundle.json does not list " + detectorFile + ".")
+		return nil, errors.New("bundle.json does not list " + detectorFile)
 	}
 	if cachedVersion != "" && file.SHA256 == cachedVersion {
 		now := time.Now()

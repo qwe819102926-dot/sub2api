@@ -46,7 +46,7 @@ func detectOptions(c DetectConfig) (*options, error) {
 		count: c.Count, parallel: c.Parallel,
 	}
 	if o.baseURL == "" || o.apiKey == "" || o.model == "" {
-		return nil, errors.New("base_url, api_key, and model are required.")
+		return nil, errors.New("base_url, api_key, and model are required")
 	}
 	switch c.API {
 	case "", APIResponses:
@@ -58,40 +58,40 @@ func detectOptions(c DetectConfig) (*options, error) {
 	case APIGemini:
 		o.format = formatGemini
 	default:
-		return nil, errors.New("api must be responses, chat_completions, messages, or gemini.")
+		return nil, errors.New("api must be responses, chat_completions, messages, or gemini")
 	}
 	switch o.serviceTier {
 	case "":
 		o.serviceTier = "default"
 	case "flex", "default", "fast", "ultrafast":
 	default:
-		return nil, errors.New("service_tier must be flex, default, fast, or ultrafast.")
+		return nil, errors.New("service_tier must be flex, default, fast, or ultrafast")
 	}
 	if o.count == 0 {
 		o.count = 3
 	}
 	if o.count < 1 || o.count > 3 {
-		return nil, errors.New("count must be an integer from 1 to 3.")
+		return nil, errors.New("count must be an integer from 1 to 3")
 	}
 	if o.parallel == 0 {
 		o.parallel = 3
 	}
 	if o.parallel < 1 || o.parallel > 3 {
-		return nil, errors.New("parallel must be an integer from 1 to 3.")
+		return nil, errors.New("parallel must be an integer from 1 to 3")
 	}
 	timeout := c.Timeout
 	if timeout == 0 {
 		timeout = 120 * time.Second
 	} else if timeout > 0 {
 		if timeout < time.Millisecond || timeout > 2147483647*time.Millisecond {
-			return nil, errors.New("timeout must be 0 (no timeout) or between 0.001 and 2147483.647 seconds.")
+			return nil, errors.New("timeout must be 0 (no timeout) or between 0.001 and 2147483.647 seconds")
 		}
 		timeout = (timeout + time.Millisecond/2) / time.Millisecond * time.Millisecond
 	} else {
 		timeout = 0
 	}
 	if o.strict && o.count != 3 {
-		return nil, errors.New("strict requires count 3.")
+		return nil, errors.New("strict requires count 3")
 	}
 	if _, err := o.endpoint(); err != nil {
 		return nil, err
@@ -125,7 +125,7 @@ func (o *options) endpoint() (string, error) {
 			return "", err
 		}
 	} else if geminiMethod.MatchString(path) || (otherEndpoint && !strings.HasSuffix(path, suffix)) {
-		return "", errors.New("The endpoint in --baseurl does not match --api.")
+		return "", errors.New("the endpoint in --baseurl does not match --api")
 	} else if !strings.HasSuffix(path, suffix) {
 		if path == "" {
 			path = "/v1"
@@ -142,19 +142,19 @@ func (o *options) endpoint() (string, error) {
 func (o *options) geminiEndpoint(path, query string, otherEndpoint bool) (string, string, error) {
 	model := strings.TrimPrefix(o.model, "models/")
 	if !geminiModel.MatchString(model) {
-		return "", "", errors.New("Use a Gemini model ID, optionally prefixed with models/.")
+		return "", "", errors.New("use a Gemini model ID, optionally prefixed with models/")
 	}
 	full := geminiURL.FindStringSubmatch(path)
 	if query != "" && (full == nil || full[3] != "streamGenerateContent" || query != "alt=sse") {
-		return "", "", errors.New("Gemini streaming endpoints only accept the query ?alt=sse.")
+		return "", "", errors.New("gemini streaming endpoints only accept the query ?alt=sse")
 	}
 	if full != nil {
 		if full[2] != model {
-			return "", "", errors.New("The Gemini endpoint model does not match the configured model.")
+			return "", "", errors.New("the Gemini endpoint model does not match the configured model")
 		}
 		path = strings.TrimSuffix(full[1], "/")
 	} else if geminiMethod.MatchString(path) || otherEndpoint {
-		return "", "", errors.New("The endpoint does not match the Gemini API.")
+		return "", "", errors.New("the endpoint does not match the Gemini API")
 	}
 	if path == "" {
 		path = "/v1beta"
@@ -183,7 +183,7 @@ func (o *options) geminiBody(prompt string) (map[string]any, error) {
 		default:
 			budget, err := strconv.ParseInt(effort, 10, 32)
 			if err != nil || !geminiBudget.MatchString(effort) {
-				return nil, errors.New("Use a Gemini thinking level (minimal, low, medium, high, xhigh) or a numeric thinking budget.")
+				return nil, errors.New("use a Gemini thinking level (minimal, low, medium, high, xhigh) or a numeric thinking budget")
 			}
 			thinking = map[string]any{"thinkingBudget": budget}
 		}
@@ -195,7 +195,7 @@ func (o *options) geminiBody(prompt string) (map[string]any, error) {
 	case "fast":
 		body["service_tier"] = "priority"
 	case "ultrafast":
-		return nil, errors.New("Gemini API service tiers are default, flex, and priority (fast).")
+		return nil, errors.New("gemini API service tiers are default, flex, and priority (fast)")
 	}
 	return body, nil
 }

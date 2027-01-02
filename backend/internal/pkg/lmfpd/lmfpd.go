@@ -320,7 +320,7 @@ func (d *Detector) scoreRound(result *DetectResult, strict bool) {
 // distinct count from 292 to 332.
 func GenerateChallenges(count int) ([]Challenge, error) {
 	if count < 1 || count > 3 {
-		return nil, errors.New("count must be an integer from 1 to 3.")
+		return nil, errors.New("count must be an integer from 1 to 3")
 	}
 	return generateChallenges(count), nil
 }

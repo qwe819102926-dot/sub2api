@@ -216,7 +216,7 @@ func upstreamError(data payload) error {
 		if message == "" {
 			message = "Request failed."
 		}
-		return errors.New("Upstream error: " + message)
+		return errors.New("upstream error: " + message)
 	}
 	return nil
 }
@@ -238,7 +238,7 @@ func (s *sampler) event(frame string) error {
 	}
 	var decoded any
 	if json.Unmarshal([]byte(text), &decoded) != nil {
-		return errors.New("The SSE response contains invalid JSON.")
+		return errors.New("the SSE response contains invalid JSON")
 	}
 	data := record(decoded)
 	if err := upstreamError(data); err != nil {
@@ -323,7 +323,7 @@ func (s *sampler) event(frame string) error {
 		case "response.failed", "response.incomplete":
 			response := record(data["response"])
 			reason := firstString(record(response["error"])["message"], record(response["incomplete_details"])["reason"], kind)
-			return errors.New("Responses request did not complete: " + reason + ".")
+			return errors.New("responses request did not complete: " + reason)
 		}
 	}
 	if s.finish == "refusal" || s.finish == "content_filter" {
@@ -444,7 +444,7 @@ func (s *sampler) incomplete() error {
 	if finish == "" {
 		finish = "missing finish status"
 	}
-	return errors.New("The response did not complete (" + finish + ").")
+	return errors.New("the response did not complete (" + finish + ")")
 }
 
 func httpError(resp *http.Response) error {
@@ -515,7 +515,7 @@ func (s *sampler) run(ctx context.Context, prompt string, stopTimer func() bool)
 		s.acceptText(s.sample.RawText, true)
 	}
 	if minimum := minimumNumbers(s.expected); s.sample.Count < minimum {
-		return errors.New("Too few valid numbers: " + strconv.Itoa(s.sample.Count) + "; need at least " + strconv.Itoa(minimum) + ".")
+		return errors.New("too few valid numbers: " + strconv.Itoa(s.sample.Count) + "; need at least " + strconv.Itoa(minimum))
 	}
 	return nil
 }
