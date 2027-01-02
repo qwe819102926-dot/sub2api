@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ type GroupHandler struct {
 	adminService         service.AdminService
 	dashboardService     *service.DashboardService
 	groupCapacityService *service.GroupCapacityService
+	groupProbeService    *service.GroupProbeService
 }
 
 // GetLiveCapability 返回当前服务端是否具备生成 Live attestation 的运行环境。
@@ -86,12 +88,101 @@ func (f optionalLimitField) ToServiceInput() *float64 {
 }
 
 // NewGroupHandler creates a new admin group handler
-func NewGroupHandler(adminService service.AdminService, dashboardService *service.DashboardService, groupCapacityService *service.GroupCapacityService) *GroupHandler {
+func NewGroupHandler(adminService service.AdminService, dashboardService *service.DashboardService, groupCapacityService *service.GroupCapacityService, probes ...*service.GroupProbeService) *GroupHandler {
+	var probeService *service.GroupProbeService
+	if len(probes) > 0 {
+		probeService = probes[0]
+	}
 	return &GroupHandler{
 		adminService:         adminService,
 		dashboardService:     dashboardService,
 		groupCapacityService: groupCapacityService,
+		groupProbeService:    probeService,
 	}
+}
+
+type updateGroupProbeRequest struct {
+	Enabled         bool   `json:"enabled"`
+	IntervalSeconds int    `json:"interval_seconds"`
+	ModelID         string `json:"model_id"`
+}
+
+func (h *GroupHandler) ListProbes(c *gin.Context) {
+	if h.groupProbeService == nil {
+		response.Error(c, http.StatusNotImplemented, "group probes are not configured")
+		return
+	}
+	groupID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		response.BadRequest(c, "invalid group id")
+		return
+	}
+	configs, err := h.groupProbeService.ListConfigs(c.Request.Context(), groupID)
+	if err != nil {
+		response.InternalError(c, err.Error())
+		return
+	}
+	c.JSON(http.StatusOK, configs)
+}
+
+func (h *GroupHandler) UpdateProbe(c *gin.Context) {
+	if h.groupProbeService == nil {
+		response.Error(c, http.StatusNotImplemented, "group probes are not configured")
+		return
+	}
+	groupID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		response.BadRequest(c, "invalid group id")
+		return
+	}
+	var req updateGroupProbeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	config, err := h.groupProbeService.Configure(c.Request.Context(), groupID, c.Param("probe_type"), req.Enabled, req.IntervalSeconds, req.ModelID)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	c.JSON(http.StatusOK, config)
+}
+
+func (h *GroupHandler) RunProbe(c *gin.Context) {
+	if h.groupProbeService == nil {
+		response.Error(c, http.StatusNotImplemented, "group probes are not configured")
+		return
+	}
+	groupID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		response.BadRequest(c, "invalid group id")
+		return
+	}
+	result, runErr := h.groupProbeService.Run(c.Request.Context(), groupID, c.Param("probe_type"))
+	if runErr != nil && result == nil {
+		response.BadRequest(c, runErr.Error())
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+func (h *GroupHandler) ListProbeResults(c *gin.Context) {
+	if h.groupProbeService == nil {
+		response.Error(c, http.StatusNotImplemented, "group probes are not configured")
+		return
+	}
+	groupID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		response.BadRequest(c, "invalid group id")
+		return
+	}
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	results, err := h.groupProbeService.ListResults(c.Request.Context(), groupID, c.Param("probe_type"), limit)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	c.JSON(http.StatusOK, results)
 }
 
 // CreateGroupRequest represents create group request

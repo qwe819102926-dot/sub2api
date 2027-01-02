@@ -86,6 +86,60 @@ export async function getByPlatform(platform: GroupPlatform): Promise<AdminGroup
   return getAll(platform)
 }
 
+export interface GroupProbeConfig {
+  group_id: number
+  probe_type: 'candy' | 'fingerprint'
+  enabled: boolean
+  interval_seconds: number
+  model_id: string
+  last_run_at: string | null
+  next_run_at: string | null
+  last_status: string
+  last_account_id: number | null
+  last_account_name: string
+  last_summary: string
+  last_error: string
+}
+
+export interface GroupProbeResult {
+  id: number
+  group_id: number
+  probe_type: 'candy' | 'fingerprint'
+  account_id: number | null
+  account_name: string
+  model_id: string
+  status: string
+  summary: string
+  prediction: string
+  probability: number | null
+  response_text: string
+  error_message: string
+  latency_ms: number
+  started_at: string
+  finished_at: string
+  created_at: string
+}
+
+export async function listProbes(groupId: number): Promise<GroupProbeConfig[]> {
+  const { data } = await apiClient.get<GroupProbeConfig[]>(`/admin/groups/${groupId}/probes`)
+  return data
+}
+
+export async function updateProbe(groupId: number, probeType: 'candy' | 'fingerprint', payload: { enabled: boolean; interval_seconds: number; model_id?: string }): Promise<GroupProbeConfig> {
+  const { data } = await apiClient.put<GroupProbeConfig>(`/admin/groups/${groupId}/probes/${probeType}`, payload)
+  return data
+}
+
+export async function runProbe(groupId: number, probeType: 'candy' | 'fingerprint'): Promise<GroupProbeResult> {
+  const { data } = await apiClient.post<GroupProbeResult>(`/admin/groups/${groupId}/probes/${probeType}/run`)
+  return data
+}
+
+export async function listProbeResults(groupId: number, probeType: 'candy' | 'fingerprint', limit = 20): Promise<GroupProbeResult[]> {
+  const { data } = await apiClient.get<GroupProbeResult[]>(`/admin/groups/${groupId}/probes/${probeType}/results`, { params: { limit } })
+  return data
+}
+
 /** 获取当前 Sub2API 服务端的 Live 运行环境能力。 */
 export async function getLiveCapability(): Promise<LiveCapability> {
   const { data } = await apiClient.get<LiveCapability>('/admin/groups/live-capability')
@@ -474,6 +528,10 @@ export const groupsAPI = {
   list,
   getAll,
   getByPlatform,
+  listProbes,
+  updateProbe,
+  runProbe,
+  listProbeResults,
   getAllIncludingInactive,
   getLiveCapability,
   getById,
